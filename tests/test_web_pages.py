@@ -134,3 +134,34 @@ def test_map_stylesheet_uses_only_theme_variables():
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert not re.findall(r"\brgba?\(|\bhsla?\(", css)
 
+
+def test_map_deep_link_from_the_logbook_renders_the_map_page(client, make_site):
+    site = make_site(name="Molasses Reef", lat=25.01, lon=-80.375)
+    html = _html(client, f"/?site={site}&lat=25.01&lon=-80.375")
+    assert '<script type="module" src="/static/js/map/home.js"></script>' in html
+    assert 'id="site-panel"' in html
+
+
+def test_home_module_handles_the_deep_link():
+    modules, _ = _module_graph(PAGES["/"]["entry"])
+    assert (STATIC / "js" / "map" / "deeplink.js").resolve() in modules
+    assert "parseDeepLink(" in (STATIC / "js" / "map" / "home.js").read_text()
+
+
+def test_maplibre_pin_and_basemap_tiles_are_python_constants_matching_the_js():
+    from thermocline import web
+
+    assert re.fullmatch(r"\d+\.\d+\.\d+", web.MAPLIBRE_VERSION)
+    assert web.MAPLIBRE_BASE == f"https://unpkg.com/maplibre-gl@{web.MAPLIBRE_VERSION}/dist"
+    js = (STATIC / "js" / "map" / "basemaps.js").read_text()
+    for name in (
+        "ESRI_OCEAN_BASE_TILES",
+        "ESRI_OCEAN_REFERENCE_TILES",
+        "ESRI_WORLD_IMAGERY_TILES",
+        "GEBCO_WMS_TILES",
+    ):
+        url = getattr(web, name)
+        assert url.startswith("https://"), name
+        assert f'"{url}"' in js, f"{name} differs from basemaps.js"
+    assert web.ESRI_OCEAN_BASE_TILES.endswith("/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}")
+    assert "Esri" in web.ESRI_OCEAN_ATTRIBUTION
