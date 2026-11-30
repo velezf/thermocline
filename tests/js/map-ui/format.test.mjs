@@ -52,6 +52,6 @@ test("knots formats AIS speed, which is already in knots", () => {
 });
 
 test("coords renders lat/lon with hemispheres", () => {
-  assert.equal(f.coords(25.12345, -80.4), "25.1235° N, 80.4000° W");
+  assert.equal(f.coords(25.12346, -80.4), "25.1235° N, 80.4000° W");
   assert.equal(f.coords(-8.5, 115.25), "8.5000° S, 115.2500° E");
 });

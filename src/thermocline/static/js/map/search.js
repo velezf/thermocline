@@ -1,2 +1,65 @@
-// TODO: implement
-export {};
+// The picker's search box: local site name matches, POI name search and place search,
+// merged into labelled groups.
+import { fmt } from "../units.js";
+import { poiKindLabel } from "./format.js";
+
+const norm = (q) => (q ?? "").trim().toLowerCase();
+
+export function isSearchable(q) {
+  return norm(q).length >= 2;
+}
+
+// Case-insensitive substring match; names starting with the query come first.
+export function matchSites(sites, q, limit = 8) {
+  const needle = norm(q);
+  if (!needle) return [];
+  return (sites ?? [])
+    .filter((s) => (s.name ?? "").toLowerCase().includes(needle))
+    .map((s) => ({ s, prefix: s.name.toLowerCase().startsWith(needle) ? 0 : 1 }))
+    .sort((a, b) => a.prefix - b.prefix || a.s.name.localeCompare(b.s.name))
+    .slice(0, limit)
+    .map(({ s }) => s);
+}
+
+function siteItem(site) {
+  return { type: "site", id: site.id, name: site.name, lat: site.lat, lon: site.lon,
+    kind: site.kind, sub: site.wishlist ? "Your site · wishlist" : "Your site", site };
+}
+
+function poiItem(feature, units) {
+  const p = feature.properties ?? {};
+  const [lon, lat] = feature.geometry.coordinates;
+  const sub = [poiKindLabel(p.kind), p.depth_m != null ? fmt.depth(p.depth_m, units) : null]
+    .filter(Boolean).join(" · ");
+  return { type: "poi", id: p.id, name: p.name || poiKindLabel(p.kind), lat, lon, kind: p.kind,
+    sub, depth_m: p.depth_m ?? null, feature };
+}
+
+function placeItem(place) {
+  const [head, ...rest] = String(place.name ?? "").split(",");
+  return { type: "place", name: head.trim(), sub: rest.join(",").trim(), lat: place.lat,
+    lon: place.lon, bbox: place.bbox ?? null };
+}
+
+// sources: {sites: [Site] | null, pois: FeatureCollection | null, places: [Place] | null}.
+// A null source (endpoint down) simply contributes nothing.
+export function groupSearchResults({ sites, pois, places }, q, units = "metric") {
+  const siteMatches = matchSites(sites, q);
+  const takenPoiIds = new Set((sites ?? []).map((s) => s.poi_id).filter((id) => id != null));
+  const groups = [
+    { key: "sites", label: "Your sites", items: siteMatches.map(siteItem) },
+    {
+      key: "pois",
+      label: "Dive spots & wrecks",
+      items: (pois?.features ?? [])
+        .filter((f) => f?.geometry?.type === "Point" && !takenPoiIds.has(f.properties?.id))
+        .map((f) => poiItem(f, units)),
+    },
+    { key: "places", label: "Places", items: (places ?? []).map(placeItem) },
+  ];
+  return groups.filter((g) => g.items.length > 0);
+}
+
+export function firstResult(groups) {
+  return groups.find((g) => g.items.length)?.items[0] ?? null;
+}
