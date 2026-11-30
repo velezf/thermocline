@@ -56,3 +56,25 @@ test("firstResult picks the first item across groups", () => {
   const groups = s.groupSearchResults({ sites, pois: null, places: null }, "spieg");
   assert.equal(s.firstResult(groups).id, 3);
 });
+
+// Nominatim's usage policy forbids client-side auto-complete: place search runs only on an
+// explicit Enter, never while typing (ADR 0008). Sites and POIs are local, so they stay live.
+test("planSearch: typing searches local sources only", () => {
+  assert.deepEqual(s.planSearch({ trigger: "input", q: "spiegel", lastPlaceQuery: null }),
+    { local: true, places: false });
+});
+
+test("planSearch: Enter on a new query searches places", () => {
+  assert.deepEqual(s.planSearch({ trigger: "enter", q: "Key Largo", lastPlaceQuery: null }),
+    { local: true, places: true });
+});
+
+test("planSearch: Enter again on the same query picks a result instead", () => {
+  assert.deepEqual(s.planSearch({ trigger: "enter", q: " key largo ", lastPlaceQuery: "Key Largo" }),
+    { local: false, places: false });
+});
+
+test("planSearch: too-short queries search nothing", () => {
+  assert.deepEqual(s.planSearch({ trigger: "enter", q: "k", lastPlaceQuery: null }),
+    { local: false, places: false });
+});
