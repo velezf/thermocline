@@ -1,0 +1,107 @@
+{
+ "displayFieldName": "CATWRK",
+ "fieldAliases": {
+  "OBJNAM": "OBJNAM",
+  "CATWRK": "CATWRK",
+  "VALSOU": "VALSOU",
+  "WATLEV": "WATLEV",
+  "INFORM": "INFORM",
+  "DSNM": "DSNM",
+  "SORDAT": "SORDAT"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "OBJNAM",
+   "type": "esriFieldTypeString",
+   "alias": "OBJNAM",
+   "length": 254
+  },
+  {
+   "name": "CATWRK",
+   "type": "esriFieldTypeString",
+   "alias": "CATWRK",
+   "length": 30
+  },
+  {
+   "name": "VALSOU",
+   "type": "esriFieldTypeDouble",
+   "alias": "VALSOU"
+  },
+  {
+   "name": "WATLEV",
+   "type": "esriFieldTypeDouble",
+   "alias": "WATLEV"
+  },
+  {
+   "name": "INFORM",
+   "type": "esriFieldTypeString",
+   "alias": "INFORM",
+   "length": 254
+  },
+  {
+   "name": "DSNM",
+   "type": "esriFieldTypeString",
+   "alias": "DSNM",
+   "length": 12
+  },
+  {
+   "name": "SORDAT",
+   "type": "esriFieldTypeString",
+   "alias": "SORDAT",
+   "length": 254
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "OBJNAM": "M/V Dona",
+    "CATWRK": "non-dangerous wreck (test)",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US3AK12M.000",
+    "SORDAT": "20010915"
+   },
+   "geometry": {
+    "x": -152.4997643,
+    "y": 59.199939400000005
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": "M/V Vigilant",
+    "CATWRK": "wreck showing any portion of h",
+    "VALSOU": null,
+    "WATLEV": 2,
+    "INFORM": "58ft F/V",
+    "DSNM": "US3AK12M.000",
+    "SORDAT": "20090901"
+   },
+   "geometry": {
+    "x": -151.5650222,
+    "y": 59.16334999999998
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": "F/V American Eagle",
+    "CATWRK": "non-dangerous wreck (test)",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US3AK12M.000",
+    "SORDAT": "20030703"
+   },
+   "geometry": {
+    "x": -152.3811335,
+    "y": 59.24192249999999
+   }
+  }
+ ],
+ "exceededTransferLimit": true
+}

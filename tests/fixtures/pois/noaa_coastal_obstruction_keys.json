@@ -1,0 +1,59 @@
+{
+ "displayFieldName": "CATOBS",
+ "fieldAliases": {
+  "OBJECTID": "OBJECTID",
+  "OBJNAM": "OBJNAM",
+  "CATOBS": "CATOBS",
+  "VALSOU": "VALSOU",
+  "WATLEV": "WATLEV",
+  "INFORM": "INFORM",
+  "DSNM": "DSNM"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "OBJNAM",
+   "type": "esriFieldTypeString",
+   "alias": "OBJNAM",
+   "length": 254
+  },
+  {
+   "name": "CATOBS",
+   "type": "esriFieldTypeString",
+   "alias": "CATOBS",
+   "length": 25
+  },
+  {
+   "name": "VALSOU",
+   "type": "esriFieldTypeDouble",
+   "alias": "VALSOU"
+  },
+  {
+   "name": "WATLEV",
+   "type": "esriFieldTypeDouble",
+   "alias": "WATLEV"
+  },
+  {
+   "name": "INFORM",
+   "type": "esriFieldTypeString",
+   "alias": "INFORM",
+   "length": 254
+  },
+  {
+   "name": "DSNM",
+   "type": "esriFieldTypeString",
+   "alias": "DSNM",
+   "length": 12
+  }
+ ],
+ "features": []
+}

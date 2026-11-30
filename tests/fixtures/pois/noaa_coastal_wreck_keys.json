@@ -1,0 +1,99 @@
+{
+ "displayFieldName": "CATWRK",
+ "fieldAliases": {
+  "OBJECTID": "OBJECTID",
+  "OBJNAM": "OBJNAM",
+  "CATWRK": "CATWRK",
+  "VALSOU": "VALSOU",
+  "WATLEV": "WATLEV",
+  "INFORM": "INFORM",
+  "DSNM": "DSNM",
+  "SORDAT": "SORDAT"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "OBJNAM",
+   "type": "esriFieldTypeString",
+   "alias": "OBJNAM",
+   "length": 254
+  },
+  {
+   "name": "CATWRK",
+   "type": "esriFieldTypeString",
+   "alias": "CATWRK",
+   "length": 30
+  },
+  {
+   "name": "VALSOU",
+   "type": "esriFieldTypeDouble",
+   "alias": "VALSOU"
+  },
+  {
+   "name": "WATLEV",
+   "type": "esriFieldTypeDouble",
+   "alias": "WATLEV"
+  },
+  {
+   "name": "INFORM",
+   "type": "esriFieldTypeString",
+   "alias": "INFORM",
+   "length": 254
+  },
+  {
+   "name": "DSNM",
+   "type": "esriFieldTypeString",
+   "alias": "DSNM",
+   "length": 12
+  },
+  {
+   "name": "SORDAT",
+   "type": "esriFieldTypeString",
+   "alias": "SORDAT",
+   "length": 254
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "OBJECTID": 608403,
+    "OBJNAM": null,
+    "CATWRK": "dangerous wreck",
+    "VALSOU": 18.2,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US3FL1BG.000",
+    "SORDAT": "20071128"
+   },
+   "geometry": {
+    "x": -80.3125,
+    "y": 25.066166699999997
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 608886,
+    "OBJNAM": null,
+    "CATWRK": "dangerous wreck",
+    "VALSOU": 18.2,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US3FL28M.000",
+    "SORDAT": "20071128"
+   },
+   "geometry": {
+    "x": -80.3125,
+    "y": 25.066166699999997
+   }
+  }
+ ]
+}

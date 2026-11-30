@@ -1,0 +1,35 @@
+{
+  "head": {"vars": ["item", "itemLabel", "itemDescription", "coord", "image", "article", "depth"]},
+  "results": {
+    "bindings": [
+      {
+        "item": {"type": "uri", "value": "http://www.wikidata.org/entity/Q90000001"},
+        "coord": {"datatype": "http://www.opengis.net/ont/geosparql#wktLiteral", "type": "literal", "value": "Point(-80.3117 25.0667)"},
+        "image": {"type": "uri", "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Spiegel%20Grove.jpg"},
+        "article": {"type": "uri", "value": "https://en.wikipedia.org/wiki/USS_Spiegel_Grove"},
+        "depth": {"datatype": "http://www.w3.org/2001/XMLSchema#decimal", "type": "literal", "value": "39.6"},
+        "itemLabel": {"xml:lang": "en", "type": "literal", "value": "USS Spiegel Grove"},
+        "itemDescription": {"xml:lang": "en", "type": "literal", "value": "Thomaston-class dock landing ship"}
+      },
+      {
+        "item": {"type": "uri", "value": "http://www.wikidata.org/entity/Q90000001"},
+        "coord": {"datatype": "http://www.opengis.net/ont/geosparql#wktLiteral", "type": "literal", "value": "Point(-80.3117 25.0667)"},
+        "image": {"type": "uri", "value": "http://commons.wikimedia.org/wiki/Special:FilePath/Spiegel%20Grove%20bow.jpg"},
+        "article": {"type": "uri", "value": "https://en.wikipedia.org/wiki/USS_Spiegel_Grove"},
+        "depth": {"datatype": "http://www.w3.org/2001/XMLSchema#decimal", "type": "literal", "value": "39.6"},
+        "itemLabel": {"xml:lang": "en", "type": "literal", "value": "USS Spiegel Grove"},
+        "itemDescription": {"xml:lang": "en", "type": "literal", "value": "Thomaston-class dock landing ship"}
+      },
+      {
+        "item": {"type": "uri", "value": "http://www.wikidata.org/entity/Q90000002"},
+        "coord": {"datatype": "http://www.opengis.net/ont/geosparql#wktLiteral", "type": "literal", "value": "Point(-80.3797 24.9856)"},
+        "itemLabel": {"xml:lang": "en", "type": "literal", "value": "USCGC Duane"}
+      },
+      {
+        "item": {"type": "uri", "value": "http://www.wikidata.org/entity/Q90000003"},
+        "coord": {"datatype": "http://www.opengis.net/ont/geosparql#wktLiteral", "type": "literal", "value": "Point(-80.4 25.1)"},
+        "itemLabel": {"type": "literal", "value": "Q90000003"}
+      }
+    ]
+  }
+}

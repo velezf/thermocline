@@ -1,0 +1,106 @@
+{
+ "displayFieldName": "CATWRK",
+ "fieldAliases": {
+  "OBJNAM": "OBJNAM",
+  "CATWRK": "CATWRK",
+  "VALSOU": "VALSOU",
+  "WATLEV": "WATLEV",
+  "INFORM": "INFORM",
+  "DSNM": "DSNM",
+  "SORDAT": "SORDAT"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "OBJNAM",
+   "type": "esriFieldTypeString",
+   "alias": "OBJNAM",
+   "length": 254
+  },
+  {
+   "name": "CATWRK",
+   "type": "esriFieldTypeString",
+   "alias": "CATWRK",
+   "length": 30
+  },
+  {
+   "name": "VALSOU",
+   "type": "esriFieldTypeDouble",
+   "alias": "VALSOU"
+  },
+  {
+   "name": "WATLEV",
+   "type": "esriFieldTypeDouble",
+   "alias": "WATLEV"
+  },
+  {
+   "name": "INFORM",
+   "type": "esriFieldTypeString",
+   "alias": "INFORM",
+   "length": 254
+  },
+  {
+   "name": "DSNM",
+   "type": "esriFieldTypeString",
+   "alias": "DSNM",
+   "length": 12
+  },
+  {
+   "name": "SORDAT",
+   "type": "esriFieldTypeString",
+   "alias": "SORDAT",
+   "length": 254
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATWRK": "non-dangerous wreck (test)",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "20020316"
+   },
+   "geometry": {
+    "x": -80.25853280000047,
+    "y": 24.985384100000374
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATWRK": "wreck showing any portion of h",
+    "VALSOU": null,
+    "WATLEV": 2,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "200604"
+   },
+   "geometry": {
+    "x": -80.39219450000019,
+    "y": 25.008296800000608
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATWRK": "wreck showing any portion of h",
+    "VALSOU": null,
+    "WATLEV": 2,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "20020316"
+   },
+   "geometry": {
+    "x": -80.37529279999944,
+    "y": 25.133910299999116
+   }
+  }
+ ]
+}
