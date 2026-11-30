@@ -18,7 +18,7 @@ PAGES = {
         "entry": "js/map/inbox.js",
         "body_class": "page-inbox",
         "mounts": ["inbox-list", "picker-map", "place-search", "search-results",
-                   "inbox-title", "focus-back"],
+                   "inbox-title", "focus-back", "site-suggestions"],
     },
 }
 

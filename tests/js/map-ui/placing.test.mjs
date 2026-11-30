@@ -108,3 +108,46 @@ test("focusDives: the dive itself is listed even when the pool lacks it", () => 
   assert.deepEqual(p.focusDives(target, []), [target]);
   assert.deepEqual(p.focusDives(target, null), [target]);
 });
+
+// --- "Use a site": existing sites ranked for the selected dives ---
+const SITES = [
+  { id: 1, name: "Molasses Reef" }, { id: 2, name: "Homestead Crater" },
+  { id: 3, name: "Lake Allure" }, { id: 4, name: "Blue Hole" }, { id: 5, name: "Andros Wall" },
+];
+const DIVES = [ // 18 May 2024: #1 already moved to Lake Allure, #2-#6 still at Molasses
+  { id: 32, start_local: "2024-05-18T12:28:19", site_id: 3 },
+  { id: 33, start_local: "2024-05-18T12:47:11", site_id: 1 },
+  { id: 34, start_local: "2024-05-18T14:08:08", site_id: 1 },
+  { id: 37, start_local: "2024-05-18T14:47:00", site_id: 1 },
+  { id: 50, start_local: "2024-05-20T10:00:00", site_id: 4 }, // two days later: same trip
+  { id: 4, start_local: "2025-02-09T15:23:00", site_id: 2 }, // 9 Feb 2025: #16 at the crater
+  { id: 3, start_local: "2025-02-09T14:30:00", site_id: null }, // #15 unplaced
+];
+const pick = (ids) => DIVES.filter((d) => ids.includes(d.id));
+const names = (list) => list.map((s) => `${s.site.name}:${s.reason}`);
+
+test("siteSuggestions: that day's other site first, then the trip, recent, then the rest by name", () => {
+  const got = p.siteSuggestions({ targets: pick([33, 34, 37]), dives: DIVES, sites: SITES });
+  assert.deepEqual(names(got), ["Lake Allure:day", "Blue Hole:trip", "Homestead Crater:recent", "Andros Wall:other"]);
+  assert.equal(got[0].day, "2024-05-18");
+});
+
+test("siteSuggestions: an unplaced dive gets the site its day already uses", () => {
+  const got = p.siteSuggestions({ targets: pick([3]), dives: DIVES, sites: SITES });
+  assert.deepEqual(names(got).slice(0, 2), ["Homestead Crater:day", "Blue Hole:recent"]);
+  assert.ok(names(got).includes("Molasses Reef:recent")); // no site to leave out: all offered
+});
+
+test("siteSuggestions: the shared current site is left out, mixed sites keep both, limit applies", () => {
+  assert.ok(!names(p.siteSuggestions({ targets: pick([33, 34]), dives: DIVES, sites: SITES })).some((n) => n.startsWith("Molasses")));
+  const mixed = names(p.siteSuggestions({ targets: pick([32, 33]), dives: DIVES, sites: SITES }));
+  assert.ok(mixed.some((n) => n.startsWith("Molasses")) && mixed.some((n) => n.startsWith("Lake Allure")));
+  assert.equal(p.siteSuggestions({ targets: pick([33]), dives: DIVES, sites: SITES, limit: 2 }).length, 2);
+  assert.deepEqual(p.siteSuggestions({ targets: [], dives: DIVES, sites: SITES }), []);
+});
+
+test("parseFocusList: ?dives=a,b or ?dive=a, positive integers only, de-duplicated", () => {
+  assert.deepEqual(p.parseFocusList("?dives=32,33,32"), [32, 33]);
+  assert.deepEqual(p.parseFocusList("?dive=5"), [5]);
+  for (const q of ["", "?dives=", "?dives=1,x", "?dives=0", "?dives=-2,3", "?dive=abc"]) assert.deepEqual(p.parseFocusList(q), [], q);
+});
