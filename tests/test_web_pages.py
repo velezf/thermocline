@@ -12,7 +12,7 @@ PAGES = {
     "/": {
         "entry": "js/map/home.js",
         "body_class": "page-map",
-        "mounts": ["map", "layer-panel", "time-bar", "site-panel", "inbox-badge"],
+        "mounts": ["map", "layer-panel", "time-bar", "site-panel", "inbox-badge", "reef-controls"],
     },
     "/inbox": {
         "entry": "js/map/inbox.js",
