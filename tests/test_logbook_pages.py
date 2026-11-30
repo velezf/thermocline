@@ -181,10 +181,28 @@ def test_site_less_dive_links_to_inbox_and_has_no_map(client, day):
     assert 'data-action="capture-conditions"' not in body
 
 
-def test_mini_map_pins_a_maplibre_version(client, day):
+def test_mini_map_uses_the_shared_maplibre_pin_and_basemap(client, day):
+    """One MapLibre version and one basemap URL, owned by thermocline.web (ADR 0016)."""
+    from markupsafe import escape
+
+    from thermocline import web
+
     body = page(client, f"/dives/{day['second']}")
-    assert re.search(r"maplibre-gl@\d+\.\d+\.\d+/dist/maplibre-gl\.js", body)
+    assert 'type="importmap"' in body
+    assert f"maplibre-gl@{web.MAPLIBRE_VERSION}/dist/maplibre-gl.mjs" in body
+    assert web.MAPLIBRE_JS_SRI in body and web.MAPLIBRE_CSS_SRI in body
+    assert f'data-tiles="{escape(web.ESRI_OCEAN_BASE_TILES)}"' in body
+    assert f'data-maxzoom="{web.ESRI_OCEAN_MAXZOOM}"' in body
+    assert f'data-attribution="{escape(web.ESRI_OCEAN_ATTRIBUTION)}"' in body
     assert 'id="minimap"' in body and 'data-lat="12.0833"' in body
+    assert re.findall(r"maplibre-gl@([\d.]+)", body) == [web.MAPLIBRE_VERSION] * 2
+
+
+def test_logbook_keeps_no_maplibre_pin_of_its_own():
+    from thermocline.logbook import pages
+
+    assert not hasattr(pages, "MAPLIBRE_VERSION")
+    assert not hasattr(pages, "OCEAN_TILES")
 
 
 def test_sheet_loads_logbook_assets_and_print_styles(client, day):
