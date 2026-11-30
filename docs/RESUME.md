@@ -11,7 +11,8 @@ On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked t
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
 all 78 start in the site inbox (the export has no location text). The log can leave
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
-ADRs 0001–0028 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+Several dives can be moved to an existing site or edited together from the logbook.
+ADRs 0001–0029 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -36,6 +37,8 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | World Topo fills inland gaps | `fix/basemap-inland-placeholder` | `thermocline.web`, `.logbook` |
 | GEBCO hands off to NOAA charts | `feat/charts-basemap` | `thermocline.web` |
 | Reef zones (Allen Coral Atlas) | `feat/reef-zones` | `thermocline.web` |
+| Picker suggests your sites | `feat/site-suggestions` | `thermocline.web` |
+| Batch edit in the logbook (ADR 0029) | `feat/batch-edit` | `thermocline.logbook`, `.api` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -55,6 +58,14 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
   Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
   reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028).
+- The site picker lists your sites ranked for the dives being placed: used that day, that
+  trip (`TRIP_DAYS`), recently, then the rest (`siteSuggestions` in
+  `static/js/map/placing.js`); one click places all selected dives. `/inbox?dives=` opens it
+  on a given list of dives (contract: `docs/api.md`).
+- The logbook selects dives (shift-click ranges, select-all over the filtered rows) for
+  batch **Change site** (the picker on those dives) and **Edit details**
+  (`POST /api/dives/edit-bulk`): blank keeps each dive's value, tags are added, one
+  transaction (ADR 0029).
 
 ## Verified live (2026-11-30, from the Mac)
 
@@ -99,11 +110,17 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - Subsurface XML migration: the 2026 `.ssrf` export holds only Peregrine-era dives
   (63, one site with GPS), so it would bring trips and site names, not older history.
 - Photos table exists; no UI yet.
+- Batch edit cannot clear a field on several dives (blank means keep, ADR 0029), and covers
+  neither the journal, rating, visibility, pressures nor the trip.
+- On the Ocean basemap, inland US areas (e.g. Lake Allure, Quarryville PA) draw pale and
+  low-detail: Esri serves real tiles there, so the World Topo fill (ADR 0026) never shows.
 
 ## Next
 
-1. Frank places sites from `/inbox` (and fixes test placements from the map's Edit site);
-   then `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
+1. Frank places sites from `/inbox`, or selects a day's dives in the logbook and uses
+   Change site (18 May 2024 #2–#6 still sit at Molasses Reef; Lake Allure is the
+   suggestion); then `flask capture-conditions --missing` and
+   `flask fetch-pois --bbox w,s,e,n`.
 2. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.
 4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.
