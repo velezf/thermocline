@@ -74,12 +74,16 @@ export async function createShips(map, { section, controls, notes }) {
     if (!on || map.getZoom() < SHIPS_MIN_ZOOM) return;
     const view = boundsToBbox(map.getBounds().toArray());
     if (!bboxContains(watched, view)) {
-      watched = padBbox(view, 0.3);
-      const r = await api.post("/api/ais/watch", { bbox: watched.map((v) => +v.toFixed(4)) });
+      const r = await api.post("/api/ais/watch", { bbox: padBbox(view, 0.3).map((v) => +v.toFixed(4)) });
       if (!r.ok) {
-        notes.set("ships", "Couldn't move the ship watch area.");
+        notes.set("ships", r.status === 503 ? "Live ships offline (network disabled)."
+          : r.status === 409 ? "Live ships are turned off on the server." : "Couldn't move the ship watch area.");
         return;
       }
+      // The relay clamps the area (docs/api.md); remember what it actually watches so a
+      // pan outside it asks again.
+      watched = Array.isArray(r.data?.bbox) ? r.data.bbox : null;
+      notes.set("ships", null);
     }
     const r = await api.get("/api/ais/vessels", { bbox: bboxParam(view) });
     if (r.ok && mergeCollection(vessels, r.data, Date.now())) render();
