@@ -1,0 +1,107 @@
+{
+ "displayFieldName": "CATOBS",
+ "fieldAliases": {
+  "OBJNAM": "OBJNAM",
+  "CATOBS": "CATOBS",
+  "VALSOU": "VALSOU",
+  "WATLEV": "WATLEV",
+  "INFORM": "INFORM",
+  "DSNM": "DSNM",
+  "SORDAT": "SORDAT"
+ },
+ "geometryType": "esriGeometryPoint",
+ "spatialReference": {
+  "wkid": 4326,
+  "latestWkid": 4326
+ },
+ "fields": [
+  {
+   "name": "OBJNAM",
+   "type": "esriFieldTypeString",
+   "alias": "OBJNAM",
+   "length": 254
+  },
+  {
+   "name": "CATOBS",
+   "type": "esriFieldTypeString",
+   "alias": "CATOBS",
+   "length": 25
+  },
+  {
+   "name": "VALSOU",
+   "type": "esriFieldTypeDouble",
+   "alias": "VALSOU"
+  },
+  {
+   "name": "WATLEV",
+   "type": "esriFieldTypeDouble",
+   "alias": "WATLEV"
+  },
+  {
+   "name": "INFORM",
+   "type": "esriFieldTypeString",
+   "alias": "INFORM",
+   "length": 254
+  },
+  {
+   "name": "DSNM",
+   "type": "esriFieldTypeString",
+   "alias": "DSNM",
+   "length": 12
+  },
+  {
+   "name": "SORDAT",
+   "type": "esriFieldTypeString",
+   "alias": "SORDAT",
+   "length": 254
+  }
+ ],
+ "features": [
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATOBS": "snag/stump",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "20190108"
+   },
+   "geometry": {
+    "x": -80.32183299999997,
+    "y": 25.126000000000204
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATOBS": "snag/stump",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "20190108"
+   },
+   "geometry": {
+    "x": -80.3507425000007,
+    "y": 25.036021199999595
+   }
+  },
+  {
+   "attributes": {
+    "OBJNAM": null,
+    "CATOBS": "snag/stump",
+    "VALSOU": null,
+    "WATLEV": 3,
+    "INFORM": null,
+    "DSNM": "US4FL1GY.000",
+    "SORDAT": "200304"
+   },
+   "geometry": {
+    "x": -80.26303499999995,
+    "y": 25.139461999999185
+   }
+  }
+ ],
+ "exceededTransferLimit": true
+}

@@ -1,0 +1,103 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.1 084b4234",
+  "osm3s": {
+    "timestamp_osm_base": "2026-11-29T12:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 1000000001,
+      "lat": 25.0661,
+      "lon": -80.3122,
+      "tags": {
+        "historic": "wreck",
+        "name": "Spiegel Grove",
+        "scuba_diving:divespot": "yes",
+        "scuba_diving:maxdepth": "130 ft",
+        "sport": "scuba_diving",
+        "description": "Landing ship dock scuttled in 2002"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1000000002,
+      "lat": 25.1225,
+      "lon": -80.2970,
+      "tags": {
+        "name": "Molasses Reef",
+        "natural": "reef",
+        "scuba_diving:divespot": "yes",
+        "scuba_diving:maxdepth": "12",
+        "sport": "scuba_diving"
+      }
+    },
+    {
+      "type": "way",
+      "id": 200000003,
+      "center": {"lat": 25.0950, "lon": -80.3300},
+      "tags": {
+        "natural": "reef",
+        "scuba_diving:depth": "8 m",
+        "sport": "scuba_diving"
+      }
+    },
+    {
+      "type": "relation",
+      "id": 30000004,
+      "center": {"lat": 25.0500, "lon": -80.3500},
+      "tags": {
+        "name:en": "Ledge Garden",
+        "natural": "reef",
+        "scuba_diving:divespot": "yes",
+        "scuba_diving:maxdepth": "21m",
+        "sport": "scuba_diving",
+        "type": "multipolygon"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1000000005,
+      "lat": 25.0870,
+      "lon": -80.4430,
+      "tags": {
+        "amenity": "dive_centre",
+        "name": "Reef Divers Key Largo",
+        "sport": "scuba_diving",
+        "website": "https://example.com/reefdivers"
+      }
+    },
+    {
+      "type": "way",
+      "id": 200000006,
+      "center": {"lat": 25.1010, "lon": -80.4310},
+      "tags": {
+        "building": "retail",
+        "name": "Scuba Supply",
+        "shop": "scuba_diving",
+        "sport": "scuba_diving"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1000000007,
+      "lat": 25.0800,
+      "lon": -80.4400,
+      "tags": {
+        "club": "scuba_diving",
+        "name": "Upper Keys Dive Club",
+        "sport": "scuba_diving"
+      }
+    },
+    {
+      "type": "way",
+      "id": 200000008,
+      "center": {"lat": 25.0900, "lon": -80.4350},
+      "tags": {
+        "leisure": "swimming_pool",
+        "sport": "scuba_diving"
+      }
+    }
+  ]
+}
