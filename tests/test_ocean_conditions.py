@@ -43,7 +43,7 @@ def test_every_value_from_its_dataset():
     cond, session = compute()
     assert set(cond) == MEASUREMENTS | {"sources"}
     assert cond["sst_c"] == pytest.approx(28.878)
-    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.0999556)
+    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.1)
     assert cond["kd490_per_m"] == pytest.approx(0.0332)
     assert cond["wave_height_m"] == pytest.approx(0.55)
     assert cond["dhw_c_weeks"] == 0
@@ -82,7 +82,7 @@ def test_a_failed_value_is_null_with_the_reason_and_the_rest_still_arrive():
     reason = cond["sources"]["sst_c"]["reason"]
     assert "503" in reason
     assert "noaacrwsstDaily" in reason  # the CoralTemp fallback was tried too
-    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.0999556)
+    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.1)
 
 
 def test_falls_back_to_the_next_dataset():
@@ -92,7 +92,7 @@ def test_falls_back_to_the_next_dataset():
         erdMH1chla1day_R2022NRT="chla_modis_nrt",
     )
     cond, _ = compute(routes)
-    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.06414807)
+    assert cond["chlorophyll_mg_m3"] == pytest.approx(0.0641)
     src = cond["sources"]["chlorophyll_mg_m3"]
     assert src["dataset"] == "erdMH1chla1day_R2022NRT"
     assert [t["dataset"] for t in src["tried"]][:2] == [
@@ -263,3 +263,16 @@ def test_capture_cli_needs_the_network(runner, make_site, make_dive):
     result = runner.invoke(args=["capture-conditions", "--missing"])
     assert result.exit_code != 0
     assert "network disabled" in result.output
+
+
+def test_requests_are_spaced_out():
+    pauses = []
+    session = FakeSession(ALL_ROUTES)
+    compute_conditions(LAT, LON, DAY, session=session, sleep=pauses.append, delay=0.5)
+    assert pauses == [0.5] * (len(session.calls) - 1)
+
+
+def test_values_are_rounded_to_their_precision():
+    cond, _ = compute()
+    for field, places in (("sst_c", 3), ("chlorophyll_mg_m3", 4), ("kd490_per_m", 4)):
+        assert cond[field] == round(cond[field], places)
