@@ -1,0 +1,31 @@
+# thermocline
+
+A private, map-first scuba dive log: Shearwater Cloud database import (parsed with
+Subsurface's libdivecomputer), dive sites on an ocean map with sea temperature, currents,
+water clarity, wrecks/dive spots and live ships, plus a classic logbook page and journal
+for every dive. Shared conventions: `~/code/CLAUDE.md` (cite, don't restate; hollow
+checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: `docs/adr/`.
+
+## Authorities (state once, cite everywhere)
+
+| Fact | Authority |
+|---|---|
+| Tables, columns, storage units | `src/thermocline/schema.sql` |
+| HTTP routes, JSON shapes, CLI commands, route ownership | `docs/api.md` |
+| Display-unit conversion | `src/thermocline/static/js/units.js` |
+| Theme colours | `src/thermocline/static/css/base.css` `:root` |
+| Dev server port | `DEFAULT_PORT` in `src/thermocline/__init__.py` |
+| libdivecomputer version | `LIBDC_COMMIT` in `scripts/build-libdc.sh` |
+| Feature packages loaded by the app | `FEATURES` in `src/thermocline/__init__.py` |
+
+## Working here
+
+- `uv sync`, then `uv run pytest`. Tests marked `libdc` skip unless the library is built
+  (`scripts/build-libdc.sh`).
+- Run: `uv run flask --app thermocline run --port <DEFAULT_PORT>`.
+- Each feature package owns its routes (see `docs/api.md`) and plugs in through its own
+  `init_app(app)`; adding a feature never edits another feature's files.
+- Your dive data lives in `instance/` and is gitignored. Never commit a Shearwater export
+  or the app database; test fixtures carry only the few dives they need.
+- Tests never touch the network (`NETWORK_ENABLED` false in `tests/conftest.py`); every
+  outbound client takes an injectable session so tests use recorded fixtures.

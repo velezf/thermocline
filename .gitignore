@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# local data: your dive database and any imported Shearwater exports never get committed
+instance/
+*.db
+!tests/fixtures/**/*.db
+# libdivecomputer build (scripts/build-libdc.sh)
+vendor/
+.env
+# parallel-agent worktrees only (not all of .claude/)
+.claude/worktrees/

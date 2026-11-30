@@ -1,0 +1,26 @@
+[project]
+name = "thermocline"
+version = "0.1.0"
+description = "A private, map-first scuba dive log with an oceanographer's base map"
+readme = "README.md"
+authors = [{ name = "Frank" }]
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.1",
+    "requests>=2.32",
+    "websockets>=14",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["libdc: needs the built libdivecomputer shared library (scripts/build-libdc.sh)"]
+
+[tool.ruff]
+line-length = 100

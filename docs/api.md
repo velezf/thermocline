@@ -1,0 +1,86 @@
+# API contracts
+
+The single authority for HTTP routes, JSON shapes, and CLI commands. Each route is owned
+by one feature package (the **Owner** column); other packages call it but never define it.
+Storage units are SI (see the header of `src/thermocline/schema.sql`); every JSON field
+here uses the same SI names (`depth_m`, `temp_c`, ...). Display conversion happens only in
+the browser, in `static/js/units.js`.
+
+Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that needs the
+network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
+
+## Import — owner `thermocline.importers`
+
+| Route / command | Shape |
+|---|---|
+| `flask import-shearwater PATH` | Imports a Shearwater Cloud database export. Prints `added N, already had M`. Re-running on the same or a newer export never duplicates and never overwrites user-edited logbook fields. |
+| `GET /import` | Upload page (template `importers/import.html`). |
+| `POST /import` (multipart field `file`) | Same import as the CLI. Redirects to `/inbox` when any new dive lacks a site, else to `/`. |
+
+## Dives, sites, settings — owner `thermocline.api`
+
+| Route | Request → Response |
+|---|---|
+| `GET /api/dives` | → `[DiveSummary]`, newest first. Query `?site_id=` filters. |
+| `GET /api/dives/inbox` | → `[DiveSummary]` with `site_id` null, oldest first. |
+| `GET /api/dives/<id>` | → `Dive` (all `dive` columns + `site` object or null + `gases` list). |
+| `GET /api/dives/<id>/samples` | → `[{t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s}]` |
+| `PATCH /api/dives/<id>` | body: any of the user-editable columns (`buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
+| `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. |
+| `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}` |
+| `GET /api/sites` | → `[Site]` |
+| `GET /api/sites.geojson` | → FeatureCollection; properties `{id, name, kind, wishlist, dive_count, last_dived}` (`last_dived` = latest `start_local` or null). |
+| `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?}` → `Site` (201) |
+| `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). |
+| `GET /api/sites/nearby?lat=&lon=&radius_m=500` | → `[Site + distance_m]` nearest first. |
+| `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
+| `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
+| `GET /api/reverse?lat=&lon=` | → `{name}` short place label for a dropped pin. |
+| `GET /api/settings` / `PUT /api/settings` | → `{units: "imperial"|"metric"}` (default imperial). |
+
+`DiveSummary` = `{id, dive_number, start_local, duration_s, max_depth_m, min_temp_c, site_id, site_name, lat, lon}`.
+`Site` = all `site` columns.
+
+## Pages — owner `thermocline.web`
+
+`GET /` map (the home screen), `GET /inbox` site inbox and picker.
+
+## Ocean layers and conditions — owner `thermocline.ocean`
+
+| Route / command | Shape |
+|---|---|
+| `GET /api/layers?date=YYYY-MM-DD` | → `[Layer]` for that date (default: latest available). `Layer` = `{id, name, group, type: "raster", tiles: [url template], tileSize, minzoom, maxzoom, attribution, opacity, time: "daily"|"6-hourly"|null, date, legend: {unit, min, max, colors: [..]} | null, default_on}` |
+| `GET /api/conditions?lat=&lon=&date=YYYY-MM-DD` | → `Conditions` computed now, not stored. |
+| `POST /api/dives/<id>/conditions` | Captures and stores the snapshot for the dive's site and date → `Conditions` (201). 409 if the dive has no site. |
+| `GET /api/dives/<id>/conditions` | → stored `Conditions` or 404. |
+| `flask capture-conditions [--missing]` | Captures snapshots for dives that have a site but none yet. |
+
+`Conditions` = the `conditions_snapshot` columns, with `sources` decoded from `sources_json`.
+
+## Points of interest — owner `thermocline.pois`
+
+| Route / command | Shape |
+|---|---|
+| `GET /api/pois?bbox=w,s,e,n&kinds=wreck,divespot,dive_shop,obstruction` | → FeatureCollection; properties `{id, kind, name, depth_m, description, url, source}`. At most 2000 features. |
+| `POST /api/pois/fetch` | body `{"bbox": [w,s,e,n], "sources": ["osm","noaa","wikidata"]}` → `{"fetched": {source: n}}`. Upserts by `(source, source_ref)`. |
+| `flask fetch-pois --bbox w,s,e,n [--source osm]` | Same as above from the CLI. |
+
+## Live ships — owner `thermocline.ais`
+
+| Route | Shape |
+|---|---|
+| `GET /api/ais/status` | → `{enabled, connected, vessels, bbox}`. `enabled` false when no `AISSTREAM_API_KEY`. |
+| `POST /api/ais/watch` | body `{"bbox": [w,s,e,n]}`: sets the area the relay subscribes to (one area at a time). → status |
+| `GET /api/ais/vessels?bbox=` | → FeatureCollection; properties `{mmsi, name, sog_kn, cog_deg, heading_deg, ship_type, updated}` |
+| `GET /api/ais/stream` | Server-sent events, event `vessel`, data = one Feature as above. |
+
+The API key never leaves the server.
+
+## Logbook, journal, trips — owner `thermocline.logbook`
+
+| Route | Shape |
+|---|---|
+| `GET /logbook` | Logbook list page. |
+| `GET /dives/<id>` | The logbook sheet: profile chart, fields, conditions snapshot, journal, mini map. Print stylesheet included. |
+| `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
+| `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
