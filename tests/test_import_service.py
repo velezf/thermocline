@@ -238,3 +238,19 @@ def test_missing_libdc_raises_and_rolls_back(conn, tmp_path):
         import_shearwater_cloud(conn, FIXTURE, load_libdc=missing)
     assert conn.execute("SELECT count(*) FROM import_source").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM dive").fetchone()[0] == 0
+
+
+@needs_libdc
+def test_unknown_model_falls_back_to_petrel_parser(conn, tmp_path):
+    with sqlite3.connect(FIXTURE) as src:
+        (blob,) = src.execute("SELECT data_bytes_1 FROM log_data WHERE log_id=?", (DIVE_A,)).fetchone()
+    log = bytearray(decompress_log(blob))
+    final = max(o for o in range(0, len(log) // 32 * 32, 32) if log[o] == 0xFF)
+    log[final + 13] = 200  # a model number this libdivecomputer doesn't know
+    patched = struct.pack("<I", len(log)) + gzip.compress(bytes(log))
+    newer = edited_copy(tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (patched, DIVE_A))
+    result = import_shearwater_cloud(conn, newer, load_libdc=loader)
+    assert result.added == 2
+    a = dive_row(conn, FP_A)
+    assert a["computer_model"] == "unknown model 200"
+    assert a["duration_s"] == 2204
