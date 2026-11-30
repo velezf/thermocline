@@ -31,3 +31,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0022](0022-verified-rotating-backups.md) | Backups are verified SQLite copies, made daily while the app is used, before imports and on demand | accepted |
 | [0023](0023-export-to-subsurface-xml.md) | The log exports as Subsurface XML, the format Subsurface itself writes | accepted |
 | [0024](0024-moving-or-deleting-a-site-drops-its-dives-snapshots.md) | Moving a site more than 1 km, or deleting it, drops its dives' conditions snapshots | accepted |
+| [0025](0025-friends-test-on-per-person-copies-multi-user-later.md) | A hosted friends test runs one copy per person; multi-user only when a feature needs cross-user data | proposed |
