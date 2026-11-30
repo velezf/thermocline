@@ -4,8 +4,10 @@
 //     blankTile=false: inland past ~z10 they have no tiles and would answer 200 with a grey
 //     "Map data not yet available" image; with it they answer 404 and nothing is drawn.
 //   Esri World Imagery: satellite, handy for spotting reefs when dropping a pin.
-//   GEBCO: WMS GetMap in EPSG:3857 (wms.gebco.net/mapserv, layer GEBCO_LATEST).
-// Not for navigation (GEBCO and Esri ocean terms).
+//   GEBCO: WMS GetMap in EPSG:3857 (wms.gebco.net/mapserv, layer GEBCO_LATEST), a ~450 m grid:
+//     zoomed in (from GEBCO_HANDOFF_ZOOM) the GEBCO choice shows NOAA charts in US waters over
+//     the Ocean map and World Topo (ADR 0027).
+// Not for navigation (GEBCO, Esri ocean and NOAA chart terms).
 
 // The URL templates are mirrored as Python constants in thermocline.web (a test keeps the
 // two in step) so server-rendered pages can reuse them.
@@ -24,6 +26,7 @@ export const BASEMAPS = {
   },
   gebco: {
     label: "GEBCO",
+    title: "GEBCO bathymetry; zoomed in, NOAA charts in US waters",
     tiles: ["https://wms.gebco.net/mapserv?service=WMS&version=1.3.0&request=GetMap&layers=GEBCO_LATEST&styles=&format=image/png&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}"],
     maxzoom: 10,
     attribution: "Imagery reproduced from the GEBCO Grid, GEBCO Compilation Group",
@@ -45,6 +48,24 @@ export const OCEAN_LAND = {
   maxzoom: 19,
   attribution: "Sources: Esri, HERE, Garmin, Intermap, USGS, NPS, © OpenStreetMap contributors, and the GIS User Community",
 };
+
+// NOAA electronic charts (ENC) rendered by NOAA's Maritime Chart Service, one export per tile
+// (MapLibre fills {bbox-epsg-3857}). Transparent where NOAA has no chart (outside US waters),
+// so the Ocean map underneath shows. DisplayDepthUnits: 1 = metres, 2 = feet (the default).
+export const GEBCO_HANDOFF_ZOOM = 11;
+const NOAA_CHART_EXPORT = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/MapServer/export";
+export const NOAA_CHART = {
+  minzoom: GEBCO_HANDOFF_ZOOM,
+  maxzoom: 18,
+  attribution: "NOAA Office of Coast Survey ENC · not for navigation",
+};
+
+export function chartTiles(units = "imperial") {
+  const display = JSON.stringify({ ECDISParameters: { version: "10.9.1", DynamicParameters: {
+    Parameter: [{ name: "DisplayDepthUnits", value: units === "metric" ? 1 : 2 }] } } });
+  return [`${NOAA_CHART_EXPORT}?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256`
+    + `&format=png32&transparent=true&f=image&display_params=${encodeURIComponent(display)}`];
+}
 
 // --- Gap protocol: a missing ocean tile loads as a transparent image ---
 // Esri answers a missing (inland) ocean tile with 404 and no CORS headers, so the browser
@@ -83,32 +104,40 @@ export function normalizeBasemap(key) {
   return Object.hasOwn(BASEMAPS, key) ? key : "ocean";
 }
 
-// {layerId: "visible" | "none"} for every basemap layer.
-export function basemapVisibility(key) {
-  const chosen = normalizeBasemap(key);
-  const vis = {};
-  for (const k of Object.keys(BASEMAPS)) vis[`base-${k}`] = k === chosen ? "visible" : "none";
-  vis["base-ocean-labels"] = chosen === "ocean" ? "visible" : "none";
-  vis["base-ocean-land"] = chosen === "ocean" ? "visible" : "none";
-  return vis;
-}
-
 const raster = ({ tiles, maxzoom, attribution }) => ({ type: "raster", tiles, tileSize: 256, maxzoom, attribution });
 const gapRaster = (def) => raster({ ...def, tiles: def.tiles.map(gapTiles) });
 
-export function baseStyle(key) {
+// Every basemap layer, bottom to top: its source, zoom range and the basemaps it belongs to.
+function basemapLayers({ units } = {}) {
+  return [
+    { id: "base-ocean-land", source: "base-ocean-land", def: raster(OCEAN_LAND), minzoom: OCEAN_LAND.minzoom, on: ["ocean", "gebco"] },
+    { id: "base-ocean", source: "base-ocean", def: gapRaster(BASEMAPS.ocean), on: ["ocean"] },
+    { id: "base-gebco-ocean", source: "base-ocean", minzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
+    { id: "base-satellite", source: "base-satellite", def: raster(BASEMAPS.satellite), on: ["satellite"] },
+    { id: "base-gebco", source: "base-gebco", def: raster(BASEMAPS.gebco), maxzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
+    { id: "base-gebco-chart", source: "base-gebco-chart", def: raster({ ...NOAA_CHART, tiles: chartTiles(units) }),
+      minzoom: NOAA_CHART.minzoom, on: ["gebco"] },
+    { id: "base-ocean-labels", source: "base-ocean-labels", def: gapRaster(OCEAN_LABELS), on: ["ocean"] },
+  ];
+}
+
+// {layerId: "visible" | "none"} for every basemap layer.
+export function basemapVisibility(key) {
+  const chosen = normalizeBasemap(key);
+  return Object.fromEntries(basemapLayers().map((l) => [l.id, l.on.includes(chosen) ? "visible" : "none"]));
+}
+
+// One style holding every basemap; `units` ("imperial" | "metric") sets chart soundings.
+export function baseStyle(key, { units } = {}) {
   const vis = basemapVisibility(key);
   const sources = {};
   const layers = [];
-  sources["base-ocean-land"] = raster(OCEAN_LAND);
-  layers.push({ id: "base-ocean-land", type: "raster", source: "base-ocean-land", minzoom: OCEAN_LAND.minzoom,
-    layout: { visibility: vis["base-ocean-land"] } });
-  for (const [k, def] of Object.entries(BASEMAPS)) {
-    sources[`base-${k}`] = k === "ocean" ? gapRaster(def) : raster(def);
-    layers.push({ id: `base-${k}`, type: "raster", source: `base-${k}`, layout: { visibility: vis[`base-${k}`] } });
+  for (const l of basemapLayers({ units })) {
+    if (l.def) sources[l.source] = l.def;
+    const layer = { id: l.id, type: "raster", source: l.source, layout: { visibility: vis[l.id] } };
+    if (l.minzoom != null) layer.minzoom = l.minzoom;
+    if (l.maxzoom != null) layer.maxzoom = l.maxzoom;
+    layers.push(layer);
   }
-  sources["base-ocean-labels"] = gapRaster(OCEAN_LABELS);
-  layers.push({ id: "base-ocean-labels", type: "raster", source: "base-ocean-labels",
-    layout: { visibility: vis["base-ocean-labels"] } });
   return { version: 8, sources, layers };
 }

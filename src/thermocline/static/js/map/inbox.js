@@ -26,7 +26,7 @@ const state = {
   sites: null, // [Site] for search; null when unavailable
 };
 
-const map = createMap($("#picker-map"), WORLD_VIEW);
+const map = createMap($("#picker-map"), WORLD_VIEW, { units });
 mountBasemapChoice(map, $("#basemap-choice"));
 let sites = null;
 let popup = null;

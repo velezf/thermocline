@@ -7,11 +7,11 @@ export { maplibregl };
 
 export const WORLD_VIEW = { center: [-40, 20], zoom: 1.6 };
 
-export function createMap(container, view = WORLD_VIEW) {
+export function createMap(container, view = WORLD_VIEW, { units } = {}) {
   installGapProtocol(maplibregl); // ocean tiles missing inland load as transparent
   const map = new maplibregl.Map({
     container,
-    style: baseStyle(currentBasemap()),
+    style: baseStyle(currentBasemap(), { units }), // units: chart soundings (ADR 0027)
     center: view.center,
     zoom: view.zoom,
     attributionControl: { compact: true },
@@ -61,7 +61,7 @@ export function mountBasemapChoice(map, container) {
         applyBasemap(map, key);
         store("basemap", key);
         for (const b of buttons) b.setAttribute("aria-checked", String(b.dataset.key === key));
-      } }, def.label));
+      }, title: def.title }, def.label));
   container.replaceChildren(...buttons);
 }
 
