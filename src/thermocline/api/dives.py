@@ -120,6 +120,59 @@ def _validate_patch(body: dict) -> dict:
     return body
 
 
+# Batch edit (the logbook's "Edit details"): fields that repeat across a day or trip.
+# Per-dive fields (journal, rating, visibility, pressures, trip) stay single-dive edits.
+BULK_FIELDS = frozenset({"buddy", "divemaster", "suit", "tank", "entry", "weight_kg"})
+
+
+def _merge_tags(existing: str, added: str) -> str:
+    """``existing`` plus ``added`` (comma-separated), first spelling wins, case-insensitive."""
+    seen: dict[str, str] = {}
+    for tag in f"{existing},{added}".split(","):
+        tag = tag.strip()
+        if tag:
+            seen.setdefault(tag.lower(), tag)
+    return ", ".join(seen.values())
+
+
+@bp.post("/dives/edit-bulk")
+def bulk_edit_dives():
+    """Set the same fields on several dives and add tags to each; all or nothing."""
+    body = json_body()
+    reject_unknown(body, {"dive_ids", "changes"})
+    dive_ids, changes = body.get("dive_ids"), body.get("changes")
+    if not isinstance(dive_ids, list) or not dive_ids or not all(map(is_int, dive_ids)):
+        raise ApiError("dive_ids must be a non-empty list of integers")
+    if not isinstance(changes, dict) or not changes:
+        raise ApiError(f"changes must name at least one of: {', '.join(sorted(BULK_FIELDS | {'add_tags'}))}")
+    add_tags = changes.get("add_tags")
+    if add_tags is not None and not isinstance(add_tags, str):
+        raise ApiError("add_tags must be a string")
+    fields = {k: v for k, v in changes.items() if k != "add_tags"}
+    reject_unknown(fields, BULK_FIELDS)
+    if fields:
+        _validate_patch(fields)
+    db = get_db()
+    wanted = sorted(set(dive_ids))
+    marks = ", ".join("?" * len(wanted))
+    found = {r[0]: r[1] for r in db.execute(f"SELECT id, tags FROM dive WHERE id IN ({marks})", wanted)}
+    missing = [i for i in wanted if i not in found]
+    if missing:
+        raise ApiError(f"unknown dive id(s): {', '.join(map(str, missing))}", missing=missing)
+    for dive_id in wanted:
+        values = dict(fields)
+        if add_tags:
+            values["tags"] = _merge_tags(found[dive_id], add_tags)
+        if values:
+            db.execute(
+                f"UPDATE dive SET {', '.join(f'{k} = ?' for k in values)}, updated_at = {UTC_NOW_SQL} "
+                "WHERE id = ?",
+                (*values.values(), dive_id),
+            )
+    db.commit()
+    return jsonify({"updated": len(wanted)})
+
+
 @bp.patch("/dives/<int:dive_id>")
 def patch_dive(dive_id: int):
     get_dive_or_404(dive_id)

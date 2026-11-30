@@ -390,3 +390,20 @@
   .ledger-table tbody tr:hover { background: none; }
   .ledger, .trip-sheet { break-after: auto; }
 }
+
+/* batch edit (logbook list) */
+.pick-col { width: 28px; text-align: center; }
+.pick-col input { cursor: pointer; }
+.ledger-table tr.picked td { background: color-mix(in srgb, var(--mid) 14%, transparent); }
+.batch-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 10px;
+  border: 1px solid var(--lb-rule); border-radius: 4px; background: var(--lb-tint); position: sticky; top: 56px; z-index: 2; }
+.batch-count { font-weight: 600; margin-right: auto; }
+.batch-bar a.btn, .batch-bar a.btn:visited { text-decoration: none; color: var(--paper); }
+.batch-form { margin: 0 0 12px; padding: 12px; border: 1px solid var(--lb-rule); border-radius: 4px; background: var(--lb-tint); }
+.batch-note { margin: 0 0 10px; color: var(--lb-faint); font-size: .85rem; }
+.batch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; }
+.batch-grid label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; letter-spacing: .03em; color: var(--lb-faint); }
+.batch-grid label.wide { grid-column: span 3; }
+.batch-grid input { font: inherit; font-size: .95rem; padding: 5px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); }
+.batch-status { min-height: 1.2em; margin: 8px 0 4px; font-size: .85rem; }
+.batch-actions { display: flex; gap: 8px; }

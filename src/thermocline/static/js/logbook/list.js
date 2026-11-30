@@ -1,4 +1,5 @@
 // Logbook list helpers: filtering and totals over the visible rows. Pure.
+import { normalizeTags, parseInput } from "./edit.js";
 
 // True when every whitespace-separated word of `query` occurs in `text` (any case).
 export function matches(text, query) {
@@ -21,3 +22,37 @@ export function hm(seconds) {
   const m = Math.floor((seconds || 0) / 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 }
+
+// --- batch edit (POST /api/dives/edit-bulk, docs/api.md) ---
+const BATCH_TEXT = ["buddy", "divemaster", "suit", "tank", "entry"];
+
+// The batch form ({buddy, divemaster, suit, tank, entry, weight, tags}, as typed) -> `changes`:
+// blank fields are left out (each dive keeps its own); weight is converted from display
+// units to kg; tags become `add_tags` (added to each dive's). Throws on an invalid weight.
+export function batchChanges(form, units) {
+  const changes = {};
+  for (const key of BATCH_TEXT) {
+    const v = String(form[key] ?? "").trim();
+    if (v) changes[key] = v;
+  }
+  if (String(form.weight ?? "").trim()) {
+    const w = parseInput("weight", form.weight, units);
+    if (w.error) throw new Error(`Weight: ${w.error}`);
+    changes.weight_kg = w.value;
+  }
+  const tags = normalizeTags(form.tags ?? "");
+  if (tags) changes.add_tags = tags;
+  return changes;
+}
+
+// Shift-click: the ids from the anchor to `id` in list order (just `id` without an anchor).
+export function rangeSelect(order, anchor, id) {
+  const a = order.indexOf(anchor);
+  const b = order.indexOf(id);
+  if (a < 0 || b < 0) return [id];
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+// The picker focused on exactly these dives (thermocline.web, `/inbox?dives=`).
+export const batchSiteHref = (ids) => `/inbox?dives=${ids.join(",")}`;
+
