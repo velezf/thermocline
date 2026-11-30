@@ -1,0 +1,86 @@
+{
+  "mur_sst": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(2025-06-14T00:00:00Z):1:(2025-06-16T23:59:59Z)%5D%5B(24.97):1:(25.03)%5D%5B(-80.33):1:(-80.27)%5D",
+    "status": 200,
+    "file": "mur_sst.json",
+    "recorded": "2026-11-30"
+  },
+  "mur_sst_land": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(2025-06-15T00:00:00Z):1:(2025-06-15T23:59:59Z)%5D%5B(25.59):1:(25.61)%5D%5B(-80.76):1:(-80.74)%5D",
+    "status": 200,
+    "file": "mur_sst_land.json",
+    "recorded": "2026-11-30"
+  },
+  "chla_gapfilled": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisVHNnoaaSNPPnoaa20chlaGapfilledDaily.json?chlor_a%5B(2025-06-13T00:00:00Z):1:(2025-06-17T23:59:59Z)%5D%5B(0.0)%5D%5B(24.9167):1:(25.0833)%5D%5B(-80.3833):1:(-80.2167)%5D",
+    "status": 200,
+    "file": "chla_gapfilled.json",
+    "recorded": "2026-11-30"
+  },
+  "chla_modis_nrt": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMH1chla1day_R2022NRT.json?chlorophyll%5B(2025-06-13T00:00:00Z):1:(2025-06-17T23:59:59Z)%5D%5B(24.9167):1:(25.0833)%5D%5B(-80.3833):1:(-80.2167)%5D",
+    "status": 200,
+    "file": "chla_modis_nrt.json",
+    "recorded": "2026-11-30"
+  },
+  "kd490_gapfilled": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisNPPN20S3AkdSCIDINEOFDaily.json?kd_490%5B(2025-06-13T00:00:00Z):1:(2025-06-17T23:59:59Z)%5D%5B(0.0)%5D%5B(24.9167):1:(25.0833)%5D%5B(-80.3833):1:(-80.2167)%5D",
+    "status": 200,
+    "file": "kd490_gapfilled.json",
+    "recorded": "2026-11-30"
+  },
+  "dhw": {
+    "url": "https://coastwatch.noaa.gov/erddap/griddap/noaacrwdhwDaily.json?degree_heating_week%5B(2025-06-14T00:00:00Z):1:(2025-06-16T23:59:59Z)%5D%5B(24.9):1:(25.1)%5D%5B(-80.4):1:(-80.2)%5D",
+    "status": 200,
+    "file": "dhw.json",
+    "recorded": "2026-11-30"
+  },
+  "baa": {
+    "url": "https://coastwatch.noaa.gov/erddap/griddap/noaacrwbaa7dDaily.json?bleaching_alert_area%5B(2025-06-14T00:00:00Z):1:(2025-06-16T23:59:59Z)%5D%5B(24.9):1:(25.1)%5D%5B(-80.4):1:(-80.2)%5D",
+    "status": 200,
+    "file": "baa.json",
+    "recorded": "2026-11-30"
+  },
+  "hotspot": {
+    "url": "https://coastwatch.noaa.gov/erddap/griddap/noaacrwhotspotDaily.json?hotspot%5B(2025-06-14T00:00:00Z):1:(2025-06-16T23:59:59Z)%5D%5B(24.9):1:(25.1)%5D%5B(-80.4):1:(-80.2)%5D",
+    "status": 200,
+    "file": "hotspot.json",
+    "recorded": "2026-11-30"
+  },
+  "currents": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisSSH1day.json?ugos%5B(2025-06-12T00:00:00Z):1:(2025-06-18T23:59:59Z)%5D%5B(24.75):1:(25.25)%5D%5B(-80.55):1:(-80.05)%5D,vgos%5B(2025-06-12T00:00:00Z):1:(2025-06-18T23:59:59Z)%5D%5B(24.75):1:(25.25)%5D%5B(-80.55):1:(-80.05)%5D",
+    "status": 200,
+    "file": "currents.json",
+    "recorded": "2026-11-30"
+  },
+  "error_before_start": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(1999-06-14T00:00:00Z):1:(1999-06-16T23:59:59Z)%5D%5B(24.99):1:(25.0)%5D%5B(-80.3):1:(-80.29)%5D",
+    "status": 404,
+    "file": "error_before_start.txt",
+    "recorded": "2026-11-30"
+  },
+  "error_transient_503": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(2026-11-28T00:00:00Z):1:(2026-12-02T23:59:59Z)%5D%5B(24.99):1:(25.0)%5D%5B(-80.3):1:(-80.29)%5D",
+    "status": 503,
+    "file": "error_transient_503.txt",
+    "recorded": "2026-11-30"
+  },
+  "error_after_end": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(2026-11-28T00:00:00Z):1:(2026-12-02T23:59:59Z)%5D%5B(24.99):1:(25.0)%5D%5B(-80.3):1:(-80.29)%5D",
+    "status": 404,
+    "file": "error_after_end.txt",
+    "recorded": "2026-11-30"
+  },
+  "waves": {
+    "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/NWW3_Global_Best.json?Thgt[(2025-06-15T00:00:00Z):1:(2025-06-15T23:59:59Z)][(0.0)][(24.5):1:(25.5)][(279.2):1:(280.2)]",
+    "status": 200,
+    "file": "waves.json",
+    "recorded": "HANDWRITTEN 2026-11-30: NWW3_Global_Best redirects (302) to pae-paha.pacioos.hawaii.edu/erddap/griddap/ww3_global, which this workspace cannot reach. Columns/units copied from the live dataset info page; values invented."
+  },
+  "cw_html_404_after_end": {
+    "url": "https://coastwatch.noaa.gov/erddap/griddap/noaacrwdhwDaily.json?degree_heating_week%5B(2026-11-28T00:00:00Z):1:(2026-11-30T23:59:59Z)%5D%5B(24.9):1:(25.1)%5D%5B(-80.4):1:(-80.2)%5D",
+    "status": 404,
+    "file": "cw_html_404_after_end.txt",
+    "recorded": "2026-11-30"
+  }
+}
