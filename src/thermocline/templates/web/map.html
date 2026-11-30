@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Map · Thermocline{% endblock %}
+{% block head %}{% include "web/_maplibre.html" %}{% endblock %}
+{% block body_class %}page-map{% endblock %}
+{% block content %}
+<div class="map-stage">
+  <div id="map" class="map-canvas" aria-label="Ocean map"></div>
+
+  <aside id="layer-panel" class="glass layer-panel" aria-label="Map layers">
+    <button type="button" class="panel-toggle" aria-expanded="true" aria-controls="layer-panel-body">
+      <span>Layers</span><span class="chev" aria-hidden="true"></span>
+    </button>
+    <div id="layer-panel-body" class="panel-body">
+      <section class="layer-group" data-group="basemap">
+        <h3>Base map</h3>
+        <div class="segmented" id="basemap-choice" role="radiogroup" aria-label="Base map"></div>
+      </section>
+      <section class="layer-group" data-group="ocean" hidden>
+        <h3>Ocean</h3>
+        <div class="group-body" id="ocean-layers"></div>
+      </section>
+      <section class="layer-group" data-group="places" hidden>
+        <h3>Places</h3>
+        <div class="group-body" id="poi-kinds"></div>
+      </section>
+      <section class="layer-group" data-group="ships" hidden>
+        <h3>Ships</h3>
+        <div class="group-body" id="ship-controls"></div>
+      </section>
+      <section class="layer-group" data-group="dives" hidden>
+        <h3>My dives</h3>
+        <div class="group-body" id="dive-controls"></div>
+      </section>
+      <p class="quiet-notes" id="layer-notes" aria-live="polite"></p>
+    </div>
+  </aside>
+
+  <a id="inbox-badge" class="glass badge" href="/inbox" hidden></a>
+
+  <aside id="site-panel" class="glass side-panel" aria-label="Site details" hidden></aside>
+
+  <div id="time-bar" class="glass time-bar" hidden>
+    <button type="button" class="icon-btn" data-step="-1" aria-label="Previous day">&lsaquo;</button>
+    <input type="range" id="time-range" min="0" max="365" step="1" aria-label="Date">
+    <button type="button" class="icon-btn" data-step="1" aria-label="Next day">&rsaquo;</button>
+    <input type="date" id="time-date" aria-label="Pick a date">
+    <button type="button" class="chip" id="time-today">Latest</button>
+    <button type="button" class="chip chip-accent" id="time-dive-day" hidden>That dive's day</button>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/map/home.js') }}"></script>{% endblock %}

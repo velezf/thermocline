@@ -73,6 +73,11 @@ def test_maplibre_comes_from_a_cdn_at_a_pinned_version(client, path):
     assert 'integrity="sha384-' in html
 
 
+def _strip_comments(js):
+    js = re.sub(r"/\*.*?\*/", "", js, flags=re.DOTALL)
+    return "\n".join(line for line in js.splitlines() if not line.lstrip().startswith("//"))
+
+
 def _module_graph(entry):
     """Every static/ JS file reachable from entry through relative imports."""
     seen, todo, bare = set(), [STATIC / entry], set()
@@ -82,7 +87,7 @@ def _module_graph(entry):
             continue
         assert path.is_file(), f"missing module {path}"
         seen.add(path)
-        for a, b in IMPORT_RE.findall(path.read_text()):
+        for a, b in IMPORT_RE.findall(_strip_comments(path.read_text())):
             spec = a or b
             if spec.startswith("."):
                 todo.append(path.parent / spec)
@@ -128,3 +133,4 @@ def test_map_stylesheet_uses_only_theme_variables():
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert not re.findall(r"\brgba?\(|\bhsla?\(", css)
+

@@ -1,0 +1,6 @@
+{# MapLibre GL JS (pinned in thermocline.web) + the page stylesheet. Include in <head>. #}
+<link rel="stylesheet" href="{{ maplibre.css }}" integrity="{{ maplibre.css_sri }}" crossorigin="anonymous">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
+<script type="importmap">
+{"imports": {"maplibre-gl": "{{ maplibre.js }}"}, "integrity": {"{{ maplibre.js }}": "{{ maplibre.js_sri }}"}}
+</script>
