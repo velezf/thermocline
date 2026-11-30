@@ -3,12 +3,13 @@ import { getUnits, fmt } from "../units.js";
 import { api } from "./api.js";
 import { dayOf, formatDay, formatTime } from "./dates.js";
 import { parseDeepLink } from "./deeplink.js";
-import { coords, diveStats, diveTitle, POI_KINDS, poiKindLabel, poiKindToSiteKind } from "./format.js";
+import { coords, diveStats, diveTitle, POI_KINDS, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
 import { geojsonBbox, padBbox } from "./geo.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, savedView, saveViewOnMove, WORLD_VIEW } from "./mapcore.js";
 import { createOcean } from "./ocean.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createShips } from "./ships.js";
+import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
 import { createNotes, el, storage, store } from "./ui.js";
 import { escapeHtml } from "./util.js";
@@ -70,6 +71,7 @@ function setupPanelToggle() {
 
 // --- Places: wrecks, dive spots, dive shops ---
 let takenPoiIds = new Set();
+let siteRows = new Map(); // id -> Site (GET /api/sites), for the edit form
 
 function setupPlaces() {
   const sec = section("places");
@@ -159,15 +161,18 @@ function setupDives(pois) {
       sites.filter(prefs);
     } }),
     el("span", { class: "swatch round", style: `background: var(${color})` }), label);
+  const addBtn = el("button", { type: "button", class: "chip add-site" }, "+ Add a site");
   body.replaceChildren(el("div", { class: "kind-toggles" },
-    toggle("dived", "Dived", "--accent"), toggle("wishlist", "Wishlist", "--wish")), summary);
+    toggle("dived", "Dived", "--accent"), toggle("wishlist", "Wishlist", "--wish")), summary, addBtn);
   sites.filter(prefs);
+  setupAddSite(sites, addBtn);
 
   const refresh = sites.refresh.bind(sites);
   sites.refresh = async () => {
     const [r, list] = await Promise.all([refresh(), api.get("/api/sites")]);
     if (list.ok && Array.isArray(list.data)) {
       takenPoiIds = new Set(list.data.map((s) => s.poi_id).filter((x) => x != null));
+      siteRows = new Map(list.data.map((s) => [s.id, s]));
       pois.hideIds(takenPoiIds);
     }
     if (!r.ok) {
@@ -189,31 +194,207 @@ function setupDives(pois) {
   return sites;
 }
 
+// --- "+ Add a site": next click on open water drops a pin with a name/kind form ---
+const capitalize = (k) => k[0].toUpperCase() + k.slice(1);
+const kindSelect = (selected) => el("select", { class: "field", "aria-label": "Kind" },
+  SITE_KINDS.map((k) => el("option", { value: k, selected: k === selected }, capitalize(k))));
+
+function setupAddSite(sites, button) {
+  let mode = null; // {marker, popup} while adding
+
+  function stop() {
+    mode?.marker?.remove();
+    mode?.popup?.remove();
+    mode = null;
+    button.classList.remove("active");
+    map.getCanvas().style.cursor = "";
+    notes.set("add-site", null);
+  }
+
+  function start() {
+    if (mode) return stop();
+    mode = {};
+    button.classList.add("active");
+    map.getCanvas().style.cursor = "crosshair";
+    notes.set("add-site", "Click the map where the site is (Esc cancels).");
+  }
+
+  function drop(lngLat) {
+    const name = el("input", { type: "text", class: "field", placeholder: "Name this site", "aria-label": "Site name", maxlength: "120" });
+    const kind = kindSelect("reef");
+    const wish = el("input", { type: "checkbox", checked: true });
+    const where = el("p", { class: "muted small" }, coords(lngLat.lat, lngLat.lng));
+    const status = el("p", { class: "pop-status", hidden: true });
+    const form = el("form", { class: "drop-form" },
+      el("div", { class: "pop-kind" }, "New site"), name, kind,
+      el("label", { class: "check" }, wish, " On my wishlist"), where, status,
+      el("div", { class: "pop-actions" },
+        el("button", { type: "submit", class: "btn btn-accent" }, "Save site"),
+        el("button", { type: "button", class: "btn", onclick: stop }, "Cancel")));
+    const marker = new maplibregl.Marker({ draggable: true, color: t.wish }).setLngLat(lngLat).addTo(map);
+    const popup = new maplibregl.Popup({ className: "tc-popup", offset: 36, closeOnClick: false, closeButton: false, maxWidth: "300px" })
+      .setLngLat(lngLat).setDOMContent(form).addTo(map);
+    Object.assign(mode, { marker, popup });
+    let touched = false;
+    name.addEventListener("input", () => { touched = name.value.trim() !== ""; });
+    const lookup = async () => {
+      const ll = marker.getLngLat();
+      popup.setLngLat(ll);
+      where.textContent = coords(ll.lat, ll.lng);
+      if (touched) return;
+      const r = await api.get("/api/reverse", { lat: ll.lat.toFixed(6), lon: ll.lng.toFixed(6) });
+      if (!touched && r.ok && r.data?.name) name.value = r.data.name;
+    };
+    marker.on("drag", () => popup.setLngLat(marker.getLngLat()));
+    marker.on("dragend", lookup);
+    lookup();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ll = marker.getLngLat();
+      let body;
+      try {
+        body = newSiteBody({ name: name.value, lat: ll.lat, lon: ll.lng, kind: kind.value, wishlist: wish.checked });
+      } catch (err) {
+        Object.assign(status, { textContent: err.message, hidden: false });
+        status.dataset.tone = "error";
+        return;
+      }
+      const r = await api.post("/api/sites", body);
+      if (!r.ok) {
+        Object.assign(status, { textContent: r.error, hidden: false });
+        status.dataset.tone = "error";
+        return;
+      }
+      stop();
+      await sites.refresh();
+      const feature = sites.find(r.data.id);
+      if (feature) sites.panel.open?.(feature);
+    });
+    setTimeout(() => name.focus({ preventScroll: true }), 50);
+  }
+
+  button.addEventListener("click", start);
+  map.on("click", (e) => {
+    if (!mode || mode.marker) return;
+    const layers = ["sites", "pois"].filter((id) => map.getLayer(id));
+    if (map.queryRenderedFeatures(e.point, { layers }).length) return;
+    drop(e.lngLat);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && mode) stop(); });
+}
+
 // --- Site side panel ---
 function setupSitePanel(sites, ocean) {
   const node = $("#site-panel");
   let current = null;
+  let endEdit = null; // removes the move marker of an open edit form
 
   function close() {
+    endEdit?.();
     node.hidden = true;
     current = null;
     sites.select(null);
     ocean.setDiveDay(null);
   }
 
+  async function reopen(id) {
+    await sites.refresh();
+    const feature = sites.find(id);
+    if (feature) open(feature);
+    else close();
+  }
+
+  // Rename, re-kind, wishlist, notes, move (drag a pin) or delete the site.
+  function edit(feature) {
+    const p = feature.properties;
+    const [lon0, lat0] = feature.geometry.coordinates;
+    const row = siteRows.get(p.id) ?? { ...p, notes: "", lat: lat0, lon: lon0 };
+    let pos = { lat: row.lat, lon: row.lon };
+    let marker = null;
+    endEdit = () => { marker?.remove(); marker = null; endEdit = null; };
+
+    const name = el("input", { type: "text", class: "field", value: row.name, "aria-label": "Site name", maxlength: "120" });
+    const kind = kindSelect(row.kind);
+    const wish = el("input", { type: "checkbox", checked: Boolean(row.wishlist) });
+    const notesBox = el("textarea", { class: "field", rows: "3", placeholder: "Notes", "aria-label": "Notes" });
+    notesBox.value = row.notes ?? "";
+    const where = el("p", { class: "muted small" }, coords(pos.lat, pos.lon));
+    const status = el("p", { class: "pop-status", hidden: true });
+    const say = (text, tone = "info") => {
+      Object.assign(status, { textContent: text, hidden: !text });
+      status.dataset.tone = tone;
+    };
+    const move = el("button", { type: "button", class: "btn" }, "Move pin");
+    move.addEventListener("click", () => {
+      marker = new maplibregl.Marker({ draggable: true, color: t.wish }).setLngLat([pos.lon, pos.lat]).addTo(map);
+      marker.on("dragend", () => {
+        const ll = marker.getLngLat();
+        pos = { lat: ll.lat, lon: ll.lng };
+        where.textContent = `${coords(pos.lat, pos.lon)} (moved, not saved yet)`;
+      });
+      Object.assign(move, { disabled: true, textContent: "Drag the pin on the map" });
+    });
+    const confirm = el("div", { class: "confirm", hidden: true });
+    const remove = el("button", { type: "button", class: "btn btn-danger" }, "Delete site");
+    remove.addEventListener("click", () => {
+      confirm.hidden = false;
+      confirm.replaceChildren(el("p", {}, deleteQuestion(row.name, p.dive_count ?? 0)),
+        el("div", { class: "pop-actions" },
+          el("button", { type: "button", class: "btn btn-danger", onclick: async () => {
+            say("Deleting…");
+            const r = await api.del(`/api/sites/${p.id}`);
+            if (!r.ok) return say(r.error, "error");
+            close();
+            await sites.refresh();
+            loadBadge(); // its dives are back in the inbox
+          } }, "Delete"),
+          el("button", { type: "button", class: "btn", onclick: () => { confirm.hidden = true; } }, "Keep it")));
+    });
+    const form = el("form", { class: "site-edit" },
+      el("button", { type: "button", class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
+      el("div", { class: "pop-kind" }, "Edit site"),
+      name, kind, el("label", { class: "check" }, wish, " On my wishlist"), notesBox,
+      el("div", { class: "row" }, move, where),
+      status,
+      el("div", { class: "pop-actions" },
+        el("button", { type: "submit", class: "btn btn-accent" }, "Save"),
+        el("button", { type: "button", class: "btn", onclick: () => { endEdit?.(); open(feature); } }, "Cancel"),
+        remove),
+      confirm);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const c = siteChanges(row, { name: name.value, kind: kind.value, wishlist: wish.checked,
+        notes: notesBox.value, lat: pos.lat, lon: pos.lon });
+      if (!c.ok) return say(c.error, "error");
+      if (!Object.keys(c.patch).length) { endEdit?.(); open(feature); return; }
+      say("Saving…");
+      const r = await api.patch(`/api/sites/${p.id}`, c.patch);
+      if (!r.ok) return say(r.error, "error");
+      endEdit?.();
+      await reopen(p.id);
+    });
+    node.replaceChildren(form);
+    name.focus();
+  }
+
   async function open(feature) {
+    endEdit?.();
     const p = feature.properties;
     current = p.id;
     sites.select(p.id);
     const [lon, lat] = feature.geometry.coordinates;
     const list = el("ol", { class: "dive-list" }, el("li", { class: "muted" }, "Loading dives…"));
-    node.replaceChildren(
+    const notesText = siteRows.get(p.id)?.notes;
+    node.replaceChildren(...[
       el("button", { type: "button", class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
       el("div", { class: "pop-kind" }, p.wishlist && !p.dive_count ? "Wishlist" : p.kind || "Site"),
       el("h2", {}, p.name),
       el("p", { class: "muted small" }, coords(lat, lon),
         p.last_dived ? ` · last dived ${formatDay(dayOf(p.last_dived))}` : ""),
-      list);
+      notesText ? el("p", { class: "site-notes" }, notesText) : null,
+      el("button", { type: "button", class: "chip edit-site", onclick: () => edit(feature) }, "Edit site"),
+      list,
+    ].filter(Boolean));
     node.hidden = false;
     if (map.getZoom() < 8) map.flyTo({ center: [lon, lat], zoom: 10, duration: 1800, essential: true, padding: { right: 340 } });
 

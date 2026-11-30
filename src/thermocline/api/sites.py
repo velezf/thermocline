@@ -16,7 +16,7 @@ from .blueprint import (
     reject_unknown,
 )
 from .dives import dive_json, get_dive_or_404
-from .geo import sites_within
+from .geo import haversine_m, sites_within
 
 # Allowed values from the comment on site.kind in schema.sql.
 SITE_KINDS = frozenset({"reef", "wreck", "shore", "wall", "quarry", "other"})
@@ -24,6 +24,8 @@ SITE_FIELDS = frozenset({"name", "lat", "lon", "kind", "wishlist", "poi_id", "no
 NEW_SITE_FIELDS = frozenset({"name", "lat", "lon", "kind", "poi_id"})
 NEARBY_RULE_M = 150.0
 DEFAULT_NEARBY_RADIUS_M = 500.0
+# A site moved farther than this is a different place for its dives' conditions (ADR 0024).
+SNAPSHOT_MOVE_M = 1000.0
 
 
 def get_site_or_404(site_id: int):
@@ -120,9 +122,16 @@ def create_site():
 
 @bp.patch("/sites/<int:site_id>")
 def patch_site(site_id: int):
-    get_site_or_404(site_id)
+    old = get_site_or_404(site_id)
     values = _validate_site_fields(json_body(), SITE_FIELDS, partial=True)
     db = get_db()
+    lat, lon = values.get("lat", old["lat"]), values.get("lon", old["lon"])
+    if haversine_m(old["lat"], old["lon"], lat, lon) > SNAPSHOT_MOVE_M:
+        db.execute(
+            "DELETE FROM conditions_snapshot WHERE dive_id IN "
+            "(SELECT id FROM dive WHERE site_id = ?)",
+            (site_id,),
+        )
     db.execute(
         f"UPDATE site SET {', '.join(f'{k} = ?' for k in values)} WHERE id = ?",
         (*values.values(), site_id),
@@ -135,6 +144,11 @@ def patch_site(site_id: int):
 def delete_site(site_id: int):
     get_site_or_404(site_id)
     db = get_db()
+    # Its dives go back to the inbox; their conditions described this place (ADR 0024).
+    db.execute(
+        "DELETE FROM conditions_snapshot WHERE dive_id IN (SELECT id FROM dive WHERE site_id = ?)",
+        (site_id,),
+    )
     # Explicit, so it holds even on a connection without PRAGMA foreign_keys.
     db.execute("UPDATE dive SET site_id = NULL WHERE site_id = ?", (site_id,))
     db.execute("DELETE FROM site WHERE id = ?", (site_id,))

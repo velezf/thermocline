@@ -52,3 +52,13 @@ test("query builds a URL with encoded params and skips empty ones", () => {
     "/api/pois?bbox=1%2C2%2C3%2C4&q=blue+hole");
   assert.equal(api.url("/api/sites"), "/api/sites");
 });
+
+test("patch sends a JSON body; del sends DELETE and accepts an empty 204", async () => {
+  const f = fakeFetch((url, init) => (init.method === "DELETE" ? new Response(null, { status: 204 }) : json(200, { id: 4 })));
+  const api = createApi(f);
+  assert.deepEqual(await api.patch("/api/sites/4", { name: "X" }), { ok: true, status: 200, data: { id: 4 }, error: null });
+  assert.equal(f.calls[0].init.method, "PATCH");
+  assert.equal(f.calls[0].init.body, JSON.stringify({ name: "X" }));
+  assert.deepEqual(await api.del("/api/sites/4"), { ok: true, status: 204, data: null, error: null });
+  assert.equal(f.calls[1].init.method, "DELETE");
+});

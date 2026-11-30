@@ -30,3 +30,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0021](0021-moving-a-dive-drops-its-conditions-snapshot.md) | Moving a dive to another site drops its conditions snapshot; Change site opens the picker on that dive | accepted |
 | [0022](0022-verified-rotating-backups.md) | Backups are verified SQLite copies, made daily while the app is used, before imports and on demand | accepted |
 | [0023](0023-export-to-subsurface-xml.md) | The log exports as Subsurface XML, the format Subsurface itself writes | accepted |
+| [0024](0024-moving-or-deleting-a-site-drops-its-dives-snapshots.md) | Moving a site more than 1 km, or deleting it, drops its dives' conditions snapshots | accepted |

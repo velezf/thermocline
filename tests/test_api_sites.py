@@ -401,3 +401,45 @@ def test_bulk_move_drops_snapshots_only_for_dives_that_moved(
     assert r.get_json() == {"updated": 2}
     assert not has_snapshot(conn, moved)
     assert has_snapshot(conn, stayed)
+
+
+# --- moving a site far drops its dives' snapshots (ADR 0024) -----------------------------
+
+
+def test_moving_a_site_far_drops_its_dives_snapshots(client, conn, make_site, make_dive):
+    reef = make_site(name="Molasses Reef", lat=25.01, lon=-80.37)
+    a, b = make_dive(site_id=reef), make_dive(site_id=reef)
+    other = make_dive(site_id=make_site(name="Elsewhere", lat=10.0, lon=10.0))
+    for d in (a, b, other):
+        add_snapshot(conn, d)
+    r = client.patch(f"/api/sites/{reef}", json={"name": "Dutch Springs", "lat": 40.7, "lon": -75.3})
+    assert r.status_code == 200 and r.get_json()["lat"] == 40.7
+    assert not has_snapshot(conn, a) and not has_snapshot(conn, b)
+    assert has_snapshot(conn, other)
+
+
+def test_nudging_or_renaming_a_site_keeps_snapshots(client, conn, make_site, make_dive):
+    reef = make_site(lat=BASE_LAT, lon=BASE_LON)
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    nudge = {"lat": BASE_LAT + 0.002, "lon": BASE_LON}  # ~222 m
+    assert client.patch(f"/api/sites/{reef}", json=nudge).status_code == 200
+    assert client.patch(f"/api/sites/{reef}", json={"name": "New name"}).status_code == 200
+    assert has_snapshot(conn, d)
+
+
+def test_refused_site_patch_keeps_snapshots(client, conn, make_site, make_dive):
+    reef = make_site()
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    assert client.patch(f"/api/sites/{reef}", json={"lat": 40.7, "lon": 999}).status_code == 400
+    assert has_snapshot(conn, d)
+
+
+def test_deleting_a_site_drops_its_dives_snapshots(client, conn, make_site, make_dive):
+    reef = make_site()
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    assert client.delete(f"/api/sites/{reef}").status_code == 204
+    assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
+    assert not has_snapshot(conn, d)

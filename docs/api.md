@@ -44,7 +44,7 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 | `GET /api/sites` | → `[Site]` |
 | `GET /api/sites.geojson` | → FeatureCollection; properties `{id, name, kind, wishlist, dive_count, last_dived}` (`last_dived` = latest `start_local` or null). |
 | `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?}` → `Site` (201) |
-| `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). |
+| `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). Moving a site more than 1 km, or deleting it, deletes its dives' conditions snapshots (ADR 0024). |
 | `GET /api/sites/nearby?lat=&lon=&radius_m=500` | → `[Site + distance_m]` nearest first. |
 | `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
 | `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` (`bbox` = `[w, s, e, n]`, `name` = full display name) place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
@@ -56,7 +56,8 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 
 ## Pages — owner `thermocline.web`
 
-`GET /` map (the home screen), `GET /inbox` site inbox and picker. Deep link:
+`GET /` map (the home screen; its site panel edits, moves and deletes a site, and "+ Add a site"
+drops a new one), `GET /inbox` site inbox and picker. Deep link:
 `/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
 `/inbox?dive=<id>` opens the picker on that dive and that day's other dives at the same site
 (or that day's unplaced dives), and returns to `/dives/<id>` once they are all placed (used by the
