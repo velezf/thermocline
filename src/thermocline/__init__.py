@@ -27,6 +27,7 @@ FEATURES = (
     "thermocline.pois",
     "thermocline.ais",
     "thermocline.logbook",
+    "thermocline.export",
 )
 
 
