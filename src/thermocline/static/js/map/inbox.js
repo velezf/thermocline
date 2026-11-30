@@ -6,7 +6,8 @@ import { formatDay, formatTime, groupByDay } from "./dates.js";
 import { coords, diveStats, diveTitle, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, WORLD_VIEW } from "./mapcore.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
-import { buildNewSitePayload, interpretSiteResponse, nextSelection, orderSelection, splitSelection } from "./placing.js";
+import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocus,
+  splitSelection, toSummary } from "./placing.js";
 import { firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
 import { themeColors } from "./theme.js";
 import { createToast, el } from "./ui.js";
@@ -31,11 +32,46 @@ let sites = null;
 let popup = null;
 let draft = null; // {marker, popup, nameTouched}
 
+// `/inbox?dive=<id>` (Change site / Place this dive on the logbook sheet): only that dive and
+// its same-day, same-site companions; back to its sheet once they are all placed.
+const focusId = parseFocus(location.search);
+let focus = null; // {id, title, siteName}
+
 // ---------------- list ----------------
 const order = () => state.dives.map((d) => d.id);
 const selectedIds = () => orderSelection(order(), state.selected);
 
+async function loadFocus(id) {
+  const one = await api.get(`/api/dives/${id}`);
+  if (!one.ok || !one.data) {
+    $("#inbox-summary").textContent = one.status === 404 ? "That dive doesn't exist." : `Couldn't load the dive (${one.error}).`;
+    return false;
+  }
+  const target = toSummary(one.data);
+  const pool = target.site_id == null ? await api.get("/api/dives/inbox") : await api.get("/api/dives", { site_id: target.site_id });
+  state.dives = focusDives(target, pool.ok && Array.isArray(pool.data) ? pool.data : []);
+  state.selected = new Set([id]);
+  state.anchor = id;
+  focus = { id, title: diveTitle(target), siteName: target.site_name };
+  $("#inbox-title").textContent = focus.siteName ? "Change site" : "Place dive";
+  const back = $("#focus-back");
+  back.href = `/dives/${id}`;
+  back.hidden = false;
+  renderList();
+  return true;
+}
+
+function focusSummary() {
+  const others = state.dives.length - 1;
+  const where = focus.siteName ? `${focus.title} is at ${focus.siteName}.` : `${focus.title} has no site yet.`;
+  const day = others > 0
+    ? ` That day's other ${others === 1 ? "dive" : `${others} dives`} ${focus.siteName ? "there" : "without a site"} ${others === 1 ? "is" : "are"} listed too; select them to move them together.`
+    : "";
+  return `${where} Search, click a site or dive spot, or drop a pin.${day}`;
+}
+
 async function loadInbox() {
+  if (focusId != null) return loadFocus(focusId);
   const r = await api.get("/api/dives/inbox");
   if (!r.ok || !Array.isArray(r.data)) {
     $("#inbox-summary").textContent = r.status === 404 ? "The dive API isn't available yet." : `Couldn't load dives (${r.error}).`;
@@ -49,15 +85,16 @@ async function loadInbox() {
 
 function renderList() {
   const n = state.dives.length;
-  $("#inbox-summary").textContent = n
-    ? `${n} dive${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a site. Pick one or more, then choose where.`
-    : "Every dive has a site.";
+  $("#inbox-summary").textContent = focus ? (n ? focusSummary() : "Done. Back to the dive…")
+    : n ? `${n} dive${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a site. Pick one or more, then choose where.`
+      : "Every dive has a site.";
   const sel = state.selected.size;
   $("#selection-count").textContent = sel > 1 ? `${sel} selected` : "";
   $("#suggest-view").disabled = sel === 0;
   if (!n) {
-    listNode.replaceChildren(el("div", { class: "empty" },
-      el("p", {}, "All caught up."), el("a", { href: "/", class: "btn" }, "Back to the map")));
+    listNode.replaceChildren(focus
+      ? el("div", { class: "empty" }, el("a", { href: `/dives/${focus.id}`, class: "btn" }, "Back to the dive"))
+      : el("div", { class: "empty" }, el("p", {}, "All caught up."), el("a", { href: "/", class: "btn" }, "Back to the map")));
     return;
   }
   listNode.replaceChildren(...groupByDay(state.dives).map(({ day, dives }) => el("section", { class: "day" },
@@ -192,6 +229,10 @@ async function place(target, ui) {
   renderList(); // the map stays put: the next dive was probably nearby (trip memory)
   if (placed.length === ids.length) {
     toast(`Placed ${placed.length} dive${placed.length === 1 ? "" : "s"} at ${siteName}.`, { tone: "ok" });
+  }
+  if (focus && state.dives.length === 0) {
+    setTimeout(() => location.assign(`/dives/${focus.id}`), 900); // done: back to the sheet
+    return;
   }
   sites?.refresh();
   refreshSiteList();

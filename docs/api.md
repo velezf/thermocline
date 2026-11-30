@@ -26,8 +26,8 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `GET /api/dives/<id>` | → `Dive` (all `dive` columns + `site` object or null + `gases` list). |
 | `GET /api/dives/<id>/samples` | → `[{t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s}]` |
 | `PATCH /api/dives/<id>` | body: any of the user-editable columns (`buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
-| `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. |
-| `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}` |
+| `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
+| `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}`. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `GET /api/sites` | → `[Site]` |
 | `GET /api/sites.geojson` | → FeatureCollection; properties `{id, name, kind, wishlist, dive_count, last_dived}` (`last_dived` = latest `start_local` or null). |
 | `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?}` → `Site` (201) |
@@ -45,6 +45,9 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 
 `GET /` map (the home screen), `GET /inbox` site inbox and picker. Deep link:
 `/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
+`/inbox?dive=<id>` opens the picker on that dive and that day's other dives at the same site
+(or that day's unplaced dives), and returns to `/dives/<id>` once they are all placed (used by the
+sheet's Change site / Place this dive and the logbook's "needs a site").
 
 ## Ocean layers and conditions — owner `thermocline.ocean`
 

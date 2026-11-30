@@ -154,6 +154,18 @@ def nearby_sites():
     return jsonify(sites_within(lat, lon, radius_m))
 
 
+def _drop_snapshots_of_moved(db, dive_ids: list[int], site_id: int) -> None:
+    """A conditions snapshot describes the place it was captured for; a dive moving to
+    another site loses it (ADR 0021), so the sheet and ``capture-conditions --missing``
+    offer a fresh capture."""
+    marks = ", ".join("?" * len(dive_ids))
+    db.execute(
+        "DELETE FROM conditions_snapshot WHERE dive_id IN "
+        f"(SELECT id FROM dive WHERE id IN ({marks}) AND site_id IS NOT ?)",
+        (*dive_ids, site_id),
+    )
+
+
 @bp.post("/dives/<int:dive_id>/site")
 def assign_site(dive_id: int):
     get_dive_or_404(dive_id)
@@ -181,6 +193,7 @@ def assign_site(dive_id: int):
             if close:
                 raise ApiError("nearby", 409, nearby=close)
         site_id = _insert_site(values)
+    _drop_snapshots_of_moved(db, [dive_id], site_id)
     db.execute(
         f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id = ?",
         (site_id, dive_id),
@@ -207,6 +220,7 @@ def bulk_assign_site():
     missing = [i for i in wanted if i not in found]
     if missing:
         raise ApiError(f"unknown dive id(s): {', '.join(map(str, missing))}")
+    _drop_snapshots_of_moved(db, wanted, site_id)
     cur = db.execute(
         f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id IN ({marks})",
         (site_id, *wanted),

@@ -205,9 +205,18 @@ def test_conditions_absent_offers_capture(client, day):
     assert f'data-url="/api/dives/{day["second"]}/conditions"' in body
 
 
+def test_placed_dive_offers_change_site(client, day):
+    """A placed dive's sheet opens the picker focused on that dive (docs/api.md, Pages)."""
+    body = page(client, f"/dives/{day['second']}")
+    assert f'href="/inbox?dive={day["second"]}"' in body
+    assert "Change site" in body
+
+
 def test_site_less_dive_links_to_inbox_and_has_no_map(client, day):
     body = page(client, f"/dives/{day['later']}")
-    assert 'href="/inbox"' in body and "Place this dive" in body
+    # every "Place this dive" opens the picker on this dive, not on the inbox's oldest dive
+    targets = re.findall(r'href="([^"]*)"[^>]*>Place this dive<', body)
+    assert targets and set(targets) == {f"/inbox?dive={day['later']}"}
     assert "maplibre-gl" not in body
     # no site, so no capture button either: conditions need a place
     assert 'data-action="capture-conditions"' not in body
@@ -270,6 +279,13 @@ def test_logbook_lists_newest_first_with_totals(client, day):
     assert 'data-total="dives">3<' in body
     assert 'data-total="bottom">2:05<' in body  # 50 + 45 + 30 min
     assert 'data-total="deepest"' in body and 'data-si="21.4"' in body
+
+
+def test_logbook_needs_site_opens_the_picker_on_that_dive(client, day):
+    body = page(client, "/logbook")
+    assert re.findall(r'class="needs-site" href="([^"]*)"', body) == [
+        f"/inbox?dive={day['later']}"
+    ]
 
 
 def test_logbook_rows_carry_filter_text(client, day):

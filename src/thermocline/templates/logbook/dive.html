@@ -35,10 +35,11 @@
           <a class="coords" href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}" title="Show on the map">
             {{ '%.4f'|format(site.lat) }}, {{ '%.4f'|format(site.lon) }}</a>
           <span class="site-kind">{{ site.kind }}</span>
+          <a class="place-link no-print" href="/inbox?dive={{ dive.id }}">Change site</a>
         {% else %}
           <span class="site-name unplaced">Unplaced dive</span>
           {% if dive.source_site or dive.source_location %}<span class="source-hint">computer says: {{ dive.source_site or '' }}{% if dive.source_site and dive.source_location %}, {% endif %}{{ dive.source_location or '' }}</span>{% endif %}
-          <a class="place-link no-print" href="/inbox">Place this dive</a>
+          <a class="place-link no-print" href="/inbox?dive={{ dive.id }}">Place this dive</a>
         {% endif %}
       </div>
     </header>
@@ -157,7 +158,7 @@
       {% if site %}
       <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-maxzoom="{{ ocean_maxzoom }}" data-attribution="{{ ocean_attribution }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
       {% else %}
-      <div class="minimap minimap-empty"><a class="no-print" href="/inbox">Place this dive</a></div>
+      <div class="minimap minimap-empty"><a class="no-print" href="/inbox?dive={{ dive.id }}">Place this dive</a></div>
       {% endif %}
       <div class="stamp-row">
         <div class="stamp"><span class="label">Buddy signature</span></div>
