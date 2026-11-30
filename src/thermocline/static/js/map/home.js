@@ -2,6 +2,7 @@
 import { getUnits, fmt } from "../units.js";
 import { api } from "./api.js";
 import { dayOf, formatDay, formatTime } from "./dates.js";
+import { parseDeepLink } from "./deeplink.js";
 import { coords, diveStats, diveTitle, POI_KINDS, poiKindLabel, poiKindToSiteKind } from "./format.js";
 import { geojsonBbox, padBbox } from "./geo.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, savedView, saveViewOnMove, WORLD_VIEW } from "./mapcore.js";
@@ -16,7 +17,9 @@ const $ = (sel) => document.querySelector(sel);
 const units = await getUnits();
 const t = themeColors();
 const notes = createNotes($("#layer-notes"));
-const view = savedView("view.home");
+// `/?site=&lat=&lon=` (from the logbook sheet) beats the remembered view.
+const link = parseDeepLink(location.search);
+const view = link?.center ? { center: link.center, zoom: link.zoom } : savedView("view.home");
 const map = createMap($("#map"), view ?? WORLD_VIEW);
 saveViewOnMove(map, "view.home");
 mountBasemapChoice(map, $("#basemap-choice"));
@@ -31,6 +34,14 @@ onReady(map, () => {
   ocean.load();
   createShips(map, { section: section("ships"), controls: $("#ship-controls"), notes });
   sites.refresh().then((r) => {
+    if (link?.siteId != null) {
+      const feature = r.ok ? sites.find(link.siteId) : null;
+      if (feature) {
+        if (!link.center) map.jumpTo({ center: feature.geometry.coordinates, zoom: link.zoom });
+        panel.open(feature);
+      }
+      return;
+    }
     if (!view && r.ok) {
       const box = geojsonBbox(r.data);
       if (box) fitBbox(map, padBbox(box, 0.2), { maxZoom: 9, duration: 2200 });

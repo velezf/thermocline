@@ -16,6 +16,23 @@ MAPLIBRE_BASE = f"https://unpkg.com/maplibre-gl@{MAPLIBRE_VERSION}/dist"
 MAPLIBRE_JS_SRI = "sha384-DuR2y8bnIeEFo3Tp4r2J9SqN197QwqqBnSWgug70FtayOT+CtRKoHOrv2kU7KNI8"
 MAPLIBRE_CSS_SRI = "sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09"
 
+# Keyless basemap tile templates, mirrored in static/js/map/basemaps.js (a test keeps them in
+# step). Importable so other pages (e.g. the logbook mini map) share one pin and one URL.
+# Terms: Esri basemaps need the attribution below ("Powered by Esri" + sources); GEBCO and
+# Esri ocean data are not for navigation.
+_ESRI = "https://services.arcgisonline.com/arcgis/rest/services"
+ESRI_OCEAN_BASE_TILES = f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{y}}/{{x}}"
+ESRI_OCEAN_REFERENCE_TILES = f"{_ESRI}/Ocean/World_Ocean_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}"
+ESRI_WORLD_IMAGERY_TILES = f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}"
+ESRI_OCEAN_MAXZOOM = 13  # worldwide ~z10, US coasts ~z13 (service LODs go to 16, sparsely)
+ESRI_OCEAN_ATTRIBUTION = (
+    "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors"
+)
+GEBCO_WMS_TILES = (
+    "https://wms.gebco.net/mapserv?service=WMS&version=1.3.0&request=GetMap&layers=GEBCO_LATEST"
+    "&styles=&format=image/png&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}"
+)
+
 bp = Blueprint("web", __name__)
 
 
