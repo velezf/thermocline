@@ -22,7 +22,12 @@ autoreconf --install
 make -j"$( (command -v nproc >/dev/null && nproc) || sysctl -n hw.ncpu)"
 make install
 
-lib="$(ls "$PREFIX"/lib/libdivecomputer.{dylib,so} 2>/dev/null | head -1)"
+# Test each name: macOS builds only the .dylib and Linux only the .so, so `ls` of both
+# would always fail one and, under pipefail, end the script silently.
+lib=""
+for candidate in "$PREFIX/lib/libdivecomputer.dylib" "$PREFIX/lib/libdivecomputer.so"; do
+  if [ -f "$candidate" ]; then lib="$candidate"; break; fi
+done
 if [ -z "$lib" ]; then
   echo "build finished but no libdivecomputer shared library in $PREFIX/lib" >&2
   exit 1
