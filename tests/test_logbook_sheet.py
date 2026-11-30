@@ -125,3 +125,24 @@ def test_compass():
 def test_tag_list():
     assert sheet.tag_list(" wreck, night ,, Wreck") == ["wreck", "night"]
     assert sheet.tag_list("") == []
+
+
+def test_long_date_and_clock():
+    assert sheet.long_date("2025-03-01T11:30:00") == "Sat 1 Mar 2025"
+    assert sheet.clock("2025-03-01T11:30:00") == "11:30"
+    assert sheet.long_date("garbage") == "garbage"
+    assert sheet.clock("garbage") == ""
+
+
+@pytest.mark.parametrize(
+    "starts, text",
+    [
+        ([], ""),
+        (["2025-03-01T09:00:00"], "1 Mar 2025"),
+        (["2025-03-08T09:00:00", "2025-03-01T09:00:00", "2025-03-01T14:00:00"], "1 – 8 Mar 2025"),
+        (["2025-02-27T09:00:00", "2025-03-02T09:00:00"], "27 Feb – 2 Mar 2025"),
+        (["2024-12-30T09:00:00", "2025-01-02T09:00:00"], "30 Dec 2024 – 2 Jan 2025"),
+    ],
+)
+def test_date_range(starts, text):
+    assert sheet.date_range(starts) == text
