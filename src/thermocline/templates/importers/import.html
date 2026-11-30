@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Import dives · Thermocline{% endblock %}
+{% block head %}
+<style>
+  .import-page { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+  .import-page h1 { font-size: 1.4rem; margin: 0 0 12px; }
+  .import-page p { color: var(--muted); line-height: 1.5; }
+  .import-page form { margin-top: 24px; padding: 20px; background: var(--deep);
+    border: 1px solid #ffffff14; border-radius: var(--radius); display: grid; gap: 16px; }
+  .import-page input[type=file] { color: var(--foam); }
+  .import-page button { justify-self: start; padding: 8px 18px; border: 0; border-radius: var(--radius);
+    background: var(--accent); color: var(--abyss); font-weight: 600; cursor: pointer; }
+  .import-page button[disabled] { opacity: .6; cursor: progress; }
+  .import-page .error { color: var(--danger); background: #ff6b6b14; border: 1px solid #ff6b6b55;
+    border-radius: var(--radius); padding: 10px 14px; }
+  .import-page code { font-family: var(--mono); }
+</style>
+{% endblock %}
+{% block content %}
+<section class="import-page">
+  <h1>Import dives</h1>
+  <p>
+    In Shearwater Cloud, use <strong>Export whole database</strong> and upload the
+    <code>.db</code> file here. Importing the same or a newer export again only adds dives
+    you don't have yet; it never changes what you've written in your logbook.
+  </p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/import" enctype="multipart/form-data"
+        onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Importing…';">
+    <label>
+      Shearwater Cloud export<br>
+      <input type="file" name="file" accept=".db,.sqlite,.sqlite3" required>
+    </label>
+    <button type="submit">Import</button>
+  </form>
+</section>
+{% endblock %}

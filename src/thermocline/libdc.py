@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ctypes as C
 import functools
+import itertools
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -480,7 +481,7 @@ def _time_weighted_mean(samples: list[Sample]) -> float | None:
     if len(pts) < 2:
         return pts[0][1] if pts else None
     area = 0.0
-    for (t0, d0), (t1, d1) in zip(pts, pts[1:]):
+    for (t0, d0), (t1, d1) in itertools.pairwise(pts):
         area += (t1 - t0) * (d0 + d1) / 2
     span = pts[-1][0] - pts[0][0]
     return area / span if span > 0 else None

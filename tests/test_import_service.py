@@ -101,7 +101,8 @@ def test_samples(conn):
     assert first["t_s"] == 10  # libdc reports milliseconds; stored as seconds
     assert first["depth_m"] == pytest.approx(1.18872)
     assert first["temp_c"] == pytest.approx(27.78, abs=0.01)
-    assert max(r["depth_m"] for r in rows) == pytest.approx(21.9456, abs=0.001)
+    # 10 s sampling: the deepest sample is a little shallower than the header's max depth.
+    assert max(r["depth_m"] for r in rows) == pytest.approx(21.70176, abs=0.001)
     cns = [r["cns"] for r in rows]
     assert all(0 <= c <= 1 for c in cns) and max(cns) == pytest.approx(0.08)
     assert all(r["ndl_s"] is not None for r in rows)
