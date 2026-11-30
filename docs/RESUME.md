@@ -11,8 +11,9 @@ On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked t
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
 all 78 start in the site inbox (the export has no location text). The log can leave
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
-Several dives can be moved to an existing site or edited together from the logbook.
-ADRs 0001–0029 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+Several dives can be moved to an existing site or edited together from the logbook; dives can
+be titled, tagged (with PADI's specialty dives offered) and grouped into courses.
+ADRs 0001–0032 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -39,6 +40,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Reef zones (Allen Coral Atlas) | `feat/reef-zones` | `thermocline.web` |
 | Picker suggests your sites | `feat/site-suggestions` | `thermocline.web` |
 | Batch edit in the logbook (ADR 0029) | `feat/batch-edit` | `thermocline.logbook`, `.api` |
+| Courses, PADI tags, dive titles (ADRs 0030–0032) | `feat/courses-and-tags` | `thermocline.logbook`, `.api`, `.db` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -66,6 +68,12 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   batch **Change site** (the picker on those dives) and **Edit details**
   (`POST /api/dives/edit-bulk`): blank keeps each dive's value, tags are added, one
   transaction (ADR 0029).
+- Courses (a PADI class, say) group dives without merging them, through `course_dive`, separate
+  from trips; the logbook puts a header over each run of a course's dives and its batch bar adds
+  dives to a course (ADR 0030). Tags stay free text; your tags and PADI specialty dives are
+  offered as chips, and a row's tag filters the list (ADR 0031).
+- Startup adds columns `schema.sql` declares that an existing database lacks (`add_missing_columns`
+  in `db.py`, ADR 0032); first use `dive.title`, shown on the sheet only.
 
 ## Verified live (2026-11-30, from the Mac)
 
@@ -110,6 +118,13 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - Subsurface XML migration: the 2026 `.ssrf` export holds only Peregrine-era dives
   (63, one site with GPS), so it would bring trips and site names, not older history.
 - Photos table exists; no UI yet.
+- Site hierarchy (Frank, 2026-11-30: some 20 Key Largo sites and as many on Bonaire): proposed
+  `area` and `country` on each site, grouped Country → Area → Site in the site lists; country
+  from reverse geocoding, area from the nearest named site (Nominatim is unreliable offshore).
+  Not started; builds on ADR 0032 for the new columns.
+- Dive titles and courses are not in the Subsurface export (no field for them).
+- In a worktree the libdc-marked tests skip (21) unless `THERMOCLINE_LIBDC` points at the main
+  checkout's `vendor/libdc-install/lib/libdivecomputer.dylib` (`vendor/` is gitignored).
 - Batch edit cannot clear a field on several dives (blank means keep, ADR 0029), and covers
   neither the journal, rating, visibility, pressures nor the trip.
 - On the Ocean basemap, inland US areas (e.g. Lake Allure, Quarryville PA) draw pale and
@@ -118,9 +133,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 ## Next
 
 1. Frank places sites from `/inbox`, or selects a day's dives in the logbook and uses
-   Change site (18 May 2024 #2–#6 still sit at Molasses Reef; Lake Allure is the
-   suggestion); then `flask capture-conditions --missing` and
-   `flask fetch-pois --bbox w,s,e,n`.
+   Change site (the 18 May 2024 class is placed at Lake Allure); then
+   `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
 2. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.
 4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.

@@ -36,3 +36,6 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0027](0027-gebco-hands-off-to-noaa-charts-zoomed-in.md) | The GEBCO basemap hands off to NOAA charts zoomed in; no free reef-scale depths exist outside US waters | accepted |
 | [0028](0028-reef-zones-from-the-allen-coral-atlas.md) | Reef zones from the Allen Coral Atlas, as vector tiles coloured in the browser | accepted |
 | [0029](0029-batch-edit-blank-keeps-tags-add.md) | Batch edit sets only what was filled in, adds tags, and changes all listed dives or none | accepted |
+| [0030](0030-courses-group-dives-without-merging.md) | Courses group a class's dives without merging them; a course is separate from trips | accepted |
+| [0031](0031-tags-stay-free-text-padi-specialties-suggested.md) | Tags stay free text; your tags and PADI's specialty dives are offered as chips | accepted |
+| [0032](0032-startup-adds-columns-schema-sql-declares.md) | Startup adds the columns schema.sql declares that an existing database lacks | accepted |
