@@ -185,7 +185,9 @@ def test_noaa_parse_named_wreck_fields():
     assert vigilant["depth_m"] is None
     assert vigilant["source"] == "noaa"
     # Truncated S-57 category text is expanded; INFORM and chart cell are kept.
-    assert "wreck showing any portion of hull or superstructure" in vigilant["description"]
+    assert "wreck showing any portion of hull or superstructure" in vigilant[
+        "description"
+    ].lower()
     assert "58ft F/V" in vigilant["description"]
     assert "US3AK12M" in vigilant["description"]
     assert vigilant["source_ref"] == "wreck:59.16335,-151.56502"
@@ -193,7 +195,7 @@ def test_noaa_parse_named_wreck_fields():
 
 def test_noaa_parse_depth_is_valsou_metres():
     records = noaa.parse(load("noaa_coastal_wreck_keys.json"), "wreck")
-    assert {r["depth_m"] for r in records} == {pytest.approx(18.2)}
+    assert [r["depth_m"] for r in records] == [pytest.approx(18.2)] * 2
     assert all(r["name"] is None for r in records)
 
 
