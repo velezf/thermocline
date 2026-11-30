@@ -152,7 +152,7 @@ def test_conditions_panel_from_snapshot(client, conn, day):
         conn, day["second"], sst_c=27.1, current_speed_ms=0.3, current_dir_deg=270,
         chlorophyll_mg_m3=0.12, kd490_per_m=0.04, wave_height_m=0.8, moon_phase=0.5,
         moon_illumination=1.0, dhw_c_weeks=2.5, bleaching_alert="Bleaching Watch",
-        sources_json='{"sst_c": {"dataset": "NOAA OISST", "date": "2025-03-01"}}',
+        sources_json='{"sst_c": {"dataset": "NOAA OISST", "date_used": "2025-03-01"}}',
     )
     body = page(client, f"/dives/{day['second']}")
     assert 'id="conditions"' in body
@@ -163,8 +163,40 @@ def test_conditions_panel_from_snapshot(client, conn, day):
     assert 'data-si="0.8"' in body
     assert "Full moon" in body
     assert "Bleaching Watch" in body and "2.5" in body
-    assert "NOAA OISST, 2025-03-01" in body
+    assert "NOAA OISST" in body
     assert 'data-action="capture-conditions"' not in body
+
+
+def test_conditions_sources_are_a_short_list_under_a_summary(client, conn, day):
+    """The sources of a real capture (URLs, grid cells, nested bleaching inputs) show as
+    one tidy line per value inside a collapsed <details>, never as raw text."""
+    sst_url = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?sst%5B(MARK)%5D"
+    sources = {
+        "sst_c": {"dataset": "jplMURSST41", "date_used": "2025-03-01", "url": sst_url,
+                  "lat": 12.08, "lon": -68.28},
+        "chlorophyll_mg_m3": {"dataset": "chlaGapfilled", "date_used": "2025-02-27",
+                              "url": "https://example.org/chl", "lat": 12.1, "lon": -68.3},
+        "kd490_per_m": {"dataset": None, "date_used": None, "url": None,
+                        "reason": "no valid value (land, cloud or ice)",
+                        "tried": [{"dataset": "kd", "reason": "no valid value", "url": None}]},
+        "bleaching_alert": {"dataset": "noaacrwbaa7dDaily", "date_used": "2025-03-01",
+                            "url": "https://example.org/baa", "method": "baa_to_alert (CRW)",
+                            "inputs": {"baa": 0.0, "dhw": 0.0},
+                            "input_sources": {"baa": {"dataset": "noaacrwbaa7dDaily"}}},
+    }
+    add_conditions(conn, day["second"], sst_c=27.1, captured_at="2025-03-02T08:00:00Z",
+                   sources_json=json.dumps(sources))
+    body = page(client, f"/dives/{day['second']}")
+    m = re.search(r'<details class="sources">(.*?)</details>', body, re.DOTALL)
+    assert m, "sources belong in a collapsed <details>"
+    block = m.group(1)
+    assert "Sun 2 Mar 2025" in block  # captured date in the summary line
+    assert f'href="{html.escape(sst_url)}"' in block and ">jplMURSST41</a>" in block
+    assert block.count("MARK") == 1  # the URL lives only in the href, never as text
+    assert "Thu 27 Feb 2025" in block and "nearest day" in block
+    assert "not available" in block
+    assert "{'" not in body and "'dataset'" not in body  # no Python reprs anywhere
+    assert "baa_to_alert" not in body and "-68.28" not in block
 
 
 def test_conditions_absent_offers_capture(client, day):

@@ -1,5 +1,7 @@
 """Pure helpers behind the logbook sheet (thermocline.logbook.sheet)."""
 
+import json
+
 import pytest
 
 from thermocline.logbook import sheet
@@ -104,14 +106,96 @@ def test_bleaching_level(alert, level):
     assert sheet.bleaching_level(alert) == level
 
 
-def test_sources_lines_handles_strings_dicts_and_garbage():
-    raw = '{"sst_c": {"dataset": "NOAA OISST", "date": "2025-06-01"}, "moon_phase": "computed"}'
-    assert sheet.sources_lines(raw) == [
-        ("Moon phase", "computed"),
-        ("SST", "NOAA OISST, 2025-06-01"),
+# The shape thermocline.ocean.conditions writes to conditions_snapshot.sources_json
+# (trimmed from a real capture): per value a dataset, the data date, the query URL, the
+# grid cell, and sometimes a note, a fallback trail or the bleaching inputs.
+U_SST = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?analysed_sst%5B(x)%5D"
+U_SSH = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/nesdisSSH1day.json?ugos%5B(x)%5D"
+U_CHL = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/chlaGapfilled.json?chlor_a%5B(x)%5D"
+U_KD = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/kd490.json?kd_490%5B(x)%5D"
+U_BAA = "https://coastwatch.noaa.gov/erddap/griddap/noaacrwbaa7dDaily.json?bleaching%5B(x)%5D"
+CURRENT = {
+    "dataset": "nesdisSSH1day", "date_used": "2024-05-18", "url": U_SSH,
+    "lat": 25.125, "lon": -80.375, "note": "geostrophic velocity from satellite altimetry",
+}
+MOON = {
+    "dataset": "local astronomy", "date_used": "2024-05-18", "url": None,
+    "time_used": "2024-05-18T14:47:00", "note": "computed locally (Meeus)",
+}
+SNAPSHOT_SOURCES = {
+    "bleaching_alert": {
+        "dataset": "noaacrwbaa7dDaily", "date_used": "2024-05-18", "url": U_BAA,
+        "method": "baa_to_alert (CRW 5-level)",
+        "inputs": {"baa": 0.0, "dhw": 0.0, "hotspot": -0.23},
+        "input_sources": {"baa": {"dataset": "noaacrwbaa7dDaily", "url": U_BAA}},
+    },
+    "chlorophyll_mg_m3": {
+        "dataset": "chlaGapfilled", "date_used": "2024-05-16", "url": U_CHL,
+        "lat": 25.04, "lon": -80.375,
+        "tried": [{"dataset": "chlaNRT", "reason": "HTML error page", "url": U_CHL}],
+    },
+    "current_dir_deg": dict(CURRENT),
+    "current_speed_ms": dict(CURRENT),
+    "kd490_per_m": {
+        "dataset": None, "date_used": None, "url": U_KD,
+        "reason": "no valid value within 2 cells and 2 days (land, cloud or ice)",
+        "tried": [{"dataset": "kd490", "reason": "no valid value", "url": U_KD}],
+    },
+    "moon_illumination": dict(MOON),
+    "moon_phase": dict(MOON),
+    "sst_c": {
+        "dataset": "jplMURSST41", "date_used": "2024-05-18", "url": U_SST,
+        "lat": 25.01, "lon": -80.38,
+    },
+}
+
+
+def line(label, dataset, url=None, date=None, note=None, reason=None):
+    return {"label": label, "dataset": dataset, "url": url, "date": date, "note": note,
+            "reason": reason}
+
+
+def test_sources_lines_one_line_per_value_in_sheet_order():
+    """Speed and direction share a source, as do moon phase and illumination: one line
+    each. Grid cells, fallback trails, bleaching inputs and the method stay in the
+    stored JSON (and the API); the sheet shows label, dataset (linked) and notes."""
+    got = sheet.sources_lines(json.dumps(SNAPSHOT_SOURCES), "2024-05-18")
+    assert got == [
+        line("Sea surface", "jplMURSST41", U_SST),
+        line("Current", "nesdisSSH1day", U_SSH, note=CURRENT["note"]),
+        line("Chlorophyll", "chlaGapfilled", U_CHL, date="2024-05-16"),
+        line("Clarity (Kd490)", None, U_KD, reason=SNAPSHOT_SOURCES["kd490_per_m"]["reason"]),
+        line("Moon", "local astronomy", note=MOON["note"]),
+        line("Bleaching alert", "noaacrwbaa7dDaily", U_BAA),
+    ]
+
+
+def test_sources_lines_dates_only_values_from_another_day():
+    raw = json.dumps({"sst_c": {"dataset": "mur", "date_used": "2024-05-18", "url": None}})
+    assert sheet.sources_lines(raw, "2024-05-18")[0]["date"] is None
+    assert sheet.sources_lines(raw, "2024-05-20")[0]["date"] == "2024-05-18"
+    assert sheet.sources_lines(raw)[0]["date"] == "2024-05-18"  # no dive day: always dated
+
+
+def test_sources_lines_link_only_http_urls():
+    raw = json.dumps({
+        "sst_c": {"dataset": "a", "date_used": "2024-05-18", "url": "javascript:alert(1)"},
+        "wave_height_m": {"dataset": "b", "date_used": "2024-05-18", "url": "http://x.org/q"},
+    })
+    got = sheet.sources_lines(raw, "2024-05-18")
+    assert [g["url"] for g in got] == [None, "http://x.org/q"]
+
+
+def test_sources_lines_strings_unknown_keys_and_garbage():
+    raw = json.dumps({"tide_m": {"dataset": "tides", "date_used": "2024-05-18"},
+                      "moon_phase": "computed"})
+    assert sheet.sources_lines(raw, "2024-05-18") == [
+        line("Moon", "computed"),
+        line("Tide m", "tides"),
     ]
     assert sheet.sources_lines("nope") == []
     assert sheet.sources_lines("[1]") == []
+    assert sheet.sources_lines(None) == []
 
 
 def test_compass():
