@@ -63,6 +63,10 @@ site inbox and picker (reef zones always on). Deep link:
 `/inbox?dive=<id>` opens the picker on that dive and that day's other dives at the same site
 (or that day's unplaced dives), and returns to `/dives/<id>` once they are all placed (used by the
 sheet's Change site / Place this dive and the logbook's "needs a site").
+`/inbox?dives=<id>,<id>` opens the picker on exactly those dives, all selected, and returns to
+`/logbook` once they are placed (the logbook's batch Change site). In every mode the picker lists
+existing sites to use, ranked: used by another dive that same day, within the trip window
+(3 days), most recently dived, then the rest (`siteSuggestions` in `static/js/map/placing.js`).
 
 ## Ocean layers and conditions — owner `thermocline.ocean`
 

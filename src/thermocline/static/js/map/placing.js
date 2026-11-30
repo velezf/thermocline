@@ -1,6 +1,6 @@
 // Decisions for placing dives on a site in the inbox (POST /api/dives/<id>/site and
 // /api/dives/site-bulk, docs/api.md).
-import { dayOf } from "./dates.js";
+import { dayOf, daysBetween } from "./dates.js";
 import { distanceLabel } from "./format.js";
 
 // Turn the server's answer into what the UI should do next.
@@ -77,3 +77,55 @@ export function focusDives(target, pool) {
   if (!same.some((d) => d.id === target.id)) same.push(target);
   return same.sort((a, b) => (a.start_local < b.start_local ? -1 : a.start_local > b.start_local ? 1 : a.id - b.id));
 }
+
+// `/inbox?dives=a,b` (the logbook's batch Change site) or `?dive=a`: the dive ids, else [].
+export function parseFocusList(search) {
+  const q = new URLSearchParams(search);
+  const raw = q.get("dives") ?? q.get("dive");
+  if (raw == null) return [];
+  const parts = raw.split(",");
+  if (!parts.every((x) => /^[1-9]\d*$/.test(x))) return [];
+  return [...new Set(parts.map(Number))];
+}
+
+// --- "Use a site": existing sites ranked for the selected dives ---
+// Same window as TRIP_WINDOW_DAYS in thermocline/api/view.py (ADR 0007).
+export const TRIP_DAYS = 3;
+const REASON_RANK = { day: 0, trip: 1, recent: 2, other: 3 };
+
+// [{site, reason: "day" | "trip" | "recent" | "other", day}] for `targets` (DiveSummary-like
+// {id, start_local, site_id}), from every dive's site use: a site another dive used the same
+// day, then within TRIP_DAYS, then the most recently dived, then the rest by name. A site
+// that every target is already on is left out.
+export function siteSuggestions({ targets, dives, sites, limit = 8 }) {
+  if (!targets?.length) return [];
+  const targetIds = new Set(targets.map((d) => d.id));
+  const targetDays = targets.map((d) => dayOf(d.start_local)).filter(Boolean);
+  const first = targets[0].site_id ?? null;
+  const current = first != null && targets.every((d) => d.site_id === first) ? first : null;
+  const use = new Map(); // site id -> {latest, gap, gapDay}
+  for (const d of dives ?? []) {
+    if (d.site_id == null) continue;
+    const u = use.get(d.site_id) ?? { latest: "", gap: Infinity, gapDay: null };
+    if ((d.start_local ?? "") > u.latest) u.latest = d.start_local;
+    const day = dayOf(d.start_local);
+    if (!targetIds.has(d.id) && day) {
+      for (const t of targetDays) {
+        const gap = Math.abs(daysBetween(t, day));
+        if (gap < u.gap) Object.assign(u, { gap, gapDay: day });
+      }
+    }
+    use.set(d.site_id, u);
+  }
+  const ranked = (sites ?? []).filter((site) => site.id !== current).map((site) => {
+    const u = use.get(site.id);
+    if (u && u.gap === 0) return { site, reason: "day", day: u.gapDay, gap: 0, latest: u.latest };
+    if (u && u.gap <= TRIP_DAYS) return { site, reason: "trip", day: u.gapDay, gap: u.gap, latest: u.latest };
+    if (u?.latest) return { site, reason: "recent", day: dayOf(u.latest), gap: Infinity, latest: u.latest };
+    return { site, reason: "other", day: null, gap: Infinity, latest: "" };
+  });
+  ranked.sort((a, b) => REASON_RANK[a.reason] - REASON_RANK[b.reason] || a.gap - b.gap
+    || (b.latest > a.latest ? 1 : b.latest < a.latest ? -1 : 0) || a.site.name.localeCompare(b.site.name));
+  return ranked.slice(0, limit).map(({ site, reason, day }) => ({ site, reason, day }));
+}
+

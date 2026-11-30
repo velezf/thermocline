@@ -7,8 +7,8 @@ import { coords, diveStats, diveTitle, poiKindLabel, poiKindToSiteKind, SITE_KIN
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, WORLD_VIEW } from "./mapcore.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createReefZones } from "./reefs.js";
-import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocus,
-  splitSelection, toSummary } from "./placing.js";
+import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocusList,
+  siteSuggestions, splitSelection, toSummary } from "./placing.js";
 import { firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
 import { themeColors } from "./theme.js";
 import { createToast, el } from "./ui.js";
@@ -35,8 +35,9 @@ let draft = null; // {marker, popup, nameTouched}
 
 // `/inbox?dive=<id>` (Change site / Place this dive on the logbook sheet): only that dive and
 // its same-day, same-site companions; back to its sheet once they are all placed.
-const focusId = parseFocus(location.search);
-let focus = null; // {id, title, siteName}
+// `/inbox?dives=<id>,<id>` (the logbook's batch Change site): exactly those dives; back to the logbook.
+const focusIds = parseFocusList(location.search);
+let focus = null; // {id, title, siteName, back, list}
 
 // ---------------- list ----------------
 const order = () => state.dives.map((d) => d.id);
@@ -53,7 +54,7 @@ async function loadFocus(id) {
   state.dives = focusDives(target, pool.ok && Array.isArray(pool.data) ? pool.data : []);
   state.selected = new Set([id]);
   state.anchor = id;
-  focus = { id, title: diveTitle(target), siteName: target.site_name };
+  focus = { id, title: diveTitle(target), siteName: target.site_name, back: `/dives/${id}`, list: false };
   $("#inbox-title").textContent = focus.siteName ? "Change site" : "Place dive";
   const back = $("#focus-back");
   back.href = `/dives/${id}`;
@@ -63,16 +64,40 @@ async function loadFocus(id) {
 }
 
 function focusSummary() {
+  if (focus.list) return `${focus.title} from the logbook, all selected. Pick a site on the left, search, or drop a pin.`;
   const others = state.dives.length - 1;
   const where = focus.siteName ? `${focus.title} is at ${focus.siteName}.` : `${focus.title} has no site yet.`;
   const day = others > 0
     ? ` That day's other ${others === 1 ? "dive" : `${others} dives`} ${focus.siteName ? "there" : "without a site"} ${others === 1 ? "is" : "are"} listed too; select them to move them together.`
     : "";
-  return `${where} Search, click a site or dive spot, or drop a pin.${day}`;
+  return `${where} Pick a site on the left, search, or drop a pin.${day}`;
+}
+
+async function loadFocusList(ids) {
+  const r = await api.get("/api/dives");
+  const wanted = new Set(ids);
+  const found = r.ok && Array.isArray(r.data) ? r.data.filter((d) => wanted.has(d.id)) : [];
+  if (!found.length) {
+    $("#inbox-summary").textContent = r.ok ? "Those dives don't exist." : `Couldn't load the dives (${r.error}).`;
+    return false;
+  }
+  state.dives = found.sort((a, b) => (a.start_local < b.start_local ? -1 : a.start_local > b.start_local ? 1 : a.id - b.id));
+  state.selected = new Set(state.dives.map((d) => d.id));
+  state.anchor = state.dives[0].id;
+  const placed = state.dives.some((d) => d.site_id != null);
+  focus = { id: null, title: `${found.length} dive${found.length === 1 ? "" : "s"}`, siteName: null, back: "/logbook", list: true };
+  $("#inbox-title").textContent = placed ? "Change site" : "Place dives";
+  const back = $("#focus-back");
+  back.href = "/logbook";
+  back.textContent = "\u2190 Back to the logbook";
+  back.hidden = false;
+  renderList();
+  return true;
 }
 
 async function loadInbox() {
-  if (focusId != null) return loadFocus(focusId);
+  if (focusIds.length === 1) return loadFocus(focusIds[0]);
+  if (focusIds.length > 1) return loadFocusList(focusIds);
   const r = await api.get("/api/dives/inbox");
   if (!r.ok || !Array.isArray(r.data)) {
     $("#inbox-summary").textContent = r.status === 404 ? "The dive API isn't available yet." : `Couldn't load dives (${r.error}).`;
@@ -86,7 +111,8 @@ async function loadInbox() {
 
 function renderList() {
   const n = state.dives.length;
-  $("#inbox-summary").textContent = focus ? (n ? focusSummary() : "Done. Back to the dive…")
+  renderSuggestions();
+  $("#inbox-summary").textContent = focus ? (n ? focusSummary() : `Done. Back to the ${focus.list ? "logbook" : "dive"}…`)
     : n ? `${n} dive${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a site. Pick one or more, then choose where.`
       : "Every dive has a site.";
   const sel = state.selected.size;
@@ -94,7 +120,7 @@ function renderList() {
   $("#suggest-view").disabled = sel === 0;
   if (!n) {
     listNode.replaceChildren(focus
-      ? el("div", { class: "empty" }, el("a", { href: `/dives/${focus.id}`, class: "btn" }, "Back to the dive"))
+      ? el("div", { class: "empty" }, el("a", { href: focus.back, class: "btn" }, focus.list ? "Back to the logbook" : "Back to the dive"))
       : el("div", { class: "empty" }, el("p", {}, "All caught up."), el("a", { href: "/", class: "btn" }, "Back to the map")));
     return;
   }
@@ -161,7 +187,7 @@ function selectDay(dives) {
 const REASONS = {
   trip: "Opened near the other dives from this trip.",
   last_site: "Opened at your last site.",
-  world: "Search or zoom in, then click the map to drop a pin.",
+  world: "Pick a site on the left, search, or click the map to drop a pin.",
 };
 
 async function suggestView({ animate }) {
@@ -176,6 +202,58 @@ async function suggestView({ animate }) {
 }
 
 $("#suggest-view").addEventListener("click", () => suggestView({ animate: true }));
+
+// ---------------- "Use a site": existing sites for the selection ----------------
+const SUGGEST_LIMIT = 6;
+const REASON_TEXT = {
+  day: () => "used that day",
+  trip: (s) => `same trip · ${formatDay(s.day)}`,
+  recent: (s) => `last dived ${formatDay(s.day)}`,
+  other: () => "not dived yet",
+};
+
+async function refreshAllDives() {
+  const r = await api.get("/api/dives");
+  state.allDives = r.ok && Array.isArray(r.data) ? r.data : [];
+  renderSuggestions();
+}
+
+function currentSuggestions() {
+  const targets = state.dives.filter((d) => state.selected.has(d.id));
+  return siteSuggestions({ targets, dives: state.allDives ?? [], sites: state.sites ?? [], limit: SUGGEST_LIMIT });
+}
+
+const toastUi = {
+  status: (text, tone) => { if (text) toast(text, { tone: tone === "error" ? "error" : "info" }); },
+  onNearby: () => {},
+};
+
+function renderSuggestions() {
+  const node = $("#site-suggestions");
+  if (!node) return;
+  const list = state.selected.size ? currentSuggestions() : [];
+  node.hidden = !list.length;
+  if (!list.length) return node.replaceChildren();
+  const n = state.selected.size;
+  node.replaceChildren(
+    el("h2", {}, n > 1 ? `Use a site for the ${n} selected dives` : "Use a site"),
+    el("div", { class: "suggest-list" }, list.map((s) => el("button", {
+      type: "button", class: `suggestion reason-${s.reason}`,
+      title: `Put the selected dive${n === 1 ? "" : "s"} at ${s.site.name}`,
+      onclick: () => place({ siteId: s.site.id, name: s.site.name }, toastUi),
+    }, el("span", { class: "suggest-name" }, s.site.name), el("span", { class: "suggest-why" }, REASON_TEXT[s.reason](s))))));
+}
+
+// Open on a site the selection's day or trip already uses, else ask the server (suggest-view).
+async function openingView() {
+  const [top] = currentSuggestions();
+  if (top && (top.reason === "day" || top.reason === "trip")) {
+    map.jumpTo({ center: [top.site.lon, top.site.lat], zoom: 13 });
+    $("#picker-hint").textContent = `Opened at ${top.site.name}, ${REASON_TEXT[top.reason](top)}.`;
+    return;
+  }
+  await suggestView({ animate: false });
+}
 
 // ---------------- placing ----------------
 function closePopups() {
@@ -232,11 +310,12 @@ async function place(target, ui) {
     toast(`Placed ${placed.length} dive${placed.length === 1 ? "" : "s"} at ${siteName}.`, { tone: "ok" });
   }
   if (focus && state.dives.length === 0) {
-    setTimeout(() => location.assign(`/dives/${focus.id}`), 900); // done: back to the sheet
+    setTimeout(() => location.assign(focus.back), 900); // done: back to the sheet or logbook
     return;
   }
   sites?.refresh();
   refreshSiteList();
+  refreshAllDives();
 }
 
 // Popup body with a status line and room for the "Same as X?" prompt.
@@ -377,6 +456,7 @@ async function refreshSiteList() {
   const r = await api.get("/api/sites");
   state.sites = r.ok && Array.isArray(r.data) ? r.data : null;
   poiLayer?.hideIds((state.sites ?? []).map((s) => s.poi_id));
+  renderSuggestions();
 }
 
 // Place search results are kept per query: typing never calls /api/geocode (Nominatim
@@ -493,8 +573,8 @@ onReady(map, async () => {
   });
   setupLongPress();
 
-  const [ok] = await Promise.all([loadInbox(), sites.refresh(), refreshSiteList()]);
-  if (ok) await suggestView({ animate: false });
+  const [ok] = await Promise.all([loadInbox(), sites.refresh(), refreshSiteList(), refreshAllDives()]);
+  if (ok) await openingView();
   poiLayer.load();
   window.thermocline = { map, sites, state };
 });
