@@ -25,3 +25,29 @@ test("hm shows hours and minutes", async () => {
   assert.equal(hm(0), "0:00");
   assert.equal(hm(360000), "100:00");
 });
+
+// --- batch edit on the logbook list ---
+import { batchChanges, batchSiteHref, rangeSelect } from "../../../src/thermocline/static/js/logbook/list.js";
+
+test("batchChanges: only filled fields, trimmed; weight from display units; tags normalized and added", () => {
+  const got = batchChanges({ buddy: " Sam ", divemaster: "", suit: "5mm", tank: "", entry: "boat",
+    weight: "10", tags: "Boat, wreck, boat" }, "imperial");
+  assert.deepEqual(Object.keys(got).sort(), ["add_tags", "buddy", "entry", "suit", "weight_kg"]);
+  assert.equal(got.buddy, "Sam");
+  assert.equal(got.add_tags, "Boat, wreck");
+  assert.ok(Math.abs(got.weight_kg - 4.5359) < 0.001);
+  assert.equal(batchChanges({ weight: "4.5" }, "metric").weight_kg, 4.5);
+  assert.deepEqual(batchChanges({ buddy: "  ", tags: " , " }, "metric"), {});
+  assert.throws(() => batchChanges({ weight: "heavy" }, "metric"), /weight/i);
+});
+
+test("rangeSelect: shift-click selects everything between the anchor and the row, either way", () => {
+  assert.deepEqual(rangeSelect([1, 2, 3, 4, 5], 2, 4), [2, 3, 4]);
+  assert.deepEqual(rangeSelect([1, 2, 3, 4, 5], 4, 2), [2, 3, 4]);
+  assert.deepEqual(rangeSelect([1, 2, 3], null, 3), [3]);
+  assert.deepEqual(rangeSelect([1, 2, 3], 9, 2), [2]);
+});
+
+test("batchSiteHref opens the picker on exactly the selected dives", () => {
+  assert.equal(batchSiteHref([37, 33]), "/inbox?dives=37,33");
+});
