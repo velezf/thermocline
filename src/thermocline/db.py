@@ -7,6 +7,7 @@ from importlib import resources
 
 import click
 from flask import Flask, current_app, g
+from flask.cli import with_appcontext
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -40,6 +41,7 @@ def init_db(conn: sqlite3.Connection | None = None) -> None:
 
 
 @click.command("init-db")
+@with_appcontext
 def init_db_command() -> None:
     """Create the database tables if they do not exist."""
     init_db()
