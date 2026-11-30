@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Sites · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% macro count(n, word) %}{{ n }} {{ word }}{{ '' if n == 1 else 's' }}{% endmacro %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('sites') }}
+  <article class="sheet ledger sites-sheet">
+    <header class="ledger-head">
+      <h1>Sites</h1>
+      {% if total %}<p class="sites-total">{{ count(total, 'site') }} · {{ count(area_data|length, 'area') }}</p>{% endif %}
+    </header>
+
+    {% if total %}
+    {% if missing %}
+    <div class="fill-row no-print">
+      <button type="button" class="btn" id="fill-areas">Fill in missing areas</button>
+      <span class="batch-note">{{ count(missing, 'site') }} without an area or country. Filled from the nearest site you've named (within {{ area_near_km }} km), else from OpenStreetMap; offshore reefs often get only the country, so name their area below once.</span>
+      <span class="batch-status" id="fill-status" role="status"></span>
+    </div>
+    {% endif %}
+    <form class="batch-bar no-print" id="area-bar" hidden>
+      <span class="batch-count" id="area-count"></span>
+      <input name="area" list="area-names" placeholder="Area, e.g. Key Largo" aria-label="Area" autocomplete="off" required>
+      <button type="submit" class="btn">Set area</button>
+      <button type="button" class="btn btn-quiet" id="area-clear">Clear</button>
+      <span class="batch-status" id="area-status" role="status"></span>
+    </form>
+    <datalist id="area-names">{% for a in area_data %}<option value="{{ a.area }}"></option>{% endfor %}</datalist>
+
+    {% for g in groups %}
+    <section class="country-group" aria-label="{{ g.country or 'Country not set' }}">
+      <h2 class="country-name">{{ g.country or 'Country not set' }} <small>{{ count(g.sites, 'site') }} · {{ count(g.dives, 'dive') }}</small></h2>
+      <table class="ledger-table sites-table">
+        <thead><tr><th class="pick-col no-print"></th><th>Site</th><th>Kind</th><th class="num">Dives</th><th>Last dived</th></tr></thead>
+        <tbody>
+          {% for a in g.areas %}
+          <tr class="area-row" data-area="{{ a.area }}" data-country="{{ g.country }}" data-ids="{{ a.sites|map(attribute='id')|join(',') }}"><td colspan="5">
+            {% if a.area %}<span class="area-name" tabindex="0" role="button" title="Click to rename this area for its {{ count(a.sites|length, 'site') }}">{{ a.area }}</span>{% else %}<span class="area-none">No area yet</span>{% endif %}
+            <small class="area-count">{{ count(a.sites|length, 'site') }} · {{ count(a.dives, 'dive') }}</small>
+          </td></tr>
+          {% for s in a.sites %}
+          <tr data-id="{{ s.id }}">
+            <td class="pick-col no-print"><input type="checkbox" class="pick" data-id="{{ s.id }}" aria-label="Select {{ s.name }}"></td>
+            <td><a href="/?site={{ s.id }}&amp;lat={{ s.lat }}&amp;lon={{ s.lon }}" title="Show on the map">{{ s.name }}</a>{% if s.wishlist %} <small class="wish-mark">wishlist</small>{% endif %}</td>
+            <td class="kind">{{ s.kind }}</td>
+            <td class="num">{% if s.dive_count %}<a href="/logbook?q={{ s.name|urlencode }}" title="These dives in the logbook">{{ s.dive_count }}</a>{% else %}—{% endif %}</td>
+            <td>{% if s.last_dived %}{{ sheet.long_date(s.last_dived) }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endfor %}
+    {% else %}
+    <p class="empty-note">No sites yet. Place your dives from the <a href="/inbox">inbox</a>, or add a site on the <a href="/">map</a>.</p>
+    {% endif %}
+  </article>
+  <p class="toast no-print" id="toast" role="status" hidden></p>
+</div>
+<script type="application/json" id="area-data">{{ area_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/sites.js') }}"></script>
+{% endblock %}

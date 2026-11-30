@@ -344,6 +344,14 @@ function setupSitePanel(sites, ocean) {
     const wish = el("input", { type: "checkbox", checked: Boolean(row.wishlist) });
     const notesBox = el("textarea", { class: "field", rows: "3", placeholder: "Notes", "aria-label": "Notes" });
     notesBox.value = row.notes ?? "";
+    // area and country (ADR 0033); the list offers the areas your other sites use
+    const areaNames = el("datalist", { id: "site-area-names" },
+      [...new Set([...siteRows.values()].map((s) => s.area).filter(Boolean))].sort()
+        .map((a) => el("option", { value: a })));
+    const area = el("input", { type: "text", class: "field", value: row.area ?? "", placeholder: "Area, e.g. Key Largo",
+      "aria-label": "Area", list: "site-area-names", autocomplete: "off" });
+    const country = el("input", { type: "text", class: "field", value: row.country ?? "", placeholder: "Country",
+      "aria-label": "Country", autocomplete: "off" });
     const where = el("p", { class: "muted small" }, coords(pos.lat, pos.lon));
     const status = el("p", { class: "pop-status", hidden: true });
     const say = (text, tone = "info") => {
@@ -379,7 +387,8 @@ function setupSitePanel(sites, ocean) {
     const form = el("form", { class: "site-edit" },
       el("button", { type: "button", class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
       el("div", { class: "pop-kind" }, "Edit site"),
-      name, kind, el("label", { class: "check" }, wish, " On my wishlist"), notesBox,
+      name, kind, el("div", { class: "row" }, area, country), areaNames,
+      el("label", { class: "check" }, wish, " On my wishlist"), notesBox,
       el("div", { class: "row" }, move, where),
       status,
       el("div", { class: "pop-actions" },
@@ -390,7 +399,7 @@ function setupSitePanel(sites, ocean) {
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const c = siteChanges(row, { name: name.value, kind: kind.value, wishlist: wish.checked,
-        notes: notesBox.value, lat: pos.lat, lon: pos.lon });
+        notes: notesBox.value, lat: pos.lat, lon: pos.lon, area: area.value, country: country.value });
       if (!c.ok) return say(c.error, "error");
       if (!Object.keys(c.patch).length) { endEdit?.(); open(feature); return; }
       say("Saving…");
@@ -411,10 +420,12 @@ function setupSitePanel(sites, ocean) {
     const [lon, lat] = feature.geometry.coordinates;
     const list = el("ol", { class: "dive-list" }, el("li", { class: "muted" }, "Loading dives…"));
     const notesText = siteRows.get(p.id)?.notes;
+    const where = [siteRows.get(p.id)?.area, siteRows.get(p.id)?.country].filter(Boolean).join(" · ");
     node.replaceChildren(...[
       el("button", { type: "button", class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
       el("div", { class: "pop-kind" }, p.wishlist && !p.dive_count ? "Wishlist" : p.kind || "Site"),
       el("h2", {}, p.name),
+      where ? el("p", { class: "site-area" }, el("a", { href: "/sites", title: "All your sites by area" }, where)) : null,
       el("p", { class: "muted small" }, coords(lat, lon),
         p.last_dived ? ` · last dived ${formatDay(dayOf(p.last_dived))}` : ""),
       notesText ? el("p", { class: "site-notes" }, notesText) : null,

@@ -9,21 +9,31 @@ export function isSearchable(q) {
   return norm(q).length >= 2;
 }
 
-// Case-insensitive substring match; names starting with the query come first.
+// Case-insensitive substring match on the name, then on the area or country (ADR 0033):
+// names starting with the query first, then other name matches, then area/country matches.
 export function matchSites(sites, q, limit = 8) {
   const needle = norm(q);
   if (!needle) return [];
+  const rank = (s) => {
+    const name = (s.name ?? "").toLowerCase();
+    if (name.startsWith(needle)) return 0;
+    if (name.includes(needle)) return 1;
+    const where = `${s.area ?? ""} ${s.country ?? ""}`.toLowerCase();
+    return where.includes(needle) ? 2 : null;
+  };
   return (sites ?? [])
-    .filter((s) => (s.name ?? "").toLowerCase().includes(needle))
-    .map((s) => ({ s, prefix: s.name.toLowerCase().startsWith(needle) ? 0 : 1 }))
-    .sort((a, b) => a.prefix - b.prefix || a.s.name.localeCompare(b.s.name))
+    .map((s) => ({ s, r: rank(s) }))
+    .filter(({ r }) => r !== null)
+    .sort((a, b) => a.r - b.r || a.s.name.localeCompare(b.s.name))
     .slice(0, limit)
     .map(({ s }) => s);
 }
 
 function siteItem(site) {
+  const where = site.area || site.country;
+  const sub = ["Your site", where, site.wishlist ? "wishlist" : null].filter(Boolean).join(" · ");
   return { type: "site", id: site.id, name: site.name, lat: site.lat, lon: site.lon,
-    kind: site.kind, sub: site.wishlist ? "Your site · wishlist" : "Your site", site };
+    kind: site.kind, sub, site };
 }
 
 function poiItem(feature, units) {

@@ -23,6 +23,9 @@ SEARCH_LIMIT = 8
 # Reverse detail level: 13 is village/suburb; coarser address parts still come back.
 REVERSE_ZOOM = 13
 TIMEOUT_S = 10
+# Address parts that name a site's area (ADR 0033), preferred first. Never county or state:
+# Monroe County holds every Florida Key, too coarse to group dive sites by.
+AREA_KEYS = ("municipality", "city", "town", "island", "village", "hamlet", "locality")
 # Finest first: the first one present in the reverse result's address is the label.
 LABEL_KEYS = (
     "locality", "hamlet", "village", "town", "city", "municipality",
@@ -71,6 +74,18 @@ class Nominatim:
         return self._cached(
             ("reverse", lat, lon), lambda: {"name": _short_label(self._get("/reverse", params))}
         )
+
+    def place(self, lat: float, lon: float) -> dict:
+        """``{area, country}`` for a site at the point, in English; ``""`` where unknown.
+
+        Over open water Nominatim often knows only the country (or nothing).
+        """
+        lat, lon = round(lat, 5), round(lon, 5)
+        params = {
+            "lat": lat, "lon": lon, "format": "jsonv2", "zoom": REVERSE_ZOOM,
+            "accept-language": "en",
+        }
+        return self._cached(("place", lat, lon), lambda: _place(self._get("/reverse", params)))
 
     # -- internals ----------------------------------------------------------------------
 
@@ -145,6 +160,14 @@ def _short_label(payload: Any) -> str | None:
         return payload["name"]
     display = payload.get("display_name") or ""
     return display.split(",")[0].strip() or None
+
+
+def _place(payload: Any) -> dict:
+    if not isinstance(payload, dict):
+        raise NominatimError("unexpected reverse response")
+    address = {} if "error" in payload else (payload.get("address") or {})
+    area = next((address[k] for k in AREA_KEYS if address.get(k)), "")
+    return {"area": area, "country": address.get("country") or ""}
 
 
 def get_nominatim() -> Nominatim:

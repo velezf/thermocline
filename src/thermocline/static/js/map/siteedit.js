@@ -6,7 +6,7 @@ const round6 = (v) => Math.round(v * 1e6) / 1e6;
 const onMap = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
 // {ok: true, patch} with only the changed fields, or {ok: false, error}.
-// `form` = {name, kind, wishlist (bool), notes, lat, lon}; `site` = a Site row.
+// `form` = {name, kind, wishlist (bool), notes, lat, lon, area?, country?}; `site` = a Site row.
 export function siteChanges(site, form) {
   const name = (form.name ?? "").trim();
   if (!name) return { ok: false, error: "Give the site a name" };
@@ -17,6 +17,10 @@ export function siteChanges(site, form) {
   if (form.kind !== site.kind) patch.kind = form.kind;
   if (Boolean(form.wishlist) !== Boolean(site.wishlist)) patch.wishlist = Boolean(form.wishlist);
   if ((form.notes ?? "") !== (site.notes ?? "")) patch.notes = form.notes ?? "";
+  for (const key of ["area", "country"]) {
+    const v = (form[key] ?? "").trim();
+    if (key in form && v !== (site[key] ?? "")) patch[key] = v;
+  }
   const lat = round6(form.lat);
   const lon = round6(form.lon);
   if (lat !== round6(site.lat) || lon !== round6(site.lon)) Object.assign(patch, { lat, lon });

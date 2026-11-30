@@ -277,3 +277,41 @@ def course_runs(order, course_of: dict) -> list[tuple]:
         else:
             runs.append((course, [dive_id]))
     return runs
+
+
+
+# ---------------------------------------------------------------- site areas
+
+
+def site_groups(rows) -> list[dict]:
+    """Sites grouped Country > Area > Site for the sites page (ADR 0033).
+
+    ``rows``: dicts with ``id, name, area, country, dive_count``. Countries and areas come in
+    name order, matched in any case with the first spelling seen, blank ones last; sites by
+    name. Each level carries its site and dive counts.
+    """
+    countries: dict[str, dict] = {}
+    for r in rows:
+        dives = r.get("dive_count") or 0
+        country = (r.get("country") or "").strip()
+        c = countries.setdefault(
+            country.lower(), {"country": country, "areas": {}, "sites": 0, "dives": 0}
+        )
+        area = (r.get("area") or "").strip()
+        a = c["areas"].setdefault(area.lower(), {"area": area, "sites": [], "dives": 0})
+        a["sites"].append(r)
+        a["dives"] += dives
+        c["sites"] += 1
+        c["dives"] += dives
+
+    def order(key: str) -> tuple:
+        return (key == "", key)
+
+    out = []
+    for ckey in sorted(countries, key=order):
+        c = countries[ckey]
+        areas = [c["areas"][k] for k in sorted(c["areas"], key=order)]
+        for a in areas:
+            a["sites"].sort(key=lambda site: (site["name"].lower(), site["id"]))
+        out.append({**c, "areas": areas})
+    return out

@@ -12,6 +12,7 @@ import sqlite3
 from flask import Blueprint, abort, render_template
 
 from .. import web
+from ..api.areas import AREA_NEAR_M
 from ..db import get_db
 from . import sheet
 from .courses import all_courses, course_of_dives
@@ -24,7 +25,7 @@ SAMPLE_COLS = (
 )
 
 LIST_SQL = """
-    SELECT dive.*, site.name AS site_name
+    SELECT dive.*, site.name AS site_name, site.area AS site_area, site.country AS site_country
     FROM dive LEFT JOIN site ON site.id = dive.site_id
 """
 
@@ -291,5 +292,43 @@ def course_page(course_id: int):
         date_range=sheet.date_range(d["start_local"] for d in dives),
         total_s=sum(d["duration_s"] or 0 for d in dives),
         course_data={**dict(course), "dive_ids": [d["id"] for d in dives]},
+        sheet=sheet,
+    )
+
+
+# ---------------------------------------------------------------- sites by area
+
+
+@bp.get("/sites")
+def sites_page():
+    db = get_db()
+    rows = [
+        dict(r)
+        for r in db.execute(
+            """
+            SELECT site.*, COUNT(dive.id) AS dive_count, MAX(dive.start_local) AS last_dived
+            FROM site LEFT JOIN dive ON dive.site_id = site.id
+            GROUP BY site.id ORDER BY site.id
+            """
+        )
+    ]
+    groups = sheet.site_groups(rows)
+    # the named areas, for the "Set area" box: an existing name brings its country
+    area_data = sorted(
+        (
+            {"area": a["area"], "country": g["country"]}
+            for g in groups
+            for a in g["areas"]
+            if a["area"]
+        ),
+        key=lambda x: (x["area"].lower(), x["country"].lower()),
+    )
+    return render_template(
+        "logbook/sites.html",
+        groups=groups,
+        area_data=area_data,
+        missing=sum(1 for r in rows if not r["area"] or not r["country"]),
+        area_near_km=round(AREA_NEAR_M / 1000),
+        total=len(rows),
         sheet=sheet,
     )

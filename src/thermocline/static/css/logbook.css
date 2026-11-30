@@ -450,3 +450,27 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 .course-facts dt { font: 700 .62rem var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--lb-faint); }
 .course-facts dd { margin: 0; font-family: var(--lb-hand); color: var(--lb-pen); font-size: 1.05rem; }
 .new-course .agency-input { width: 7em; }
+
+/* site areas: the sheet's area line and the sites page (ADR 0033) */
+.sheet-where .site-area { font-size: .85rem; color: var(--lb-faint); }
+.sites-total { margin: 4px 0 0; color: var(--lb-faint); font-size: .9rem; }
+.fill-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 14px; padding: 8px 10px;
+  border: 1px dashed var(--lb-rule); border-radius: 4px; }
+.fill-row .batch-note { margin: 0; flex: 1 1 24em; }
+.fill-row .batch-status { margin: 0; }
+#area-bar input { font: inherit; font-size: .95rem; padding: 4px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); min-width: 14em; }
+#area-bar .batch-status { margin: 0; }
+.country-group { margin-top: 22px; }
+.country-name { font-size: 1.35rem; border-bottom: 2px solid var(--ink); padding-bottom: 4px; margin-bottom: 4px !important; }
+.country-name small { font: .8rem var(--font); color: var(--lb-faint); margin-left: 8px; letter-spacing: 0; }
+.sites-table tbody tr[data-id] { cursor: default; }
+.ledger-table tr.area-row { cursor: default; }
+.ledger-table tr.area-row:hover { background: none; }
+.ledger-table tr.area-row td { padding: 12px 8px 4px; border-bottom: 1px solid var(--shallow); font: 600 1rem var(--lb-serif); }
+.area-name { cursor: text; border-radius: 3px; padding: 0 3px; margin: 0 -3px; outline: none; }
+.area-name:hover, .area-name:focus-visible { background: color-mix(in srgb, var(--shallow) 10%, transparent); }
+.area-name input { font: inherit; color: inherit; background: var(--paper); border: 0; border-bottom: 2px solid var(--shallow); outline: none; }
+.area-none { font-style: italic; font-weight: 400; color: var(--lb-faint); }
+.area-count { float: right; font: .8rem var(--font); color: var(--lb-faint); }
+.sites-table td.kind { text-transform: capitalize; color: var(--lb-faint); font-size: .85rem; }
+.wish-mark { color: color-mix(in srgb, var(--wish) 65%, var(--ink)) !important; }

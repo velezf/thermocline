@@ -20,7 +20,7 @@
 
     {% if dives %}
     <div class="filter-row no-print">
-      <input type="search" id="logbook-filter" placeholder="Filter by site, buddy, tag or course" aria-label="Filter dives" autocomplete="off">
+      <input type="search" id="logbook-filter" placeholder="Filter by site, area, buddy, tag or course" aria-label="Filter dives" autocomplete="off">
       <span class="tag-filter" id="tag-filter" hidden></span>
       <span class="filter-count" id="filter-count" role="status"></span>
     </div>
@@ -81,7 +81,7 @@
         {% for d in run.dives %}
         {% set tags = sheet.tag_list(d.tags) %}
         <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
-            data-search="{{ [d.dive_number, d.title, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, c.name if c else none]|select|join(' | ') }}">
+            data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, c.name if c else none]|select|join(' | ') }}">
           <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select dive {{ d.dive_number if d.dive_number is not none else d.id }}" data-id="{{ d.id }}"></td>
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
