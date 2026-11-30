@@ -39,11 +39,12 @@ def test_only_sst_is_on_by_default():
 
 def test_gibs_sst_url_puts_the_date_in_the_rest_path():
     sst = by_id(build_layers(date(2025, 6, 15), today=TODAY))["sst"]
-    assert sst["tiles"] == [
+    expected = (
         "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
         "GHRSST_L4_MUR_Sea_Surface_Temperature/default/2025-06-15/"
         "GoogleMapsCompatible_Level7/{z}/{y}/{x}.png"
-    ]
+    )
+    assert sst["tiles"] == [expected]
     assert sst["date"] == "2025-06-15"
     assert sst["maxzoom"] == 7
     assert sst["legend"]["unit"] == "°C"
