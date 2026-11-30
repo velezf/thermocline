@@ -10,5 +10,6 @@ uv run flask --app thermocline import-shearwater ~/Downloads/your-shearwater-exp
 uv run flask --app thermocline run --port 8787
 ```
 
-Then open http://127.0.0.1:8787. See `docs/RESUME.md` for status and `docs/api.md` for
+Then open http://127.0.0.1:8787. Your whole log can always leave: Logbook → Export for Subsurface
+(or `uv run flask --app thermocline export-subsurface log.ssrf`) writes a file Subsurface opens. See `docs/RESUME.md` for status and `docs/api.md` for
 the API.
