@@ -56,7 +56,8 @@ test("the ocean basemap fills inland gaps with Esri World Topo from z11", () => 
   assert.equal(land.layout.visibility, "visible");
   assert.ok(ocean.sources[land.source].attribution.includes("Esri"));
   assert.equal(B.baseStyle("satellite").layers.find((l) => l.id === "base-ocean-land").layout.visibility, "none");
-  assert.equal(B.basemapVisibility("gebco")["base-ocean-land"], "none");
+  // GEBCO uses World Topo too, zoomed in, under its chart hand-off (ADR 0027)
+  assert.equal(B.basemapVisibility("gebco")["base-ocean-land"], "visible");
 });
 
 // A missing ocean tile (404 without CORS headers) fails in the browser, and MapLibre then
@@ -96,4 +97,54 @@ test("installGapProtocol registers the protocol once per MapLibre", async () => 
   B.installGapProtocol(gl);
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], B.GAP_PROTOCOL);
+});
+
+// --- GEBCO zoomed out, NOAA charts zoomed in (ADR 0027) ---
+const visible = (style) => Object.fromEntries(style.layers.map((l) => [l.id, l.layout.visibility]));
+const layer = (style, id) => style.layers.find((l) => l.id === id);
+const chartUnits = (url) => JSON.parse(new URL(url).searchParams.get("display_params"))
+  .ECDISParameters.DynamicParameters.Parameter.find((p) => p.name === "DisplayDepthUnits").value;
+
+test("GEBCO hands off at z11 to NOAA charts over the Ocean map and topo", () => {
+  const s = B.baseStyle("gebco");
+  const v = visible(s);
+  assert.equal(layer(s, "base-gebco").maxzoom, B.GEBCO_HANDOFF_ZOOM);
+  assert.equal(B.GEBCO_HANDOFF_ZOOM, 11);
+  for (const id of ["base-gebco", "base-gebco-chart", "base-gebco-ocean", "base-ocean-land"]) assert.equal(v[id], "visible", id);
+  for (const id of ["base-ocean", "base-ocean-labels", "base-satellite"]) assert.equal(v[id], "none", id);
+  assert.equal(layer(s, "base-gebco-chart").minzoom, 11);
+  assert.equal(layer(s, "base-gebco-ocean").minzoom, 11);
+  assert.equal(layer(s, "base-gebco-ocean").source, "base-ocean"); // same tiles as the Ocean map
+  const ids = s.layers.map((l) => l.id);
+  assert.ok(ids.indexOf("base-ocean-land") < ids.indexOf("base-gebco-ocean"));
+  assert.ok(ids.indexOf("base-gebco-ocean") < ids.indexOf("base-gebco-chart")); // chart on top, transparent outside US waters
+});
+
+test("the NOAA chart is the Maritime Chart Service export, transparent, by EPSG:3857 bbox", () => {
+  const url = B.baseStyle("gebco").sources["base-gebco-chart"].tiles[0];
+  assert.match(url, /^https:\/\/gis\.charttools\.noaa\.gov\/arcgis\/rest\/services\/MCS\/NOAAChartDisplay\/MapServer\/exts\/MaritimeChartService\/MapServer\/export\?/);
+  const q = new URL(url.replace("{bbox-epsg-3857}", "0,0,1,1")).searchParams;
+  assert.equal(q.get("bboxSR"), "3857");
+  assert.equal(q.get("transparent"), "true");
+  assert.equal(q.get("f"), "image");
+  assert.ok(url.includes("bbox={bbox-epsg-3857}"));
+  assert.match(B.baseStyle("gebco").sources["base-gebco-chart"].attribution, /NOAA.*not for navigation/i);
+});
+
+test("chart soundings follow the units setting (feet by default, like the app)", () => {
+  const url = (units) => B.baseStyle("gebco", { units }).sources["base-gebco-chart"].tiles[0].replace("{bbox-epsg-3857}", "0,0,1,1");
+  assert.equal(chartUnits(url("metric")), 1);
+  assert.equal(chartUnits(url("imperial")), 2);
+  assert.equal(chartUnits(url(undefined)), 2);
+});
+
+test("the Ocean basemap is untouched by the chart hand-off", () => {
+  const v = visible(B.baseStyle("ocean"));
+  for (const id of ["base-gebco", "base-gebco-chart", "base-gebco-ocean"]) assert.equal(v[id], "none", id);
+  assert.equal(v["base-ocean"], "visible");
+  assert.equal(v["base-ocean-labels"], "visible");
+});
+
+test("the GEBCO button says what it does when zoomed in", () => {
+  assert.match(B.BASEMAPS.gebco.title, /NOAA charts/);
 });
