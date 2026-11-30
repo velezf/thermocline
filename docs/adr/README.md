@@ -33,3 +33,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0024](0024-moving-or-deleting-a-site-drops-its-dives-snapshots.md) | Moving a site more than 1 km, or deleting it, drops its dives' conditions snapshots | accepted |
 | [0025](0025-friends-test-on-per-person-copies-multi-user-later.md) | A hosted friends test runs one copy per person; multi-user only when a feature needs cross-user data | proposed |
 | [0026](0026-world-topo-fills-inland-gaps-in-the-ocean-basemap.md) | Esri World Topo fills inland gaps in the ocean basemap; missing ocean tiles load as transparent | accepted |
+| [0027](0027-gebco-hands-off-to-noaa-charts-zoomed-in.md) | The GEBCO basemap hands off to NOAA charts zoomed in; no free reef-scale depths exist outside US waters | accepted |
