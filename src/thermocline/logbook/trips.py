@@ -65,44 +65,57 @@ def all_trips(db: sqlite3.Connection) -> list[sqlite3.Row]:
 
 
 # ---------------------------------------------------------------- validation
+# Shared with the courses API (courses.py), which groups dives the same way.
 
 
-def _body() -> dict:
+def json_object(editable: tuple[str, ...]) -> dict:
+    """The request body as a JSON object with only ``editable`` keys, else ``ApiError`` 400."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         raise ApiError(400, "expected a JSON object")
-    unknown = sorted(set(body) - set(EDITABLE))
+    unknown = sorted(set(body) - set(editable))
     if unknown:
         raise ApiError(400, f"unknown field(s): {', '.join(unknown)}")
     return body
 
 
+def clean_name(value) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ApiError(400, "name must be a non-empty string")
+    return value.strip()
+
+
+def clean_dive_ids(ids, db: sqlite3.Connection) -> list[int]:
+    """Distinct dive ids in request order; unknown ones are 400 with ``missing``."""
+    if not isinstance(ids, list) or not all(
+        isinstance(i, int) and not isinstance(i, bool) for i in ids
+    ):
+        raise ApiError(400, "dive_ids must be a list of integers")
+    ids = list(dict.fromkeys(ids))
+    found = set()
+    if ids:
+        q = f"SELECT id FROM dive WHERE id IN ({','.join('?' * len(ids))})"
+        found = {r["id"] for r in db.execute(q, ids)}
+    missing = [i for i in ids if i not in found]
+    if missing:
+        raise ApiError(400, "unknown dive ids", missing=missing)
+    return ids
+
+
+def _body() -> dict:
+    return json_object(EDITABLE)
+
+
 def _clean(body: dict, db: sqlite3.Connection) -> dict:
     out: dict = {}
     if "name" in body:
-        name = body["name"]
-        if not isinstance(name, str) or not name.strip():
-            raise ApiError(400, "name must be a non-empty string")
-        out["name"] = name.strip()
+        out["name"] = clean_name(body["name"])
     if "journal" in body:
         if not isinstance(body["journal"], str):
             raise ApiError(400, "journal must be a string")
         out["journal"] = body["journal"]
     if "dive_ids" in body:
-        ids = body["dive_ids"]
-        if not isinstance(ids, list) or not all(
-            isinstance(i, int) and not isinstance(i, bool) for i in ids
-        ):
-            raise ApiError(400, "dive_ids must be a list of integers")
-        ids = list(dict.fromkeys(ids))
-        found = set()
-        if ids:
-            q = f"SELECT id FROM dive WHERE id IN ({','.join('?' * len(ids))})"
-            found = {r["id"] for r in db.execute(q, ids)}
-        missing = [i for i in ids if i not in found]
-        if missing:
-            raise ApiError(400, "unknown dive ids", missing=missing)
-        out["dive_ids"] = ids
+        out["dive_ids"] = clean_dive_ids(body["dive_ids"], db)
     return out
 
 

@@ -240,3 +240,40 @@ def tag_list(tags: str | None) -> list[str]:
         if t and t.lower() not in seen:
             seen[t.lower()] = t
     return list(seen.values())
+
+
+
+def tag_counts(tags_per_dive) -> list[dict]:
+    """Your tags across dives: ``[{"tag", "count"}]``, most used first, then by name.
+
+    ``tags_per_dive`` holds each dive's ``dive.tags``; a tag counts once per dive, matched
+    in any case, and keeps the first spelling seen.
+    """
+    spelling: dict[str, str] = {}
+    counts: dict[str, int] = {}
+    for tags in tags_per_dive:
+        for t in tag_list(tags):
+            key = t.lower()
+            spelling.setdefault(key, t)
+            counts[key] = counts.get(key, 0) + 1
+    order = sorted(counts, key=lambda k: (-counts[k], k))
+    return [{"tag": spelling[k], "count": counts[k]} for k in order]
+
+
+# ---------------------------------------------------------------- courses
+
+
+def course_runs(order, course_of: dict) -> list[tuple]:
+    """Split dive ids (in list order) into runs: ``[(course_id or None, [dive ids])]``.
+
+    Consecutive dives of one course form a run (one header on the logbook list); dives in
+    no course are runs of ``None``.
+    """
+    runs: list[tuple] = []
+    for dive_id in order:
+        course = course_of.get(dive_id)
+        if runs and runs[-1][0] == course:
+            runs[-1][1].append(dive_id)
+        else:
+            runs.append((course, [dive_id]))
+    return runs

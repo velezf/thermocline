@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS dive (
     source_location  TEXT,
     source_site      TEXT,
     -- Logbook fields (user-editable).
+    title            TEXT NOT NULL DEFAULT '',   -- your name for the dive, shown on its sheet
     buddy            TEXT NOT NULL DEFAULT '',
     divemaster       TEXT NOT NULL DEFAULT '',
     rating           INTEGER CHECK (rating BETWEEN 0 AND 5),
@@ -82,6 +83,25 @@ CREATE TABLE IF NOT EXISTS dive (
 );
 CREATE INDEX IF NOT EXISTS dive_start ON dive(start_local);
 CREATE INDEX IF NOT EXISTS dive_site ON dive(site_id);
+
+-- A class or course (e.g. PADI Advanced Open Water Diver). It groups training dives and
+-- never merges them: each dive keeps its own record and profile. Separate from trips, so a
+-- course can sit inside a trip (ADR 0030).
+CREATE TABLE IF NOT EXISTS course (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    agency     TEXT NOT NULL DEFAULT '',   -- PADI | SSI | NAUI | ...
+    instructor TEXT NOT NULL DEFAULT '',
+    journal    TEXT NOT NULL DEFAULT '',   -- Markdown
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- Course membership: a dive is in at most one course (dive_id is the key).
+CREATE TABLE IF NOT EXISTS course_dive (
+    dive_id   INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(course_id);
 
 -- Profile samples, one row per sample time.
 CREATE TABLE IF NOT EXISTS sample (

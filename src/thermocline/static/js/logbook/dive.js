@@ -4,8 +4,10 @@ import { getUnits, unitLabel } from "../units.js";
 import { buildProfile, nearestIndex, readout } from "./profile.js";
 import { parseInput, inputValue, display, normalizeTags } from "./edit.js";
 import { applyUnits, readJson, api, toast, journalEditor, editInPlace } from "./common.js";
+import { splitTags, tagSuggestions, toggleTag } from "./tags.js";
 
 const dive = readJson("dive-data");
+const yourTags = readJson("tag-data") ?? [];
 const samples = readJson("dive-samples") ?? [];
 const units = await getUnits();
 const patchDive = (body) => api("PATCH", `/api/dives/${dive.id}`, body);
@@ -58,6 +60,7 @@ async function save(el, value) {
     const updated = await patchDive({ [field]: value });
     const fresh = updated && field in updated ? updated[field] : value;
     el.dataset.si = fresh == null ? "" : String(fresh);
+    if (field === "title") nameThePage(el.dataset.si);
     toast("Saved");
   } catch (err) {
     el.dataset.si = old;
@@ -68,11 +71,86 @@ async function save(el, value) {
   }
 }
 
+// The browser tab follows the title: "Dive 2 · Navigation · Lake Allure · Thermocline".
+function nameThePage(title) {
+  const number = dive.dive_number ?? "—";
+  document.title = [`Dive ${number}`, title, dive.site?.name, "Thermocline"].filter(Boolean).join(" · ");
+}
+
+// Tags: a picker under the field. Chips on the dive (click to remove), a box for a new
+// tag, then your tags and PADI specialty dives to add with one click (ADR 0031). Each
+// change saves at once, like the rating stars.
+function openTagPicker(el) {
+  if (el.nextElementSibling?.classList.contains("tag-picker")) return;
+  const panel = document.createElement("div");
+  panel.className = "tag-picker no-print";
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", "Edit tags");
+  const onRow = document.createElement("div");
+  const input = Object.assign(document.createElement("input"), {
+    type: "text", placeholder: "New tag, then Enter", autocomplete: "off",
+  });
+  input.setAttribute("aria-label", "New tag");
+  const yoursRow = document.createElement("div");
+  const specialRow = document.createElement("div");
+  const done = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-quiet", textContent: "Done" });
+  const actions = document.createElement("div");
+  actions.className = "tag-picker-actions";
+  actions.append(input, done);
+  panel.append(onRow, actions, yoursRow, specialRow);
+  el.after(panel);
+
+  const close = () => { panel.remove(); el.focus(); };
+  const chip = (text, className, title, onClick) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", className, textContent: text, title });
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const row = (box, label, chips) => {
+    box.className = "tag-picker-row";
+    box.hidden = !chips.length && label !== "On this dive";
+    const h = Object.assign(document.createElement("span"), { className: "tag-picker-label", textContent: label });
+    box.replaceChildren(h, ...(chips.length ? chips : [Object.assign(document.createElement("em"), { textContent: "none yet" })]));
+  };
+  async function change(next) {
+    if (next === (el.dataset.si ?? "") || panel.classList.contains("busy")) return;
+    panel.classList.add("busy");
+    await save(el, next);
+    panel.classList.remove("busy");
+    render();
+  }
+  function render() {
+    const current = el.dataset.si ?? "";
+    row(onRow, "On this dive", splitTags(current).map((t) =>
+      chip(`${t} ×`, "tag tag-on", `Remove ${t}`, () => change(toggleTag(current, t)))));
+    const offered = tagSuggestions({ current, yours: yourTags });
+    const add = (t) => () => change(normalizeTags(`${current}, ${t}`));
+    row(yoursRow, "Your tags", offered.filter((o) => o.kind === "yours").map((o) =>
+      chip(o.tag, "tag tag-suggest tag-yours", "Add this tag", add(o.tag))));
+    row(specialRow, "PADI specialty dives", offered.filter((o) => o.kind === "specialty").map((o) =>
+      chip(o.tag, "tag tag-suggest tag-specialty", `PADI specialty: ${o.course}`, add(o.tag))));
+  }
+  input.addEventListener("keydown", async (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!v) return;
+    input.value = "";
+    await change(normalizeTags(`${el.dataset.si ?? ""}, ${v}`));
+    input.focus();
+  });
+  done.addEventListener("click", close);
+  render();
+  input.focus();
+}
+
 async function startEdit(el) {
   if (el.classList.contains("editing") || el.classList.contains("saving")) return;
+  if (el.dataset.kind === "tags") { openTagPicker(el); return; }
   const { kind, si } = el.dataset;
   const text = await editInPlace(el, {
-    value: kind === "tags" ? normalizeTags(si ?? "") : inputValue(kind, si === "" ? null : si, units),
+    value: inputValue(kind, si === "" ? null : si, units),
     inputMode: NUMERIC.has(kind) ? "decimal" : undefined,
     suffix: NUMERIC.has(kind) ? unitLabel[kind](units) : undefined,
   });
@@ -91,7 +169,8 @@ for (const el of document.querySelectorAll(".field[data-field]")) {
   if (el.dataset.kind === "rating") continue;
   el.addEventListener("click", () => startEdit(el));
   el.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === "F2") && !el.classList.contains("editing")) {
+    // e.target check: the editor's own Enter bubbles here once it has closed (it would reopen)
+    if ((e.key === "Enter" || e.key === "F2") && e.target === el) {
       e.preventDefault();
       startEdit(el);
     }

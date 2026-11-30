@@ -56,3 +56,33 @@ export function rangeSelect(order, anchor, id) {
 // The picker focused on exactly these dives (thermocline.web, `/inbox?dives=`).
 export const batchSiteHref = (ids) => `/inbox?dives=${ids.join(",")}`;
 
+
+// --- tag filter and courses on the logbook list ---
+
+// A row shows when every word of the text filter is in its search text and, with a tag
+// filter, it carries that tag exactly (any case).
+export function rowVisible(row, query, tag) {
+  if (!matches(row.search, query)) return false;
+  if (!tag) return true;
+  return String(row.tags ?? "").split(",").some((t) => t.trim().toLowerCase() === tag.toLowerCase());
+}
+
+// The course form ({course: id | "new", name, agency, instructor}) + selected dive ids ->
+// the request (docs/api.md, /api/courses). An existing course keeps its dives and gains
+// the selected ones (membership is written as a whole, as for trips); a new one needs a name.
+export function courseRequest(form, picked, courses) {
+  if (form.course === "new") {
+    const name = String(form.name ?? "").trim();
+    if (!name) throw new Error("Name the course.");
+    return {
+      method: "POST", url: "/api/courses",
+      body: { name, agency: String(form.agency ?? "").trim(), instructor: String(form.instructor ?? "").trim(), dive_ids: [...picked] },
+    };
+  }
+  const course = courses.find((c) => String(c.id) === String(form.course));
+  if (!course) throw new Error("Choose a course.");
+  return {
+    method: "PATCH", url: `/api/courses/${course.id}`,
+    body: { dive_ids: [...new Set([...course.dive_ids, ...picked])] },
+  };
+}

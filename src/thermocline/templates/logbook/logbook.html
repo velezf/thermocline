@@ -20,13 +20,15 @@
 
     {% if dives %}
     <div class="filter-row no-print">
-      <input type="search" id="logbook-filter" placeholder="Filter by site, buddy or tag" aria-label="Filter dives" autocomplete="off">
+      <input type="search" id="logbook-filter" placeholder="Filter by site, buddy, tag or course" aria-label="Filter dives" autocomplete="off">
+      <span class="tag-filter" id="tag-filter" hidden></span>
       <span class="filter-count" id="filter-count" role="status"></span>
     </div>
     <div class="batch-bar no-print" id="batch-bar" hidden>
       <span class="batch-count" id="batch-count"></span>
       <a class="btn" id="batch-site" href="/inbox">Change site</a>
       <button type="button" class="btn" id="batch-edit-open">Edit details</button>
+      <button type="button" class="btn" id="batch-course-open">Add to course</button>
       <button type="button" class="btn btn-quiet" id="batch-clear">Clear</button>
     </div>
     <form class="batch-form no-print" id="batch-form" hidden>
@@ -38,7 +40,8 @@
         <label>Tank <input name="tank" type="text" autocomplete="off"></label>
         <label>Entry <input name="entry" type="text" autocomplete="off" placeholder="boat, shore"></label>
         <label><span>Weight (<span id="batch-weight-unit">lb</span>)</span> <input name="weight" type="text" inputmode="decimal" autocomplete="off"></label>
-        <label class="wide">Add tags <input name="tags" type="text" autocomplete="off" placeholder="comma-separated"></label>
+        <label class="wide">Add tags <input name="tags" type="text" autocomplete="off" placeholder="comma-separated, or pick below"></label>
+        <div class="wide tag-suggest" id="batch-tag-suggestions" aria-label="Tag suggestions"></div>
       </div>
       <p class="batch-status" id="batch-status" role="status"></p>
       <div class="batch-actions">
@@ -46,23 +49,50 @@
         <button type="button" class="btn btn-quiet" id="batch-cancel">Cancel</button>
       </div>
     </form>
+    <form class="batch-form course-form no-print" id="course-form" hidden>
+      <p class="batch-note">Group the selected dives as a class or course. Each dive keeps its own record; nothing is merged.</p>
+      <div class="batch-grid">
+        <label class="wide">Course <select name="course" id="course-choice"></select></label>
+        <label class="new-course">Name <input name="name" type="text" list="course-names" autocomplete="off" placeholder="Advanced Open Water Diver"></label>
+        <label class="new-course">Agency <input name="agency" type="text" autocomplete="off" value="PADI"></label>
+        <label class="new-course">Instructor <input name="instructor" type="text" autocomplete="off"></label>
+      </div>
+      <datalist id="course-names"></datalist>
+      <p class="batch-status" id="course-status" role="status"></p>
+      <div class="batch-actions">
+        <button type="submit" class="btn" id="course-save">Add to course</button>
+        <button type="button" class="btn btn-quiet" id="course-cancel">Cancel</button>
+      </div>
+    </form>
     <table class="ledger-table" id="logbook-table">
       <thead>
-        <tr><th class="pick-col no-print"><input type="checkbox" id="pick-all" aria-label="Select all shown dives"></th><th class="num">No.</th><th>Date</th><th>Site</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
+        <tr><th class="pick-col no-print"><input type="checkbox" id="pick-all" aria-label="Select all shown dives"></th><th class="num">No.</th><th>Date</th><th>Site</th><th>Tags</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
       </thead>
       <tbody>
-        {% for d in dives %}
-        <tr data-id="{{ d.id }}" data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}"
-            data-search="{{ [d.dive_number, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags]|select|join(' | ') }}">
+        {% for run in runs %}
+        {% set c = run.course %}
+        {% set run_no = loop.index %}
+        {% if c %}
+        <tr class="course-row" data-run="{{ run_no }}"><td colspan="9">
+          <a href="/courses/{{ c.id }}">{{ c.name }}</a>{% if c.agency %} <small class="course-agency">{{ c.agency }}</small>{% endif %}
+          <span class="course-count">{% if run.dives|length < run.size %}{{ run.dives|length }} of {% endif %}{{ run.size }} dive{{ '' if run.size == 1 else 's' }}</span>
+        </td></tr>
+        {% endif %}
+        {% for d in run.dives %}
+        {% set tags = sheet.tag_list(d.tags) %}
+        <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
+            data-search="{{ [d.dive_number, d.title, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, c.name if c else none]|select|join(' | ') }}">
           <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select dive {{ d.dive_number if d.dive_number is not none else d.id }}" data-id="{{ d.id }}"></td>
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
           <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dive={{ d.id }}" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
+          <td class="tags-cell">{% for t in tags %}<button type="button" class="tag" data-tag="{{ t }}" title="Show only dives tagged {{ t }}">{{ t }}</button>{% endfor %}</td>
           <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
           <td class="num">{{ sheet.minutes(d.duration_s) }}</td>
           <td class="num">{{ m.q('temp', d.min_temp_c) }}</td>
           <td class="rating">{% if d.rating %}{{ m.stars(d.rating) }}{% endif %}</td>
         </tr>
+        {% endfor %}
         {% endfor %}
       </tbody>
     </table>
@@ -71,6 +101,10 @@
     {% endif %}
   </article>
 </div>
+{% if dives %}
+<script type="application/json" id="tag-data">{{ your_tags|tojson }}</script>
+<script type="application/json" id="course-data">{{ course_data|tojson }}</script>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

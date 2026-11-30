@@ -16,9 +16,11 @@
 <span class="stars-text" aria-label="{{ rating or 0 }} of 5">{% for i in range(1, 6) %}{{ '★' if rating and i <= rating else '☆' }}{% endfor %}</span>
 {%- endmacro %}
 
-{#- An editable logbook field (PATCH /api/dives/<id>). kind: text | tags | rating | depth | pressure | weight -#}
-{% macro field(name, kind, value) -%}
+{#- An editable logbook field (PATCH /api/dives/<id>). kind: text | tags | rating | depth | pressure | weight.
+    placeholder: shown while the field is empty, in place of the dash. -#}
+{% macro field(name, kind, value, placeholder=none) -%}
 <span class="field field-{{ kind }}" data-field="{{ name }}" data-kind="{{ kind }}" data-si="{{ value|si }}"
+  {%- if placeholder %} data-placeholder="{{ placeholder }}"{% endif %}
   {%- if kind == 'rating' %} data-rating="{{ value or 0 }}"{% endif %} tabindex="0" role="button" title="Click to edit">
   {%- if kind == 'rating' -%}
     {{ stars(value) }}
@@ -32,12 +34,14 @@
 </span>
 {%- endmacro %}
 
-{#- A compact logbook card for trip pages. -#}
+{#- A compact logbook card for trip and course pages. -#}
 {% macro dive_card(d) -%}
 <a class="dive-card" href="/dives/{{ d.id }}">
   <span class="card-no">No. {{ d.dive_number if d.dive_number is not none else '—' }}</span>
+  {% if d.title %}<span class="card-title">{{ d.title }}</span>{% endif %}
   <span class="card-date">{{ sheet.long_date(d.start_local) }} · {{ sheet.clock(d.start_local) }}</span>
   <span class="card-site">{% if d.site_name %}{{ d.site_name }}{% else %}<em class="needs-site-text">needs a site</em>{% endif %}</span>
+  {% set tags = sheet.tag_list(d.tags) %}{% if tags %}<span class="card-tags">{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</span>{% endif %}
   <span class="card-stats">
     <span title="Max depth">{{ q('depth', d.max_depth_m) }}</span>
     <span title="Bottom time">{{ sheet.minutes(d.duration_s) }}</span>
@@ -51,5 +55,6 @@
 <nav class="lb-subnav no-print" aria-label="Logbook">
   <a href="/logbook"{% if active == 'logbook' %} aria-current="page"{% endif %}>Logbook</a>
   <a href="/trips"{% if active == 'trips' %} aria-current="page"{% endif %}>Trips</a>
+  <a href="/courses"{% if active == 'courses' %} aria-current="page"{% endif %}>Courses</a>
 </nav>
 {%- endmacro %}

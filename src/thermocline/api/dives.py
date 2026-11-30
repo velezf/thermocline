@@ -30,7 +30,9 @@ SAMPLE_COLUMNS = (
 )
 
 # User-editable columns (docs/api.md, PATCH /api/dives/<id>), grouped by validation rule.
-TEXT_FIELDS = frozenset({"buddy", "divemaster", "suit", "tank", "entry", "tags", "journal"})
+TEXT_FIELDS = frozenset(
+    {"title", "buddy", "divemaster", "suit", "tank", "entry", "tags", "journal"}
+)
 NONNEG_NUMBER_FIELDS = frozenset(
     {"visibility_m", "weight_kg", "start_pressure_bar", "end_pressure_bar"}
 )
