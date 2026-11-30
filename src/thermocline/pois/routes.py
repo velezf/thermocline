@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from ..db import get_db
-from . import store
+from . import fetch, store
 from .bbox import BboxError, parse_bbox
 
 bp = Blueprint("pois", __name__)
@@ -34,3 +34,28 @@ def list_pois():
 
     rows = store.query(get_db(), bbox=bbox, kinds=kinds, q=q)
     return jsonify({"type": "FeatureCollection", "features": [store.to_feature(r) for r in rows]})
+
+
+@bp.post("/api/pois/fetch")
+def fetch_pois():
+    if not current_app.config.get("NETWORK_ENABLED"):
+        return _error("network disabled", 503)
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return _error("JSON body required", 400)
+    raw_bbox = body.get("bbox")
+    if not isinstance(raw_bbox, list):
+        return _error("bbox must be a list [w, s, e, n]", 400)
+    try:
+        bbox, sources = fetch.validate(raw_bbox, body.get("sources"))
+    except BboxError as exc:
+        return _error(str(exc), 400)
+
+    fetched, errors = fetch.run(get_db(), bbox, sources)
+    result: dict = {"fetched": fetched}
+    if errors:
+        result["errors"] = errors
+    if not fetched:
+        result["error"] = "all sources failed"
+        return jsonify(result), 502
+    return jsonify(result)

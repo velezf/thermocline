@@ -10,6 +10,8 @@ from flask import Flask
 
 def init_app(app: Flask) -> None:
     """Register the POI blueprint and the ``fetch-pois`` CLI command."""
+    from .cli import fetch_pois_command
     from .routes import bp
 
     app.register_blueprint(bp)
+    app.cli.add_command(fetch_pois_command)

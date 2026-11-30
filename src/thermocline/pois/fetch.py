@@ -1,0 +1,65 @@
+"""Fetch POIs from the open-data sources and upsert them into the local table."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+
+from flask import current_app
+
+from . import noaa, osm, store, wikidata
+from .bbox import BboxError, parse_bbox
+from .http import SourceError, make_session
+from .store import Bbox
+
+SOURCES = {"osm": osm.fetch, "noaa": noaa.fetch, "wikidata": wikidata.fetch}
+
+
+class NetworkDisabled(RuntimeError):
+    pass
+
+
+def validate(raw_bbox, sources: Sequence[str] | None) -> tuple[Bbox, list[str]]:
+    """Check the request before any network call. Raises ``BboxError`` (a ValueError)."""
+    bbox = parse_bbox(raw_bbox, allow_antimeridian=False)
+    if sources is None:
+        sources = list(SOURCES)
+    if isinstance(sources, str) or not all(isinstance(s, str) for s in sources):
+        raise BboxError("sources must be a list of source names")
+    unknown = sorted(set(sources) - set(SOURCES))
+    if unknown:
+        raise BboxError(f"unknown sources: {', '.join(unknown)}")
+    if "osm" in sources:
+        osm.check_bbox(bbox)
+    return bbox, list(dict.fromkeys(sources))
+
+
+def session():
+    """The injected session (``POIS_SESSION`` config, used by tests) or a real one."""
+    return current_app.config.get("POIS_SESSION") or make_session()
+
+
+def run(
+    conn: sqlite3.Connection, bbox: Bbox, sources: Sequence[str], http=None
+) -> tuple[dict[str, int], dict[str, str]]:
+    """Fetch each source independently; one failure never stops the others.
+
+    Returns ``(fetched counts, errors)`` keyed by source name.
+    """
+    if not current_app.config.get("NETWORK_ENABLED"):
+        raise NetworkDisabled("network disabled")
+    http = http or session()
+    fetched: dict[str, int] = {}
+    errors: dict[str, str] = {}
+    for name in sources:
+        try:
+            records = SOURCES[name](bbox, http)
+        except (SourceError, BboxError) as exc:
+            errors[name] = str(exc)
+            continue
+        except Exception as exc:  # a parser bug in one source must not sink the rest
+            current_app.logger.exception("POI source %s failed", name)
+            errors[name] = f"{type(exc).__name__}: {exc}"
+            continue
+        fetched[name] = store.upsert(conn, records)
+    return fetched, errors

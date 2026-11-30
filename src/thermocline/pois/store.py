@@ -3,13 +3,40 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 KINDS = ("divespot", "wreck", "obstruction", "dive_shop")
 MAX_FEATURES = 2000
 MAX_SEARCH_RESULTS = 20
 
 Bbox = tuple[float, float, float, float]  # west, south, east, north
+
+_COLUMNS = ("kind", "name", "lat", "lon", "depth_m", "description", "url", "source", "source_ref")
+
+_UPSERT = f"""
+INSERT INTO poi ({", ".join(_COLUMNS)}) VALUES ({", ".join("?" * len(_COLUMNS))})
+ON CONFLICT (source, source_ref) DO UPDATE SET
+    kind = excluded.kind,
+    name = excluded.name,
+    lat = excluded.lat,
+    lon = excluded.lon,
+    depth_m = excluded.depth_m,
+    description = excluded.description,
+    url = excluded.url,
+    fetched_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+"""
+
+
+def upsert(conn: sqlite3.Connection, records: Iterable[dict]) -> int:
+    """Insert or update records keyed by (source, source_ref). Returns the count written."""
+    rows = [
+        tuple((rec.get(c) or "") if c == "description" else rec.get(c) for c in _COLUMNS)
+        for rec in records
+    ]
+    conn.executemany(_UPSERT, rows)
+    conn.commit()
+    return len(rows)
+
 
 def query(
     conn: sqlite3.Connection,
