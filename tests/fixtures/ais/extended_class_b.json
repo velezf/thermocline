@@ -1,0 +1,35 @@
+{
+  "MessageType": "ExtendedClassBPositionReport",
+  "MetaData": {
+    "MMSI": 367700100,
+    "ShipName": "REEF RUNNER",
+    "latitude": 24.9550,
+    "longitude": -80.4520,
+    "time_utc": "2026-11-29 14:06:01.000000000 +0000 UTC"
+  },
+  "Message": {
+    "ExtendedClassBPositionReport": {
+      "MessageID": 19,
+      "RepeatIndicator": 0,
+      "UserID": 367700100,
+      "Valid": true,
+      "Spare1": 0,
+      "Sog": 18.2,
+      "PositionAccuracy": true,
+      "Longitude": -80.4520,
+      "Latitude": 24.9550,
+      "Cog": 141.5,
+      "TrueHeading": 140,
+      "Timestamp": 1,
+      "Spare2": 0,
+      "Name": "REEF RUNNER@@@@@@@@@",
+      "Type": 37,
+      "Dimension": {"A": 8, "B": 4, "C": 2, "D": 2},
+      "FixType": 1,
+      "Raim": false,
+      "Dte": false,
+      "AssignedMode": false,
+      "Spare3": 0
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "MessageType": "StaticDataReport",
+  "MetaData": {
+    "MMSI": 367555010,
+    "ShipName": "DIVE BOAT ONE",
+    "latitude": 25.0101,
+    "longitude": -80.3802,
+    "time_utc": "2026-11-29 14:06:31.000000000 +0000 UTC"
+  },
+  "Message": {
+    "StaticDataReport": {
+      "MessageID": 24,
+      "RepeatIndicator": 0,
+      "UserID": 367555010,
+      "Valid": true,
+      "Reserved": 0,
+      "PartNumber": true,
+      "ReportA": {"Valid": false, "Name": ""},
+      "ReportB": {"Valid": true, "ShipType": 37, "VendorIDName": "SRT", "VenderIDModel": 1,
+                  "VenderIDSerial": 4242, "CallSign": "WDA0001", "Dimension": {"A": 6, "B": 6, "C": 2, "D": 2},
+                  "FixType": 1, "Spare": 0}
+    }
+  }
+}
