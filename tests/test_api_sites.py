@@ -340,3 +340,64 @@ def test_bulk_rejects_bad_payloads(client, make_site, make_dive, payload_fn):
     assert r.status_code == 400
     assert "error" in r.get_json()
     assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
+
+
+# --- moving a dive drops the conditions snapshot of the old place (ADR 0021) ------------
+
+
+def add_snapshot(conn, dive_id):
+    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.0)", (dive_id,))
+    conn.commit()
+
+
+def has_snapshot(conn, dive_id):
+    row = conn.execute("SELECT 1 FROM conditions_snapshot WHERE dive_id = ?", (dive_id,))
+    return row.fetchone() is not None
+
+
+def test_moving_a_dive_drops_its_conditions_snapshot(client, conn, make_site, make_dive):
+    reef, quarry = make_site(name="Reef"), make_site(name="Quarry", lat=39.9, lon=-75.0)
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    r = client.post(f"/api/dives/{d}/site", json={"site_id": quarry})
+    assert r.status_code == 200 and r.get_json()["site_id"] == quarry
+    assert not has_snapshot(conn, d)
+
+
+def test_reassigning_the_same_site_keeps_the_snapshot(client, conn, make_site, make_dive):
+    reef = make_site()
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    assert client.post(f"/api/dives/{d}/site", json={"site_id": reef}).status_code == 200
+    assert has_snapshot(conn, d)
+
+
+def test_moving_a_dive_to_a_new_site_drops_its_snapshot(client, conn, make_site, make_dive):
+    reef = make_site()
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    new = {"name": "Dutch Springs", "lat": 40.7, "lon": -75.3, "kind": "quarry"}
+    assert client.post(f"/api/dives/{d}/site", json={"new_site": new}).status_code == 200
+    assert not has_snapshot(conn, d)
+
+
+def test_refused_nearby_move_keeps_the_snapshot(client, conn, make_site, make_dive):
+    reef = make_site(lat=BASE_LAT, lon=BASE_LON)
+    d = make_dive(site_id=reef)
+    add_snapshot(conn, d)
+    close = {"name": "Almost Reef", "lat": BASE_LAT + 0.0005, "lon": BASE_LON}
+    assert client.post(f"/api/dives/{d}/site", json={"new_site": close}).status_code == 409
+    assert has_snapshot(conn, d)
+
+
+def test_bulk_move_drops_snapshots_only_for_dives_that_moved(
+    client, conn, make_site, make_dive
+):
+    reef, quarry = make_site(name="Reef"), make_site(name="Quarry", lat=39.9, lon=-75.0)
+    moved, stayed = make_dive(site_id=reef), make_dive(site_id=quarry)
+    add_snapshot(conn, moved)
+    add_snapshot(conn, stayed)
+    r = client.post("/api/dives/site-bulk", json={"dive_ids": [moved, stayed], "site_id": quarry})
+    assert r.get_json() == {"updated": 2}
+    assert not has_snapshot(conn, moved)
+    assert has_snapshot(conn, stayed)

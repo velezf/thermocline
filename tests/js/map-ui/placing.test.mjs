@@ -62,3 +62,49 @@ test("nextSelection picks the dive after the last placed one, else the one befor
 test("orderSelection keeps selected ids in list order", () => {
   assert.deepEqual(p.orderSelection([1, 2, 3, 4], new Set([4, 2])), [2, 4]);
 });
+
+// --- /inbox?dive=<id>: the picker focused on one dive (Change site / Place this dive) ---
+
+test("parseFocus: a positive integer dive id, else null", () => {
+  assert.equal(p.parseFocus("?dive=37"), 37);
+  assert.equal(p.parseFocus("?x=1&dive=5"), 5);
+  for (const q of ["", "?dive=", "?dive=0", "?dive=-3", "?dive=1.5", "?dive=abc", "?site=4"]) {
+    assert.equal(p.parseFocus(q), null, q);
+  }
+});
+
+test("toSummary: a Dive (GET /api/dives/<id>) as an inbox row (DiveSummary)", () => {
+  const dive = { id: 37, dive_number: 6, start_local: "2024-05-18T14:47:00", duration_s: 539,
+    max_depth_m: 8.8, min_temp_c: 8.3, site_id: 4, buddy: "x",
+    site: { id: 4, name: "Molasses Reef", lat: 25.01, lon: -80.37 } };
+  assert.deepEqual(p.toSummary(dive), { id: 37, dive_number: 6, start_local: "2024-05-18T14:47:00",
+    duration_s: 539, max_depth_m: 8.8, min_temp_c: 8.3, site_id: 4,
+    site_name: "Molasses Reef", lat: 25.01, lon: -80.37 });
+  assert.deepEqual(
+    [p.toSummary({ id: 2, site_id: null, site: null }).site_name, p.toSummary({ id: 2 }).lat],
+    [null, null]);
+});
+
+test("focusDives: that day's dives at the same site (or all unplaced), oldest first", () => {
+  const target = { id: 37, start_local: "2024-05-18T14:47:00", site_id: 4 };
+  const pool = [ // GET /api/dives?site_id=4 order: newest first
+    { id: 40, start_local: "2024-06-02T10:00:00", site_id: 4 },
+    { id: 37, start_local: "2024-05-18T14:47:00", site_id: 4 },
+    { id: 33, start_local: "2024-05-18T12:47:11", site_id: 4 },
+    { id: 9, start_local: "2024-05-18T09:00:00", site_id: 7 },
+    { id: 32, start_local: "2024-05-18T12:28:19", site_id: 4 },
+  ];
+  assert.deepEqual(p.focusDives(target, pool).map((d) => d.id), [32, 33, 37]);
+  const unplaced = { id: 78, start_local: "2026-08-14T08:34:00", site_id: null };
+  assert.deepEqual(p.focusDives(unplaced, [
+    { id: 79, start_local: "2026-08-14T10:20:46", site_id: null },
+    { id: 78, start_local: "2026-08-14T08:34:00", site_id: null },
+    { id: 70, start_local: "2026-08-13T10:00:00", site_id: null },
+  ]).map((d) => d.id), [78, 79]);
+});
+
+test("focusDives: the dive itself is listed even when the pool lacks it", () => {
+  const target = { id: 37, start_local: "2024-05-18T14:47:00", site_id: 4 };
+  assert.deepEqual(p.focusDives(target, []), [target]);
+  assert.deepEqual(p.focusDives(target, null), [target]);
+});
