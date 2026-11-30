@@ -152,8 +152,23 @@ def _first_answer(
     }
 
 
-def _single(result: PointResult | None, src: GridSource | None) -> float | None:
-    return None if result is None else result.values[src.variables[0]]
+# Decimal places kept per value: finer than any of these products resolve.
+PRECISION = {
+    "sst_c": 3,
+    "chlorophyll_mg_m3": 4,
+    "kd490_per_m": 4,
+    "wave_height_m": 2,
+    "dhw_c_weeks": 2,
+}
+
+
+def _single(
+    result: PointResult | None, src: GridSource | None, field: str | None = None
+) -> float | None:
+    if result is None:
+        return None
+    value = result.values[src.variables[0]]
+    return round(value, PRECISION[field]) if field in PRECISION else value
 
 
 def compute_conditions(
@@ -186,7 +201,7 @@ def compute_conditions(
         ("wave_height_m", WAVES),
     ):
         result, src, source = fetch(candidates)
-        out[field] = _single(result, src)
+        out[field] = _single(result, src, field)
         sources[field] = source
 
     result, _src, source = fetch(CURRENTS)
@@ -201,7 +216,7 @@ def compute_conditions(
     sources["current_dir_deg"] = dict(source)
 
     dhw_result, dhw_src, dhw_source = fetch(CRW_DHW)
-    out["dhw_c_weeks"] = _single(dhw_result, dhw_src)
+    out["dhw_c_weeks"] = _single(dhw_result, dhw_src, "dhw_c_weeks")
     sources["dhw_c_weeks"] = dhw_source
 
     baa_result, baa_src, baa_source = fetch(CRW_BAA)
