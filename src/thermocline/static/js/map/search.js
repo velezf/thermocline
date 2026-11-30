@@ -63,3 +63,13 @@ export function groupSearchResults({ sites, pois, places }, q, units = "metric")
 export function firstResult(groups) {
   return groups.find((g) => g.items.length)?.items[0] ?? null;
 }
+
+// Which sources a search event should query. Place search (Nominatim) runs only on an
+// explicit Enter for a query not already searched: its usage policy forbids client-side
+// auto-complete (ADR 0008). Sites and POIs are local, so typing searches them live.
+export function planSearch({ trigger, q, lastPlaceQuery }) {
+  if (!isSearchable(q)) return { local: false, places: false };
+  if (trigger === "input") return { local: true, places: false };
+  if (norm(q) === norm(lastPlaceQuery)) return { local: false, places: false };
+  return { local: true, places: true };
+}

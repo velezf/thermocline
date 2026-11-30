@@ -7,7 +7,7 @@ import { coords, diveStats, diveTitle, poiKindLabel, poiKindToSiteKind, SITE_KIN
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, WORLD_VIEW } from "./mapcore.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { buildNewSitePayload, interpretSiteResponse, nextSelection, orderSelection, splitSelection } from "./placing.js";
-import { firstResult, groupSearchResults, isSearchable } from "./search.js";
+import { firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
 import { themeColors } from "./theme.js";
 import { createToast, el } from "./ui.js";
 import { debounce } from "./util.js";
@@ -337,17 +337,29 @@ async function refreshSiteList() {
   poiLayer?.hideIds((state.sites ?? []).map((s) => s.poi_id));
 }
 
-async function runSearch() {
+// Place search results are kept per query: typing never calls /api/geocode (Nominatim
+// policy, ADR 0008); Enter does, once per query (planSearch in search.js).
+let lastPlaceQuery = null;
+let lastPlaces = { ok: false, status: 0, data: null, skipped: true };
+
+async function runSearch(trigger = "input") {
   const q = searchInput.value;
+  const plan = planSearch({ trigger, q, lastPlaceQuery });
   if (!isSearchable(q)) {
     resultsNode.hidden = true;
-    return;
+    return false;
   }
+  if (!plan.local) return false;
   const mine = ++searchSeq;
   resultsNode.hidden = false;
   resultsNode.replaceChildren(el("div", { class: "muted small pad" }, "Searching…"));
-  const [places, pois] = await Promise.all([api.get("/api/geocode", { q }), api.get("/api/pois", { q })]);
-  if (mine !== searchSeq) return;
+  const sameQuery = lastPlaceQuery != null && q.trim().toLowerCase() === lastPlaceQuery.trim().toLowerCase();
+  const placesReq = plan.places
+    ? api.get("/api/geocode", { q })
+    : Promise.resolve(sameQuery ? lastPlaces : { ok: false, status: 0, data: null, skipped: true });
+  const [places, pois] = await Promise.all([placesReq, api.get("/api/pois", { q })]);
+  if (mine !== searchSeq) return true;
+  if (plan.places) { lastPlaceQuery = q; lastPlaces = places; }
   const groups = groupSearchResults({
     sites: state.sites,
     pois: pois.ok ? pois.data : null,
@@ -355,11 +367,13 @@ async function runSearch() {
   }, q, units);
   lastGroups = groups;
   active = groups.length ? 0 : -1;
-  const offline = !places.ok ? el("div", { class: "muted small pad" },
-    places.status === 503 ? "Place search is offline." : "Place search unavailable.") : null;
+  const offline = places.skipped
+    ? el("div", { class: "muted small pad" }, "Press Enter to search places too.")
+    : !places.ok ? el("div", { class: "muted small pad" },
+      places.status === 503 ? "Place search is offline." : "Place search unavailable.") : null;
   if (!groups.length) {
     resultsNode.replaceChildren(el("div", { class: "muted small pad" }, "No matches."), offline ?? "");
-    return;
+    return true;
   }
   let i = 0;
   resultsNode.replaceChildren(...groups.map((g) => el("div", { class: "result-group" },
@@ -370,6 +384,7 @@ async function runSearch() {
         dataset: { idx, type: item.type }, onmousedown: (e) => e.preventDefault(), onclick: () => choose(item) },
       el("span", { class: "result-name" }, item.name), item.sub ? el("span", { class: "result-sub" }, item.sub) : "");
     }))), offline ?? "");
+  return true;
 }
 
 const flat = () => lastGroups.flatMap((g) => g.items);
@@ -389,7 +404,7 @@ function choose(item) {
   map.once("moveend", () => (item.type === "site" ? sitePopup(feature) : poiPopup(feature)));
 }
 
-searchInput.addEventListener("input", debounce(runSearch, 300));
+searchInput.addEventListener("input", debounce(() => runSearch("input"), 300));
 searchInput.addEventListener("focus", () => { if (lastGroups.length && isSearchable(searchInput.value)) resultsNode.hidden = false; });
 searchInput.addEventListener("blur", () => setTimeout(() => { resultsNode.hidden = true; }, 150));
 searchInput.addEventListener("keydown", (e) => {
@@ -397,6 +412,11 @@ searchInput.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { resultsNode.hidden = true; searchInput.blur(); return; }
   if (e.key === "Enter") {
     e.preventDefault();
+    // First Enter on a query searches places too; the next Enter picks the highlighted result.
+    if (planSearch({ trigger: "enter", q: searchInput.value, lastPlaceQuery }).places) {
+      runSearch("enter");
+      return;
+    }
     const pick = items[active] ?? firstResult(lastGroups);
     if (pick) choose(pick);
     return;
