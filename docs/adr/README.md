@@ -1,0 +1,29 @@
+# Architecture Decision Records
+
+One decision per file, numbered. An ADR states the decision, the alternatives and the
+evidence. Accepted ADRs are not edited: a later ADR supersedes them, and this index marks
+the old one `superseded by NNNN`. `proposed` ADRs record decisions taken in a stream that
+has not merged yet; they are finalised (accepted, revised or dropped) at its merge.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-shearwater-cloud-db-via-libdivecomputer.md) | Import from the Shearwater Cloud database export, parsed with libdivecomputer | accepted |
+| [0002](0002-flask-sqlite-maplibre.md) | Flask + SQLite + MapLibre, run locally | accepted |
+| [0003](0003-feature-packages-plug-in-through-init-app.md) | Feature packages plug in through `FEATURES` and `init_app(app)`, one owner per route | accepted |
+| [0004](0004-si-storage-display-conversion-in-units-js.md) | Store SI units and the computer's wall-clock time; convert for display only in `units.js` | accepted |
+| [0005](0005-idempotent-import-never-overwrites-the-logbook.md) | Re-import is idempotent and never touches what Frank wrote | accepted |
+| [0006](0006-sites-are-reusable-records.md) | Sites are reusable place records that dives point to; wishlist is a flag on the same record | accepted |
+| [0007](0007-site-inbox-and-suggested-view.md) | Unplaced dives wait in a site inbox; the picker opens where the trip already is | accepted |
+| [0008](0008-place-search-via-nominatim-server-side.md) | Place search and reverse labels via Nominatim, called only from the server | accepted |
+| [0009](0009-json-errors-under-api.md) | Everything under `/api/` answers errors in JSON; pages keep HTML errors | accepted |
+| [0010](0010-network-gate-and-offline-tests.md) | One network switch, injectable clients, offline tests; record what was verified live | accepted |
+| [0011](0011-personal-data-stays-out-of-git.md) | Frank's dive data and secrets stay out of git; fixtures carry the minimum | accepted |
+| [0012](0012-poi-sources-and-local-poi-table.md) | Points of interest from OSM, NOAA ENC Direct and Wikidata, fetched on request into a local table | accepted |
+| [0013](0013-ais-server-side-relay-with-sse.md) | Live ships through a server-side aisstream.io relay, an in-memory store and SSE | accepted |
+| [0014](0014-conditions-snapshot-captured-once.md) | Each dive's ocean conditions are captured once and kept fixed, with their sources | accepted |
+| [0015](0015-ocean-data-sources.md) | Ocean layers from GIBS and Copernicus tiles; point values from ERDDAP; CRW alerts ported from el-nino-watch-2026 | proposed |
+| [0016](0016-no-build-es-modules-pinned-cdn.md) | Plain ES modules, no build step; one pinned MapLibre version and one basemap URL, owned by `thermocline.web` | proposed |
+| [0017](0017-esri-world-ocean-base-basemap.md) | Esri World Ocean Base is the default basemap; satellite and GEBCO are keyless alternatives in one style | proposed |
+| [0018](0018-logbook-sheet-server-rendered-with-embedded-samples.md) | The logbook sheet is server-rendered with its samples embedded; the profile is in-house SVG; print is one page per dive | accepted |
+| [0019](0019-journals-in-a-safe-markdown-subset.md) | Journals are Markdown, rendered by a small in-house renderer that escapes everything first | accepted |
+| [0020](0020-trip-membership-through-the-trips-api.md) | Trips group dives; membership is set as a whole through the trips API | accepted |
