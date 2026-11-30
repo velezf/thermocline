@@ -36,3 +36,10 @@ test("newSiteBody: a POST /api/sites body, wishlist by default", () => {
   assert.equal(e.newSiteBody({ name: "x", lat: 1, lon: 2, kind: "reef", wishlist: false }).wishlist, false);
   assert.throws(() => e.newSiteBody({ name: "", lat: 1, lon: 2 }), /name/);
 });
+
+test("siteChanges: area and country, trimmed, only when changed", () => {
+  const site = { ...SITE, area: "Key Largo", country: "United States" };
+  assert.deepEqual(e.siteChanges(site, form({ area: "Key Largo", country: "United States" })).patch, {});
+  assert.deepEqual(e.siteChanges(site, form({ area: " Upper Keys ", country: "United States" })).patch, { area: "Upper Keys" });
+  assert.deepEqual(e.siteChanges(SITE, form({ area: "", country: " USA " })).patch, { country: "USA" });
+});

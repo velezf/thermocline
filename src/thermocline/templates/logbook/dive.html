@@ -33,6 +33,7 @@
       <div class="sheet-where">
         {% if site %}
           <span class="site-name">{{ site.name }}</span>
+          {% if site.area or site.country %}<span class="site-area">{{ [site.area, site.country]|select|join(' · ') }}</span>{% endif %}
           <a class="coords" href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}" title="Show on the map">
             {{ '%.4f'|format(site.lat) }}, {{ '%.4f'|format(site.lon) }}</a>
           <span class="site-kind">{{ site.kind }}</span>

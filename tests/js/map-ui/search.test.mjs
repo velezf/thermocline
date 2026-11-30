@@ -78,3 +78,22 @@ test("planSearch: too-short queries search nothing", () => {
   assert.deepEqual(s.planSearch({ trigger: "enter", q: "k", lastPlaceQuery: null }),
     { local: false, places: false });
 });
+
+test("matchSites also finds sites by area or country, after name matches", () => {
+  const list = [
+    { id: 1, name: "Salt Pier", area: "Bonaire", country: "Netherlands" },
+    { id: 2, name: "Bonaire Wall", area: "", country: "" },
+    { id: 3, name: "Molasses Reef", area: "Key Largo", country: "United States" },
+    { id: 4, name: "1000 Steps", area: "bonaire", country: "Netherlands" },
+  ];
+  assert.deepEqual(s.matchSites(list, "bonaire").map((x) => x.id), [2, 4, 1]);
+  assert.deepEqual(s.matchSites(list, "united").map((x) => x.id), [3]);
+});
+
+test("a site search result names its area", () => {
+  const list = [{ id: 1, name: "Salt Pier", lat: 12.08, lon: -68.28, kind: "shore", area: "Bonaire", country: "Netherlands" }];
+  const [group] = s.groupSearchResults({ sites: list, pois: null, places: null }, "salt");
+  assert.equal(group.items[0].sub, "Your site · Bonaire");
+  const loose = [{ id: 2, name: "Lake Allure", lat: 39.9, lon: -76.2, kind: "quarry", area: "", country: "United States" }];
+  assert.equal(s.groupSearchResults({ sites: loose, pois: null, places: null }, "lake")[0].items[0].sub, "Your site · United States");
+});

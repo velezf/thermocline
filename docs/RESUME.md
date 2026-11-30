@@ -12,8 +12,9 @@ On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked t
 all 78 start in the site inbox (the export has no location text). The log can leave
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
 Several dives can be moved to an existing site or edited together from the logbook; dives can
-be titled, tagged (with PADI's specialty dives offered) and grouped into courses.
-ADRs 0001–0032 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+be titled, tagged (with PADI's specialty dives offered) and grouped into courses. Sites group
+Country → Area → Site on `/sites`.
+ADRs 0001–0033 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -41,6 +42,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Picker suggests your sites | `feat/site-suggestions` | `thermocline.web` |
 | Batch edit in the logbook (ADR 0029) | `feat/batch-edit` | `thermocline.logbook`, `.api` |
 | Courses, PADI tags, dive titles (ADRs 0030–0032) | `feat/courses-and-tags` | `thermocline.logbook`, `.api`, `.db` |
+| Site areas (ADR 0033) | `feat/site-areas` | `thermocline.api`, `.logbook`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -74,6 +76,9 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   offered as chips, and a row's tag filters the list (ADR 0031).
 - Startup adds columns `schema.sql` declares that an existing database lacks (`add_missing_columns`
   in `db.py`, ADR 0032); first use `dive.title`, shown on the sheet only.
+- Sites carry `area` and `country` (ADR 0033): a new site takes the nearest named site's
+  (within `AREA_NEAR_M`), else Nominatim's municipality/town and country; `/sites` groups
+  Country → Area → Site, sets an area on many sites and renames areas.
 
 ## Verified live (2026-11-30, from the Mac)
 
@@ -118,11 +123,9 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - Subsurface XML migration: the 2026 `.ssrf` export holds only Peregrine-era dives
   (63, one site with GPS), so it would bring trips and site names, not older history.
 - Photos table exists; no UI yet.
-- Site hierarchy (Frank, 2026-11-30: some 20 Key Largo sites and as many on Bonaire): proposed
-  `area` and `country` on each site, grouped Country → Area → Site in the site lists; country
-  from reverse geocoding, area from the nearest named site (Nominatim is unreliable offshore).
-  Not started; builds on ADR 0032 for the new columns.
-- Dive titles and courses are not in the Subsurface export (no field for them).
+- Dive titles and courses are not in the Subsurface export (no field for them); site area and
+  country are not either (Subsurface's site taxonomy mapping is unverified, ADR 0033).
+- The top bar links Trips but not Courses or Sites (they are in the logbook's sub-navigation).
 - In a worktree the libdc-marked tests skip (21) unless `THERMOCLINE_LIBDC` points at the main
   checkout's `vendor/libdc-install/lib/libdivecomputer.dylib` (`vendor/` is gitignored).
 - Batch edit cannot clear a field on several dives (blank means keep, ADR 0029), and covers
@@ -133,7 +136,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 ## Next
 
 1. Frank places sites from `/inbox`, or selects a day's dives in the logbook and uses
-   Change site (the 18 May 2024 class is placed at Lake Allure); then
+   Change site (the 18 May 2024 class is placed at Lake Allure); on `/sites`, **Fill in
+   missing areas**, then name the offshore Key Largo reefs' area once; then
    `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
 2. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.

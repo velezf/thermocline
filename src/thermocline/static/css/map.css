@@ -303,3 +303,9 @@ select.field { appearance: auto; }
 .suggestion.reason-day, .suggestion.reason-trip { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .suggest-name { font-weight: 600; font-size: 13px; }
 .suggest-why { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+/* site areas (ADR 0033) */
+.side-panel .site-area { margin: 0 0 4px; font-size: 13px; }
+.side-panel .site-area a { color: var(--muted); text-decoration: none; }
+.side-panel .site-area a:hover { color: var(--foam); }
+.site-edit .row .field { flex: 1 1 8em; min-width: 0; }

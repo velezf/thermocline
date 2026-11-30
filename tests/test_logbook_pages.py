@@ -494,3 +494,65 @@ def test_dive_cards_show_the_title(client, conn, day):
     conn.commit()
     tid = client.post("/api/trips", json={"name": "Bonaire", "dive_ids": [day["first"]]}).get_json()["id"]
     assert '<span class="card-title">Navigation</span>' in page(client, f"/trips/{tid}")
+
+
+# ---------------------------------------------------------------- sites by area
+
+
+@pytest.fixture
+def areas(make_site, make_dive):
+    kl = make_site(name="Molasses Reef", lat=25.01, lon=-80.38, area="Key Largo", country="United States")
+    make_site(name="French Reef", lat=25.03, lon=-80.35, area="Key Largo", country="United States")
+    bon = make_site(name="Salt Pier", lat=12.08, lon=-68.28, area="Bonaire", country="Netherlands")
+    loose = make_site(name="Lake Allure", lat=39.9, lon=-76.17, country="United States")
+    for _ in range(2):
+        make_dive(site_id=kl)
+    make_dive(site_id=bon)
+    return {"kl": kl, "bon": bon, "loose": loose}
+
+
+def test_sites_page_groups_by_country_then_area(client, areas):
+    body = page(client, "/sites")
+    assert body.index("Netherlands") < body.index("United States")
+    rows = re.findall(r'<tr class="area-row"[^>]*>.*?</tr>', body, re.DOTALL)
+    assert len(rows) == 3  # Bonaire; Key Largo; no area (United States)
+    assert "Key Largo" in rows[1] and "2 sites" in rows[1] and "2 dives" in rows[1]
+    assert "No area yet" in rows[2]
+    assert f'href="/?site={areas["kl"]}&amp;lat=25.01&amp;lon=-80.38"' in body
+    picks = re.findall(r'<input type="checkbox" class="pick" data-id="(\d+)"', body)
+    assert len(picks) == 4
+    assert 'id="fill-areas"' in body  # Lake Allure has no area
+    from thermocline.api.areas import AREA_NEAR_M
+
+    assert f"within {round(AREA_NEAR_M / 1000)} km" in body
+    assert "js/logbook/sites.js" in body
+    assert json_script(body, "area-data") == [
+        {"area": "Bonaire", "country": "Netherlands"},
+        {"area": "Key Largo", "country": "United States"},
+    ]
+
+
+def test_sites_page_empty(client):
+    assert "No sites yet" in page(client, "/sites")
+
+
+def test_sites_page_offers_no_fill_when_every_site_has_a_place(client, make_site):
+    make_site(name="Salt Pier", area="Bonaire", country="Netherlands")
+    assert 'id="fill-areas"' not in page(client, "/sites")
+
+
+def test_subnav_links_sites(client, day):
+    for url in ("/logbook", "/trips", "/courses", "/sites"):
+        assert 'href="/sites"' in page(client, url), url
+
+
+def test_dive_sheet_shows_the_site_s_area_and_country(client, areas, conn):
+    dive = conn.execute("SELECT id FROM dive WHERE site_id = ?", (areas["kl"],)).fetchone()[0]
+    body = page(client, f"/dives/{dive}")
+    assert '<span class="site-area">Key Largo · United States</span>' in body
+
+
+def test_logbook_filter_matches_area_and_country(client, areas, conn):
+    dive = conn.execute("SELECT id FROM dive WHERE site_id = ?", (areas["bon"],)).fetchone()[0]
+    row = re.search(rf'<tr[^>]*data-id="{dive}"[^>]*>', page(client, "/logbook")).group(0)
+    assert "Bonaire" in row and "Netherlands" in row

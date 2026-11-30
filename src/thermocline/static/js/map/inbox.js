@@ -241,7 +241,8 @@ function renderSuggestions() {
       type: "button", class: `suggestion reason-${s.reason}`,
       title: `Put the selected dive${n === 1 ? "" : "s"} at ${s.site.name}`,
       onclick: () => place({ siteId: s.site.id, name: s.site.name }, toastUi),
-    }, el("span", { class: "suggest-name" }, s.site.name), el("span", { class: "suggest-why" }, REASON_TEXT[s.reason](s))))));
+    }, el("span", { class: "suggest-name" }, s.site.name),
+    el("span", { class: "suggest-why" }, [s.site.area, REASON_TEXT[s.reason](s)].filter(Boolean).join(" · "))))));
 }
 
 // Open on a site the selection's day or trip already uses, else ask the server (suggest-view).

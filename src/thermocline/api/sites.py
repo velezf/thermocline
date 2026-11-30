@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import jsonify
 
 from ..db import get_db
+from .areas import AREA_NEAR_M, fill_place, place_for
 from .blueprint import (
     UTC_NOW_SQL,
     ApiError,
@@ -20,8 +21,10 @@ from .geo import haversine_m, sites_within
 
 # Allowed values from the comment on site.kind in schema.sql.
 SITE_KINDS = frozenset({"reef", "wreck", "shore", "wall", "quarry", "other"})
-SITE_FIELDS = frozenset({"name", "lat", "lon", "kind", "wishlist", "poi_id", "notes"})
-NEW_SITE_FIELDS = frozenset({"name", "lat", "lon", "kind", "poi_id"})
+SITE_FIELDS = frozenset(
+    {"name", "lat", "lon", "kind", "wishlist", "poi_id", "notes", "area", "country"}
+)
+NEW_SITE_FIELDS = frozenset({"name", "lat", "lon", "kind", "poi_id", "area", "country"})
 NEARBY_RULE_M = 150.0
 DEFAULT_NEARBY_RADIUS_M = 500.0
 # A site moved farther than this is a different place for its dives' conditions (ADR 0024).
@@ -62,6 +65,11 @@ def _validate_site_fields(body: dict, allowed: frozenset[str], *, partial: bool)
         values["wishlist"] = int(w)
     if "notes" in body and not isinstance(body["notes"], str):
         raise ApiError("notes must be a string")
+    for key in ("area", "country"):
+        if key in body:
+            if not isinstance(body[key], str):
+                raise ApiError(f"{key} must be a string")
+            values[key] = body[key].strip()
     if "poi_id" in body:
         poi_id = body["poi_id"]
         if poi_id is not None:
@@ -115,7 +123,7 @@ def sites_geojson():
 @bp.post("/sites")
 def create_site():
     values = _validate_site_fields(json_body(), SITE_FIELDS, partial=False)
-    site_id = _insert_site(values)
+    site_id = _insert_site(fill_place(values, values["lat"], values["lon"]))
     get_db().commit()
     return jsonify(dict(get_site_or_404(site_id))), 201
 
@@ -126,7 +134,11 @@ def patch_site(site_id: int):
     values = _validate_site_fields(json_body(), SITE_FIELDS, partial=True)
     db = get_db()
     lat, lon = values.get("lat", old["lat"]), values.get("lon", old["lon"])
-    if haversine_m(old["lat"], old["lon"], lat, lon) > SNAPSHOT_MOVE_M:
+    moved_m = haversine_m(old["lat"], old["lon"], lat, lon)
+    # moved to another destination: its area and country follow, unless given (ADR 0033)
+    if moved_m > AREA_NEAR_M and not ("area" in values or "country" in values):
+        values.update(place_for(lat, lon, exclude_id=site_id))
+    if moved_m > SNAPSHOT_MOVE_M:
         db.execute(
             "DELETE FROM conditions_snapshot WHERE dive_id IN "
             "(SELECT id FROM dive WHERE site_id = ?)",
@@ -206,7 +218,7 @@ def assign_site(dive_id: int):
             close = sites_within(values["lat"], values["lon"], NEARBY_RULE_M)
             if close:
                 raise ApiError("nearby", 409, nearby=close)
-        site_id = _insert_site(values)
+        site_id = _insert_site(fill_place(values, values["lat"], values["lon"]))
     _drop_snapshots_of_moved(db, [dive_id], site_id)
     db.execute(
         f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id = ?",

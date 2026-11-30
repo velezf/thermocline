@@ -38,7 +38,11 @@ CREATE TABLE IF NOT EXISTS site (
     poi_id     INTEGER REFERENCES poi(id) ON DELETE SET NULL,
     wishlist   INTEGER NOT NULL DEFAULT 0,     -- 1 = "want to dive"
     notes      TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    -- Where it is, for grouping Country > Area > Site (ADR 0033). Area is the dive
+    -- destination ("Key Largo", "Bonaire"); both are filled when the site is made.
+    area       TEXT NOT NULL DEFAULT '',
+    country    TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS dive (

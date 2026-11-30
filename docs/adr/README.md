@@ -39,3 +39,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0030](0030-courses-group-dives-without-merging.md) | Courses group a class's dives without merging them; a course is separate from trips | accepted |
 | [0031](0031-tags-stay-free-text-padi-specialties-suggested.md) | Tags stay free text; your tags and PADI's specialty dives are offered as chips | accepted |
 | [0032](0032-startup-adds-columns-schema-sql-declares.md) | Startup adds the columns schema.sql declares that an existing database lacks | accepted |
+| [0033](0033-sites-carry-area-and-country.md) | Sites carry an area and a country, filled from your nearest named site, else OpenStreetMap | accepted |

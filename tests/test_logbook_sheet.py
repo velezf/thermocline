@@ -258,3 +258,26 @@ def test_course_runs_groups_consecutive_dives_of_one_course():
     ]
     assert sheet.course_runs([], {}) == []
     assert sheet.course_runs([3, 2], {}) == [(None, [3, 2])]
+
+
+# ---------------------------------------------------------------- site areas
+
+
+def test_site_groups_country_then_area_then_site():
+    rows = [
+        {"id": 1, "name": "Molasses Reef", "area": "Key Largo", "country": "United States", "dive_count": 6},
+        {"id": 2, "name": "Christ of the Abyss", "area": "key largo", "country": "United States", "dive_count": 2},
+        {"id": 3, "name": "Salt Pier", "area": "Bonaire", "country": "Netherlands", "dive_count": 4},
+        {"id": 4, "name": "Lake Allure", "area": "", "country": "United States", "dive_count": 6},
+        {"id": 5, "name": "Mystery", "area": "", "country": "", "dive_count": 0},
+    ]
+    groups = sheet.site_groups(rows)
+    assert [(g["country"], g["sites"], g["dives"]) for g in groups] == [
+        ("Netherlands", 1, 4), ("United States", 3, 14), ("", 1, 0),
+    ]
+    us = groups[1]
+    # areas in name order, one spelling (the first seen), "no area" last; sites by name
+    assert [(a["area"], [s["name"] for s in a["sites"]], a["dives"]) for a in us["areas"]] == [
+        ("Key Largo", ["Christ of the Abyss", "Molasses Reef"], 8), ("", ["Lake Allure"], 6),
+    ]
+    assert sheet.site_groups([]) == []
