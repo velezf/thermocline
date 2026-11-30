@@ -1,0 +1,192 @@
+"""Pure helpers for the logbook sheet (no Flask, no database).
+
+Values stay SI here; display-unit conversion happens in the browser (static/js/units.js).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from datetime import datetime
+
+# A surface interval longer than this is "a new day of diving", not shown.
+MAX_SURFACE_INTERVAL_S = 24 * 3600
+
+
+# ---------------------------------------------------------------- gases
+
+
+def gas_label(gas: dict) -> str:
+    """A diver's name for a mix: Air, EAN32, Oxygen, Trimix 18/45, Heliox 10/90."""
+    o2 = float(gas.get("o2") or 0)
+    he = float(gas.get("he") or 0)
+    if o2 > 1 or he > 1:  # some sources store percent
+        o2, he = o2 / 100, he / 100
+    o2p, hep = round(o2 * 100), round(he * 100)
+    if hep:
+        return f"Heliox {o2p}/{hep}" if o2p + hep >= 100 else f"Trimix {o2p}/{hep}"
+    if o2p == 21:
+        return "Air"
+    if o2p == 100:
+        return "Oxygen"
+    return f"EAN{o2p}"
+
+
+def gas_labels(gases_json: str | None) -> list[str]:
+    try:
+        gases = json.loads(gases_json or "[]")
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(gases, list):
+        return []
+    return [
+        gas_label(g)
+        for g in gases
+        if isinstance(g, dict) and isinstance(g.get("o2"), (int, float))
+    ]
+
+
+# ---------------------------------------------------------------- time
+
+
+def _parse(ts: str | None) -> datetime | None:
+    try:
+        return datetime.fromisoformat(ts) if ts else None
+    except (TypeError, ValueError):
+        return None
+
+
+def surface_interval_s(prev, start_local: str) -> int | None:
+    """Seconds between the end of ``prev`` and ``start_local``, if within a day of diving."""
+    if not prev:
+        return None
+    prev_start, start = _parse(prev["start_local"]), _parse(start_local)
+    if prev_start is None or start is None:
+        return None
+    gap = (start - prev_start).total_seconds() - (prev["duration_s"] or 0)
+    if gap < 0 or gap > MAX_SURFACE_INTERVAL_S:
+        return None
+    return int(gap)
+
+
+def hm(seconds: float | None) -> str:
+    """``h:mm`` (floored to the minute)."""
+    if seconds is None:
+        return "—"
+    minutes = int(seconds) // 60
+    return f"{minutes // 60}:{minutes % 60:02d}"
+
+
+def minutes(seconds: float | None) -> str:
+    return "—" if seconds is None else f"{int(seconds / 60 + 0.5)} min"
+
+
+# ---------------------------------------------------------------- moon
+
+MOON_NAMES = (
+    "New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
+    "Full moon", "Waning gibbous", "Last quarter", "Waning crescent",
+)
+
+
+def moon_name(phase: float) -> str:
+    return MOON_NAMES[int((phase % 1 + 1 / 16) * 8) % 8]
+
+
+def moon_lit_path(phase: float, r: int = 10) -> str:
+    """SVG path (centred on 0,0) of the lit part of the moon. 0 = new, 0.5 = full.
+
+    Half the limb on the lit side, closed by the terminator: an elliptical arc whose
+    x-radius is ``r * |cos(2*pi*phase)|``, bulging toward or away from the lit side.
+    """
+    p = phase % 1
+    waxing = p < 0.5
+    rx = r * abs(math.cos(2 * math.pi * p))
+    limb_sweep = 1 if waxing else 0  # 1 = clockwise from the top = the right half
+    terminator_right = p < 0.25 or 0.5 <= p < 0.75
+    term_sweep = 0 if terminator_right else 1
+    return (
+        f"M0,-{r} A{r},{r} 0 0 {limb_sweep} 0,{r} "
+        f"A{rx:.2f},{r} 0 0 {term_sweep} 0,-{r} Z"
+    )
+
+
+# ---------------------------------------------------------------- ocean
+
+
+def clarity_label(kd490: float | None) -> str | None:
+    """Rough water-clarity words for diffuse attenuation at 490 nm (per metre)."""
+    if kd490 is None:
+        return None
+    if kd490 < 0.05:
+        return "very clear"
+    if kd490 < 0.1:
+        return "clear"
+    if kd490 < 0.2:
+        return "moderate"
+    return "turbid"
+
+
+def bleaching_level(alert: str | None) -> int | None:
+    """NOAA Coral Reef Watch alert label -> 0 (No Stress) .. 7 (Alert Level 5)."""
+    if not alert:
+        return None
+    a = alert.strip().lower()
+    fixed = {"no stress": 0, "bleaching watch": 1, "bleaching warning": 2}
+    if a in fixed:
+        return fixed[a]
+    m = re.fullmatch(r"alert level (\d)", a)
+    return 2 + int(m.group(1)) if m else None
+
+
+SOURCE_LABELS = {
+    "sst_c": "SST",
+    "current_speed_ms": "Current",
+    "current_dir_deg": "Current direction",
+    "chlorophyll_mg_m3": "Chlorophyll",
+    "kd490_per_m": "Kd490",
+    "wave_height_m": "Waves",
+    "moon_phase": "Moon phase",
+    "moon_illumination": "Moon illumination",
+    "dhw_c_weeks": "Degree heating weeks",
+    "bleaching_alert": "Bleaching alert",
+}
+
+
+def sources_lines(sources_json: str | None) -> list[tuple[str, str]]:
+    """``[(label, "dataset, date")]`` from ``conditions_snapshot.sources_json``, sorted."""
+    try:
+        sources = json.loads(sources_json or "{}")
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(sources, dict):
+        return []
+    lines = []
+    for key, value in sources.items():
+        label = SOURCE_LABELS.get(key, key.replace("_", " ").capitalize())
+        if isinstance(value, dict):
+            text = ", ".join(str(v) for v in value.values() if v not in (None, ""))
+        else:
+            text = str(value)
+        lines.append((label, text))
+    return sorted(lines)
+
+
+COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+
+def compass(deg: float | None) -> str:
+    return "" if deg is None else COMPASS[int((deg % 360) / 45 + 0.5) % 8]
+
+
+# ---------------------------------------------------------------- tags
+
+
+def tag_list(tags: str | None) -> list[str]:
+    seen: dict[str, str] = {}
+    for t in (tags or "").split(","):
+        t = t.strip()
+        if t and t.lower() not in seen:
+            seen[t.lower()] = t
+    return list(seen.values())
