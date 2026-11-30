@@ -1,0 +1,26 @@
+{
+  "place_id": 297806563,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 11240893,
+  "lat": "25.0867231",
+  "lon": "-80.4470128",
+  "category": "highway",
+  "type": "primary",
+  "place_rank": 26,
+  "importance": 0.10000999999999993,
+  "addresstype": "road",
+  "name": "Overseas Highway",
+  "display_name": "Overseas Highway, Key Largo, Monroe County, Florida, 33037, United States",
+  "address": {
+    "road": "Overseas Highway",
+    "town": "Key Largo",
+    "county": "Monroe County",
+    "state": "Florida",
+    "ISO3166-2-lvl4": "US-FL",
+    "postcode": "33037",
+    "country": "United States",
+    "country_code": "us"
+  },
+  "boundingbox": ["25.0812345", "25.0911234", "-80.4523456", "-80.4412345"]
+}
