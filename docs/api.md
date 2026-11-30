@@ -105,3 +105,17 @@ dev server must run threaded (Flask's default) for SSE.
 | `GET /dives/<id>` | The logbook sheet: profile chart, fields, conditions snapshot, journal, mini map. Print stylesheet included. |
 | `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
 | `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
+
+## Export — owner `thermocline.export`
+
+| Route / command | Shape |
+|---|---|
+| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the logbook page. |
+| `flask export-subsurface PATH` | Writes the same file to `PATH`; prints `exported N dives to PATH`. |
+
+Contents: every site (gps, notes; kind and wishlist in `description`), trip (`location` = name,
+`notes` = journal) and dive (number, date/time, duration, rating, tags, buddy, divemaster, journal
+as `notes`, suit, cylinders per gas with tank and start/end pressure, weight, computer model,
+max/mean depth, water temperature, surface pressure, samples). Serial, visibility in metres and
+entry go in `<extradata>`. Conditions snapshots and raw computer logs are not exported (ADR 0023).
+

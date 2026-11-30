@@ -10,6 +10,7 @@
   <article class="sheet ledger">
     <header class="ledger-head">
       <h1>Logbook</h1>
+      <a class="btn btn-quiet no-print export-link" href="/export/subsurface.ssrf" title="Download the whole log as a Subsurface XML file">Export for Subsurface</a>
       <dl class="totals" aria-label="Totals">
         <div><dt>Dives</dt><dd data-total="dives">{{ dives|length }}</dd></div>
         <div><dt>Bottom time</dt><dd data-total="bottom">{{ sheet.hm(total_s) }}</dd></div>
