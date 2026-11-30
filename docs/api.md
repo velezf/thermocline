@@ -74,7 +74,11 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `GET /api/ais/vessels?bbox=` | → FeatureCollection; properties `{mmsi, name, sog_kn, cog_deg, heading_deg, ship_type, updated}` |
 | `GET /api/ais/stream` | Server-sent events, event `vessel`, data = one Feature as above. |
 
-The API key never leaves the server.
+The API key never leaves the server. Details: `watch` clamps the area (default 25 square
+degrees) and returns the clamped bbox in the status; `watch` and `stream` return 409 when
+AIS is disabled and `watch` returns 503 when the network is disabled; `stream` first sends
+every vessel already known, then live updates; `updated` is an ISO 8601 UTC string. The
+dev server must run threaded (Flask's default) for SSE.
 
 ## Logbook, journal, trips — owner `thermocline.logbook`
 
