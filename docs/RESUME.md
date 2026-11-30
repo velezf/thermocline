@@ -11,7 +11,8 @@ On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked t
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
 all 78 start in the site inbox (the export has no location text). The log can leave
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
-ADRs 0001–0024 are accepted (index: `docs/adr/README.md`).
+ADRs 0001–0028 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
 
@@ -31,6 +32,10 @@ ADRs 0001–0024 are accepted (index: `docs/adr/README.md`).
 | Backups | `feat/backup` | `thermocline.backup` |
 | Subsurface XML export | `feat/export-subsurface` | `thermocline.export` |
 | Site add/edit from the map | `feat/site-editing` | `thermocline.web`, `.api` |
+| Friends test plan (ADR 0025, proposed) | `docs/adr-0025-friends-hosting` | `docs/adr/` |
+| World Topo fills inland gaps | `fix/basemap-inland-placeholder` | `thermocline.web`, `.logbook` |
+| GEBCO hands off to NOAA charts | `feat/charts-basemap` | `thermocline.web` |
+| Reef zones (Allen Coral Atlas) | `feat/reef-zones` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -47,6 +52,9 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
 - A conditions snapshot belongs to a place: moving a dive to another site (ADR 0021),
   moving its site more than 1 km or deleting the site (ADR 0024) drops it.
 - Backups (ADR 0022) and the Subsurface export (ADR 0023) are the two ways out of the app.
+- Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
+  Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
+  reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028).
 
 ## Verified live (2026-11-30, from the Mac)
 
@@ -54,13 +62,23 @@ unpkg MapLibre pin (both SRI hashes match); Esri ocean, reference and imagery ti
 WMS; NASA GIBS; Copernicus WMTS currents (speed and arrows); all with CORS and rendered in
 Chrome with no failed requests. Nominatim search and reverse; NOAA ENC Direct; Wikidata
 SPARQL; NOAA ERDDAP point values including WaveWatch III (about 20 s per conditions
-lookup, nine serial queries). NOT verified: Overpass (public instance answered "at
-capacity" twice) and the aisstream websocket (no key yet). Exact URLs per source: the
+lookup, nine serial queries). Esri World Topo; NOAA Maritime Chart Service exports (feet and
+metres); Allen Coral Atlas vector tiles (CORS `*`). NOT verified: Overpass (public instance
+answered "at capacity" twice) and aisstream: with the key installed, its stream host completes
+TLS but never answers the WebSocket handshake (relay and a standalone client both time out;
+`~/code/papercuts.md`, 2026-11-30), so real ship messages have not been parsed yet. Exact URLs per source: the
 `pois`, `ocean`, `ais`, `api` and `map-ui` agent notes.
 
 ## Follow-ups (not started)
 
+- Garmin `.fit` import: needed before Garmin-diving friends can test (ADR 0025); waits for a
+  real dive file from a friend (and their OK on publishing a trimmed fixture). The pinned
+  libdivecomputer already has the Garmin parser (ADR 0027 evidence, ADR 0025).
 - Manual dive entry (dives without a computer) was promised at planning; not built.
+- Candidate overlays: NCEI seafloor relief (US coasts, ~0.45 s/tile) and the Allen Coral
+  Atlas benthic classes (ADR 0027, 0028). Reef-zone fills show faint seams at tile joins.
+- Live ships stay on aisstream (Frank, 2026-11-30: a nice extra, unrelated to diving);
+  MarineTraffic/Kpler was ruled out (sales-only enterprise API).
 - Merging dives: on 20 June 2025 the Peregrine logged #29–#32 as four dives that Subsurface
   holds merged into one; thermocline keeps the computer's four (ADR 0023 evidence).
 - `GET /api/conditions` is not used by the map (no "conditions now" card); the time bar
