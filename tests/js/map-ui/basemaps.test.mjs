@@ -6,9 +6,16 @@ const B = await import(MAP + "basemaps.js");
 
 test("there is an Esri ocean basemap with reference labels and attribution", () => {
   const ocean = B.BASEMAPS.ocean;
-  assert.match(ocean.tiles[0], /World_Ocean_Base\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}$/);
+  assert.match(ocean.tiles[0], /World_Ocean_Base\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}(\?|$)/);
   assert.match(ocean.attribution, /Esri/);
-  assert.match(B.OCEAN_LABELS.tiles[0], /World_Ocean_Reference\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}$/);
+  assert.match(B.OCEAN_LABELS.tiles[0], /World_Ocean_Reference\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}(\?|$)/);
+});
+
+// Inland past ~z10 the ocean services have no tiles and answer 200 with a grey "Map data
+// not yet available" image; blankTile=false makes them answer 404 so nothing is drawn.
+test("Esri ocean tiles ask for a 404 instead of the 'not yet available' placeholder", () => {
+  assert.match(B.BASEMAPS.ocean.tiles[0], /\?blankTile=false$/);
+  assert.match(B.OCEAN_LABELS.tiles[0], /\?blankTile=false$/);
 });
 
 test("GEBCO is a WMS GetMap in EPSG:3857 using MapLibre's bbox placeholder", () => {
@@ -35,4 +42,58 @@ test("basemapVisibility falls back to ocean for an unknown key", () => {
   assert.equal(vis["base-ocean"], "visible");
   assert.equal(vis["base-ocean-labels"], "visible");
   assert.equal(B.basemapVisibility("gebco")["base-ocean-labels"], "none");
+});
+
+// Inland, past z10, ocean tiles are missing (404, above): Esri World Topo underneath fills
+// the gaps, so a quarry or crater still has a map. It loads only from z11.
+test("the ocean basemap fills inland gaps with Esri World Topo from z11", () => {
+  assert.match(B.OCEAN_LAND.tiles[0], /World_Topo_Map\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}\?blankTile=false$/);
+  const ocean = B.baseStyle("ocean");
+  const ids = ocean.layers.map((l) => l.id);
+  assert.ok(ids.includes("base-ocean-land") && ids.indexOf("base-ocean-land") < ids.indexOf("base-ocean"));
+  const land = ocean.layers.find((l) => l.id === "base-ocean-land");
+  assert.equal(land.minzoom, 11);
+  assert.equal(land.layout.visibility, "visible");
+  assert.ok(ocean.sources[land.source].attribution.includes("Esri"));
+  assert.equal(B.baseStyle("satellite").layers.find((l) => l.id === "base-ocean-land").layout.visibility, "none");
+  assert.equal(B.basemapVisibility("gebco")["base-ocean-land"], "none");
+});
+
+// A missing ocean tile (404 without CORS headers) fails in the browser, and MapLibre then
+// stretches the coarser parent tile over the gap, hiding World Topo underneath. Fetched
+// through the gap protocol, a missing tile loads as a transparent image instead.
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
+const bytes = (buf) => [...new Uint8Array(buf)];
+
+test("baseStyle fetches the Esri ocean tiles through the gap protocol; topo stays https", () => {
+  const s = B.baseStyle("ocean");
+  assert.equal(s.sources["base-ocean"].tiles[0], B.gapTiles(B.BASEMAPS.ocean.tiles[0]));
+  assert.match(s.sources["base-ocean"].tiles[0], new RegExp(`^${B.GAP_PROTOCOL}://services\\.arcgisonline\\.com/`));
+  assert.match(s.sources["base-ocean-labels"].tiles[0], new RegExp(`^${B.GAP_PROTOCOL}://`));
+  assert.match(s.sources["base-ocean-land"].tiles[0], /^https:\/\//);
+  assert.equal(B.gapUrl(B.gapTiles("https://x.org/t/1/2/3?blankTile=false")), "https://x.org/t/1/2/3?blankTile=false");
+});
+
+test("loadGapTile: a real tile passes through; a 404 or failed fetch becomes a transparent PNG", async () => {
+  const tile = new Uint8Array([1, 2, 3]).buffer;
+  const ok = await B.loadGapTile("https://x/1", { fetchImpl: async () => new Response(tile, { status: 200 }) });
+  assert.deepEqual(bytes(ok), [1, 2, 3]);
+  const missing = await B.loadGapTile("https://x/2", { fetchImpl: async () => new Response("no", { status: 404 }) });
+  assert.deepEqual(bytes(missing).slice(0, 4), PNG_SIGNATURE);
+  const blocked = await B.loadGapTile("https://x/3", { fetchImpl: async () => { throw new TypeError("Failed to fetch"); } });
+  assert.deepEqual(bytes(blocked), bytes(missing));
+});
+
+test("loadGapTile: a cancelled request still rejects, so MapLibre can drop it", async () => {
+  const abort = async () => { throw new DOMException("aborted", "AbortError"); };
+  await assert.rejects(B.loadGapTile("https://x/4", { fetchImpl: abort }), { name: "AbortError" });
+});
+
+test("installGapProtocol registers the protocol once per MapLibre", async () => {
+  const calls = [];
+  const gl = { addProtocol: (name, fn) => calls.push([name, fn]) };
+  B.installGapProtocol(gl);
+  B.installGapProtocol(gl);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], B.GAP_PROTOCOL);
 });
