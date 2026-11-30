@@ -43,8 +43,9 @@ def _load_dotenv(path: Path) -> None:
 
 
 def create_app(test_config: dict | None = None) -> Flask:
-    app = Flask(__name__, instance_relative_config=True)
     repo_root = Path(__file__).resolve().parents[2]
+    # Flask's default for a src-layout package would be src/instance; keep data at the root.
+    app = Flask(__name__, instance_path=str(repo_root / "instance"), instance_relative_config=True)
     if test_config is None:
         _load_dotenv(repo_root / ".env")
 
