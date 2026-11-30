@@ -39,13 +39,15 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 | `GET /api/dives/<id>` | → `Dive` (all `dive` columns + `site` object or null + `gases` list). |
 | `GET /api/dives/<id>/samples` | → `[{t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s}]` |
 | `PATCH /api/dives/<id>` | body: any of the user-editable columns (`title, buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
-| `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
+| `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?, area?, country?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}`. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/edit-bulk` | body `{"dive_ids": [..], "changes": {buddy?, divemaster?, suit?, tank?, entry?, weight_kg?, add_tags?}}` → `{"updated": n}`. Sets each given field on every listed dive (validated like `PATCH`); `add_tags` is added to each dive's tags. Unknown keys → 400; unknown dive ids → `400 {"error", "missing": [..]}` and nothing changes (ADR 0029). |
 | `GET /api/sites` | → `[Site]` |
 | `GET /api/sites.geojson` | → FeatureCollection; properties `{id, name, kind, wishlist, dive_count, last_dived}` (`last_dived` = latest `start_local` or null). |
-| `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?}` → `Site` (201) |
-| `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). Moving a site more than 1 km, or deleting it, deletes its dives' conditions snapshots (ADR 0024). |
+| `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?, area?, country?}` → `Site` (201). An `area` or `country` left out is filled: from the nearest site within 15 km that has an area (`AREA_NEAR_M` in `api/areas.py`), else from Nominatim (municipality, city, town, island, village; never county or state; country in English), else `""`. The same applies to a `new_site` (ADR 0033). |
+| `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). Moving a site more than 1 km, or deleting it, deletes its dives' conditions snapshots (ADR 0024). Moving it farther than `AREA_NEAR_M` without giving `area` or `country` fills both again, as for a new site. |
+| `POST /api/sites/area` | body `{"site_ids": [..], "area": "Key Largo", "country"?: "United States"}` → `{"updated": n}`. Sets the area (and the country, when given) on every listed site; trimmed. Unknown site ids → `400 {"error", "missing": [..]}` and nothing changes; unknown keys → 400. |
+| `POST /api/sites/fill-areas` | → `{"filled": [{id, name, area, country}], "remaining": n}`. Fills blank areas and countries of existing sites as for a new site, oldest site first, so a filled site lends its area to the next; never overwrites. Nominatim is asked at most once per site (1 req/s). |
 | `GET /api/sites/nearby?lat=&lon=&radius_m=500` | → `[Site + distance_m]` nearest first. |
 | `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
 | `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` (`bbox` = `[w, s, e, n]`, `name` = full display name) place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
@@ -104,7 +106,7 @@ AIS is disabled and `watch` returns 503 when the network is disabled; `stream` f
 every vessel already known, then live updates; `updated` is an ISO 8601 UTC string. The
 dev server must run threaded (Flask's default) for SSE.
 
-## Logbook, journal, trips, courses — owner `thermocline.logbook`
+## Logbook, journal, trips, courses, sites — owner `thermocline.logbook`
 
 | Route | Shape |
 |---|---|
@@ -112,6 +114,7 @@ dev server must run threaded (Flask's default) for SSE.
 | `GET /dives/<id>` | The logbook sheet: an editable title, profile chart, fields, conditions snapshot, journal, mini map; links its trip and course. Tags edit in a picker: the dive's tags, a box for a new one, your tags by use and PADI specialty dives (`SPECIALTIES` in `static/js/logbook/padi.js`, ADR 0031). Print stylesheet included. |
 | `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
 | `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
+| `GET /sites` | Your sites grouped Country → Area → Site with site and dive counts (ADR 0033). Select sites (shift-click for a range) and **Set area** (an existing area's name brings its country; `POST /api/sites/area`); click an area's name to rename it for all its sites; **Fill in missing areas** (`POST /api/sites/fill-areas`) while any site lacks one. Each site links to the map, its dive count to the logbook filter. |
 | `GET /courses`, `GET /courses/<id>` | Course pages: name, agency, instructor, notes, the course's dives as cards (with titles and tags) and a picker for its dives. |
 | `GET/POST /api/courses`, `GET/PATCH/DELETE /api/courses/<id>` | `Course` = `course` columns (`id, name, agency, instructor, journal, created_at`) + `dive_ids` in dive order. Create needs `name`; `agency`, `instructor`, `journal` are strings (default `""`). Writing `dive_ids` replaces the membership and moves those dives out of any other course; a dive's trip is untouched. Unknown dive ids → `400 {"error", "missing": [..]}` and nothing is written; unknown keys → 400. Delete keeps the dives (ADR 0030). |
 
