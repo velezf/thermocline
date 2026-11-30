@@ -191,6 +191,20 @@ select.field { appearance: auto; }
 .drop-form { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
 .drop-form .muted { margin: 0; font-family: var(--mono); font-size: 11px; }
 
+/* site add / edit (home map) */
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 18%, transparent); }
+.check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.site-edit { display: flex; flex-direction: column; gap: 8px; }
+.site-edit .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.site-edit .row .muted { margin: 0; font-family: var(--mono); font-size: 11px; }
+.site-edit textarea { resize: vertical; font: inherit; }
+.confirm { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.confirm p { margin: 0; font-weight: 600; color: var(--danger); font-size: 13px; }
+.site-notes { font-size: 13px; color: var(--muted); margin: 6px 0; white-space: pre-line; }
+.edit-site { margin-top: 6px; }
+.add-site { margin-top: 8px; }
+
 .maplibregl-ctrl-group { background: var(--glass-strong) !important; border: 1px solid var(--hairline); box-shadow: var(--shadow) !important; }
 .maplibregl-ctrl-group button + button { border-top-color: var(--hairline) !important; }
 .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(.9); }

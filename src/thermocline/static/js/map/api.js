@@ -41,6 +41,8 @@ export function createApi(fetchImpl = (...a) => globalThis.fetch(...a)) {
     url,
     get: (path, params) => request("GET", url(path, params)),
     post: (path, body) => request("POST", path, body),
+    patch: (path, body) => request("PATCH", path, body),
+    del: (path) => request("DELETE", path),
   };
 }
 
