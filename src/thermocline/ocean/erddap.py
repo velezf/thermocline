@@ -115,6 +115,8 @@ _MESSAGE = re.compile(r'message="(.*)";', re.DOTALL)
 
 
 def _erddap_message(text: str) -> str:
+    if (text or "").lstrip()[:15].lower().startswith(("<!doctype", "<html")):
+        return "HTML error page (no ERDDAP message)"
     match = _MESSAGE.search(text or "")
     message = match.group(1) if match else (text or "").strip()
     return " ".join(message.split())[:400]
@@ -173,8 +175,21 @@ def select_nearest(
     return values, best[i_time], float(best[i_lat]), float(cell_lon)
 
 
+# A server that hides ERDDAP's error text (coastwatch.noaa.gov serves an HTML 404 page)
+# gets one blind retry ending at ``last``, but only for recent dates, where publication
+# lag is the likely cause; for older dates that retry could pull years of data.
+BLIND_RETRY_DAYS = 60
+
+
 def point_value(
-    session, src: GridSource, lat: float, lon: float, day: date, *, timeout: float = 30
+    session,
+    src: GridSource,
+    lat: float,
+    lon: float,
+    day: date,
+    *,
+    timeout: float = 30,
+    today: date | None = None,
 ) -> PointResult:
     """The value(s) of ``src.variables`` nearest to (lat, lon) on ``day``.
 
@@ -201,6 +216,12 @@ def point_value(
                 continue
             if "less than the axis minimum" in message and start is None:
                 start = "0"
+                url = build_url(src, lat, lon, day, start=start, stop=stop)
+                continue
+        elif response.status_code == 404 and message.startswith("HTML") and stop is None:
+            today = today or datetime.now(UTC).date()
+            if day + window >= today - timedelta(days=BLIND_RETRY_DAYS):
+                stop = "last"
                 url = build_url(src, lat, lon, day, start=start, stop=stop)
                 continue
         if response.status_code in (400, 404):
