@@ -6,8 +6,10 @@
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">
   {% if site %}
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.css">
-  <script src="https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.js" defer></script>
+  <link rel="stylesheet" href="{{ maplibre.css }}" integrity="{{ maplibre.css_sri }}" crossorigin="anonymous">
+  <script type="importmap">
+  {"imports": {"maplibre-gl": "{{ maplibre.js }}"}, "integrity": {"{{ maplibre.js }}": "{{ maplibre.js_sri }}"}}
+  </script>
   {% endif %}
 {% endblock %}
 
@@ -144,7 +146,7 @@
 
     <section class="where-map">
       {% if site %}
-      <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
+      <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-maxzoom="{{ ocean_maxzoom }}" data-attribution="{{ ocean_attribution }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
       {% else %}
       <div class="minimap minimap-empty"><a class="no-print" href="/inbox">Place this dive</a></div>
       {% endif %}

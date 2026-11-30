@@ -11,6 +11,7 @@ import sqlite3
 
 from flask import Blueprint, abort, render_template
 
+from .. import web
 from ..db import get_db
 from . import sheet
 from .trips import all_trips
@@ -19,12 +20,6 @@ bp = Blueprint("logbook", __name__)
 
 SAMPLE_COLS = (
     "t_s", "depth_m", "temp_c", "pressure_bar", "ppo2", "cns", "ndl_s", "deco_stop_m", "tts_s",
-)
-# MapLibre GL JS from a CDN, pinned (ADR 0002); same Esri basemap as the main map.
-MAPLIBRE_VERSION = "4.7.1"
-OCEAN_TILES = (
-    "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/"
-    "MapServer/tile/{z}/{y}/{x}"
 )
 
 LIST_SQL = """
@@ -115,8 +110,11 @@ def dive_sheet(dive_id: int):
         surface_interval=sheet.surface_interval_s(prev, dive["start_local"]),
         sources=sheet.sources_lines(cond["sources_json"]) if cond else [],
         sheet=sheet,
-        maplibre_version=MAPLIBRE_VERSION,
-        ocean_tiles=OCEAN_TILES,
+        # One MapLibre pin and one basemap, owned by thermocline.web (ADR 0016); the
+        # pin itself reaches the template through web's `maplibre` context processor.
+        ocean_tiles=web.ESRI_OCEAN_BASE_TILES,
+        ocean_maxzoom=web.ESRI_OCEAN_MAXZOOM,
+        ocean_attribution=web.ESRI_OCEAN_ATTRIBUTION,
     )
 
 

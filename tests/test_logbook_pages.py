@@ -195,7 +195,7 @@ def test_mini_map_uses_the_shared_maplibre_pin_and_basemap(client, day):
     assert f'data-maxzoom="{web.ESRI_OCEAN_MAXZOOM}"' in body
     assert f'data-attribution="{escape(web.ESRI_OCEAN_ATTRIBUTION)}"' in body
     assert 'id="minimap"' in body and 'data-lat="12.0833"' in body
-    assert re.findall(r"maplibre-gl@([\d.]+)", body) == [web.MAPLIBRE_VERSION] * 2
+    assert set(re.findall(r"maplibre-gl@([\d.]+)", body)) == {web.MAPLIBRE_VERSION}
 
 
 def test_logbook_keeps_no_maplibre_pin_of_its_own():

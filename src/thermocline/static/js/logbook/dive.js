@@ -227,12 +227,15 @@ if (capture) {
 
 // ---------------------------------------------------------------- mini map
 
-function miniMap() {
+async function miniMap() {
   const el = document.getElementById("minimap");
   if (!el) return;
-  const { lat, lon, name, tiles, href } = el.dataset;
-  const gl = window.maplibregl;
-  if (!gl) {
+  const { lat, lon, name, tiles, maxzoom, attribution, href } = el.dataset;
+  let gl;
+  try {
+    // "maplibre-gl" resolves through the page's import map (pin owned by thermocline.web).
+    gl = await import("maplibre-gl");
+  } catch {
     el.innerHTML = "";
     const a = document.createElement("a");
     a.href = href; a.textContent = "Open on the map";
@@ -245,10 +248,7 @@ function miniMap() {
     style: {
       version: 8,
       sources: {
-        ocean: {
-          type: "raster", tiles: [tiles], tileSize: 256, maxzoom: 12,
-          attribution: "Esri, GEBCO, NOAA, National Geographic, Garmin, HERE, and other contributors",
-        },
+        ocean: { type: "raster", tiles: [tiles], tileSize: 256, maxzoom: Number(maxzoom), attribution },
       },
       layers: [{ id: "ocean", type: "raster", source: "ocean" }],
     },
@@ -264,5 +264,4 @@ function miniMap() {
   map.on("dblclick", (e) => { e.preventDefault(); location.href = href; });
 }
 
-if (document.readyState === "complete" || window.maplibregl) miniMap();
-else window.addEventListener("load", miniMap, { once: true });
+miniMap();
