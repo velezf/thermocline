@@ -28,3 +28,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0019](0019-journals-in-a-safe-markdown-subset.md) | Journals are Markdown, rendered by a small in-house renderer that escapes everything first | accepted |
 | [0020](0020-trip-membership-through-the-trips-api.md) | Trips group dives; membership is set as a whole through the trips API | accepted |
 | [0021](0021-moving-a-dive-drops-its-conditions-snapshot.md) | Moving a dive to another site drops its conditions snapshot; Change site opens the picker on that dive | accepted |
+| [0024](0024-moving-or-deleting-a-site-drops-its-dives-snapshots.md) | Moving a site more than 1 km, or deleting it, drops its dives' conditions snapshots | accepted |
