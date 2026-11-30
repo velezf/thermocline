@@ -94,3 +94,11 @@ test("NUL characters cannot forge placeholders", () => {
   assert.ok(!out.includes("\u0000"));
   assert.equal(out, "<p>x 0 y <code>c</code></p>");
 });
+
+test("link URLs may contain one level of balanced parentheses", () => {
+  assert.equal(
+    md("[tarpon](https://en.wikipedia.org/wiki/Tarpon_(fish))"),
+    '<p><a href="https://en.wikipedia.org/wiki/Tarpon_(fish)" rel="noopener noreferrer">tarpon</a></p>',
+  );
+  assert.equal(md("[x](javascript:alert(1))"), "<p>x</p>");
+});
