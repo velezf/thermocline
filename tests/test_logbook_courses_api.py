@@ -1,4 +1,4 @@
-"""Courses API (/api/courses): docs/api.md "Logbook, journal, trips, courses"."""
+"""Courses API (/api/courses): docs/api.md "Logbook, journal, trips, courses, sites"."""
 
 import pytest
 
