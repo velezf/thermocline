@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
+from ..db import get_db
+from .conditions import compute_conditions
 from .layers import build_layers
+from .store import capture, dive_place, http_session, load_snapshot, request_delay, utc_now
 
 bp = Blueprint("ocean", __name__)
 
@@ -46,3 +49,56 @@ def _bad_request(exc: BadRequest):
 def layers():
     requested = parse_date(request.args.get("date"))
     return jsonify(build_layers(requested, today=utc_today()))
+
+
+def parse_coord(name: str, limit: float) -> float:
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        raise BadRequest(f"{name} is required")
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise BadRequest(f"{name} must be a number") from exc
+    if not -limit <= value <= limit:
+        raise BadRequest(f"{name} must be between -{limit:g} and {limit:g}")
+    return value
+
+
+def network_enabled() -> bool:
+    return bool(current_app.config["NETWORK_ENABLED"])
+
+
+@bp.get("/api/conditions")
+def live_conditions():
+    lat = parse_coord("lat", 90)
+    lon = parse_coord("lon", 180)
+    day = parse_date(request.args.get("date")) or utc_today() - timedelta(days=1)
+    if not network_enabled():
+        return error("network disabled", 503)
+    app = current_app._get_current_object()
+    cond = compute_conditions(
+        lat, lon, day, session=http_session(app), delay=request_delay(app)
+    )
+    return jsonify({"dive_id": None, "captured_at": utc_now(), **cond})
+
+
+@bp.post("/api/dives/<int:dive_id>/conditions")
+def capture_dive_conditions(dive_id: int):
+    conn = get_db()
+    place = dive_place(conn, dive_id)
+    if place is None:
+        return error("dive not found", 404)
+    if place["lat"] is None:
+        return error("dive has no site", 409)
+    if not network_enabled():
+        return error("network disabled", 503)
+    snapshot = capture(current_app._get_current_object(), conn, place)
+    return jsonify(snapshot), 201
+
+
+@bp.get("/api/dives/<int:dive_id>/conditions")
+def stored_dive_conditions(dive_id: int):
+    snapshot = load_snapshot(get_db(), dive_id)
+    if snapshot is None:
+        return error("no conditions snapshot for this dive", 404)
+    return jsonify(snapshot)
