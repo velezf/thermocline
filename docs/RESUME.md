@@ -9,8 +9,9 @@ All streams below are merged into `main`; the suite is green (pytest, `node
 tests/js/map-ui/index.js`, `node --test 'tests/js/logbook/*.test.js'`, `ruff check`).
 On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked tests run
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
-all 78 start in the site inbox (the export has no location text). ADRs 0001–0021 are
-accepted (index: `docs/adr/README.md`).
+all 78 start in the site inbox (the export has no location text). The log can leave
+(Subsurface XML export) and backs itself up (daily while in use, before imports).
+ADRs 0001–0024 are accepted (index: `docs/adr/README.md`).
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
 
@@ -26,8 +27,13 @@ accepted (index: `docs/adr/README.md`).
 | ADRs 0003–0020 | `docs/adrs` | `docs/adr/` |
 | Sheet sources as a short list | `fix/logbook-conditions-sources` | `thermocline.logbook` |
 | Change site from the sheet | `feat/change-dive-site` | `thermocline.logbook`, `.web`, `.api` |
+| libdc build script final check | `fix/build-libdc-final-check` | `scripts/` |
+| Backups | `feat/backup` | `thermocline.backup` |
+| Subsurface XML export | `feat/export-subsurface` | `thermocline.export` |
+| Site add/edit from the map | `feat/site-editing` | `thermocline.web`, `.api` |
 
-Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`.
+Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
+(the first eight streams; later ones are described in their ADRs and commits).
 
 ## Integration decisions (2026-11-30)
 
@@ -38,8 +44,9 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   `sog_kn` is the one non-SI field.
 - The sheet's conditions sources are a collapsed list (label, linked dataset, nearest-day
   flag); the full provenance stays in `sources_json` and the API.
-- Moving a dive to another site drops its conditions snapshot (ADR 0021); the picker
-  opens on one dive at `/inbox?dive=<id>` (`docs/api.md`, Pages).
+- A conditions snapshot belongs to a place: moving a dive to another site (ADR 0021),
+  moving its site more than 1 km or deleting the site (ADR 0024) drops it.
+- Backups (ADR 0022) and the Subsurface export (ADR 0023) are the two ways out of the app.
 
 ## Verified live (2026-11-30, from the Mac)
 
@@ -53,17 +60,17 @@ capacity" twice) and the aisstream websocket (no key yet). Exact URLs per source
 
 ## Follow-ups (not started)
 
-- `scripts/build-libdc.sh` exits 1 after a successful build: its final
-  `ls libdivecomputer.{dylib,so}` always misses one name under `pipefail`
-  (`~/code/papercuts.md`, 2026-11-30). The README's `build-libdc.sh && uv sync` stops there.
-- Export (UDDF / Subsurface XML), backups and manual dive entry were promised at planning
-  and are not built; the log lives only in `instance/`.
-- No UI to rename, move or delete a site (`PATCH`/`DELETE /api/sites/<id>` exist); a
-  site left with no dives after a move stays on the map and in search.
+- Manual dive entry (dives without a computer) was promised at planning; not built.
+- Merging dives: on 20 June 2025 the Peregrine logged #29–#32 as four dives that Subsurface
+  holds merged into one; thermocline keeps the computer's four (ADR 0023 evidence).
 - `GET /api/conditions` is not used by the map (no "conditions now" card); the time bar
   stops at the latest day although Copernicus publishes a forecast.
+- "+ Add a site" over open water prefills the nearest Nominatim label, often just the
+  country ("United States"); the name is easy to type over.
 - Overpass: one hard-coded endpoint, no retry or mirror.
-- `ruff format --check` would reformat 41 files; "ruff" in the suite means `ruff check`.
+- Thermocline cannot import its own Subsurface export; restores come from backups.
+- `ruff format --check` reports files written before 2026-11-30 (new files are formatted);
+  "ruff" in the suite means `ruff check`.
 - ADRs 0014–0018 are accepted but still describe states that later work resolved.
 - Chlorophyll legend is log-scaled in the colour ramp but the contract has no
   `legend.scale`; Copernicus layers have no legend (`legend_url` proposal in ocean notes).
@@ -77,8 +84,8 @@ capacity" twice) and the aisstream websocket (no key yet). Exact URLs per source
 
 ## Next
 
-1. Fix the `build-libdc.sh` final check.
-2. Frank decides the order: export and backup, site editing, or the forecast side.
-3. Place sites from `/inbox`; then `flask capture-conditions --missing` and
-   `flask fetch-pois --bbox w,s,e,n` for the areas you dive.
+1. Frank places sites from `/inbox` (and fixes test placements from the map's Edit site);
+   then `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
+2. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
+3. Frank decides what's next: the forecast side, manual entry, or merging dives.
 4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.
