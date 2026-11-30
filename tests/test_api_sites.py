@@ -1,0 +1,342 @@
+"""Site routes and dive-site assignment owned by thermocline.api (docs/api.md)."""
+
+import pytest
+
+# 0.001 degree of latitude is about 111 m; 0.002 about 222 m.
+BASE_LAT, BASE_LON = 25.0, -80.3
+
+
+@pytest.fixture
+def poi(conn):
+    cur = conn.execute(
+        "INSERT INTO poi (kind, name, lat, lon, source, source_ref) "
+        "VALUES ('wreck', 'Duane', 24.99, -80.38, 'osm', 'node/1')"
+    )
+    conn.commit()
+    return cur.lastrowid
+
+
+# --- GET /api/sites --------------------------------------------------------------------
+
+
+def test_list_sites_all_columns(client, conn, make_site):
+    make_site(name="B")
+    make_site(name="A", lat=1, lon=2)
+    body = client.get("/api/sites").get_json()
+    assert sorted(s["name"] for s in body) == ["A", "B"]
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(site)")}
+    assert all(columns == set(s) for s in body)
+
+
+def test_list_sites_empty(client):
+    assert client.get("/api/sites").get_json() == []
+
+
+# --- POST /api/sites -------------------------------------------------------------------
+
+
+def test_create_site_minimal(client):
+    r = client.post("/api/sites", json={"name": "Blue Hole", "lat": 17.3, "lon": -87.5})
+    assert r.status_code == 201
+    s = r.get_json()
+    assert s["id"] and s["name"] == "Blue Hole" and s["lat"] == 17.3 and s["lon"] == -87.5
+    assert s["kind"] == "other" and s["wishlist"] == 0 and s["source"] == "manual"
+    assert client.get("/api/sites").get_json()[0]["id"] == s["id"]
+
+
+def test_create_site_full(client, poi):
+    r = client.post(
+        "/api/sites",
+        json={
+            "name": "Duane", "lat": 24.99, "lon": -80.38, "kind": "wreck", "wishlist": True,
+            "poi_id": poi, "notes": "USCG cutter",
+        },
+    )
+    assert r.status_code == 201
+    s = r.get_json()
+    assert s["kind"] == "wreck" and s["wishlist"] == 1 and s["poi_id"] == poi
+    assert s["source"] == "poi" and s["notes"] == "USCG cutter"
+
+
+def test_create_site_does_not_apply_nearby_rule(client, make_site):
+    make_site(lat=BASE_LAT, lon=BASE_LON)
+    r = client.post("/api/sites", json={"name": "Twin", "lat": BASE_LAT, "lon": BASE_LON})
+    assert r.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"lat": 1, "lon": 1},
+        {"name": "", "lat": 1, "lon": 1},
+        {"name": "x", "lat": 91, "lon": 1},
+        {"name": "x", "lat": 1, "lon": -181},
+        {"name": "x", "lat": float("nan"), "lon": 1},
+        {"name": "x", "lat": "1", "lon": 1},
+        {"name": "x", "lat": 1},
+        {"name": "x", "lat": 1, "lon": 1, "kind": "cave-ish"},
+        {"name": "x", "lat": 1, "lon": 1, "wishlist": "yes"},
+        {"name": "x", "lat": 1, "lon": 1, "poi_id": 999},
+        {"name": "x", "lat": 1, "lon": 1, "notes": 5},
+        {"name": "x", "lat": 1, "lon": 1, "source": "poi"},
+        {"name": "x", "lat": 1, "lon": 1, "id": 7},
+    ],
+)
+def test_create_site_rejects_bad_payloads(client, payload):
+    r = client.post("/api/sites", json=payload)
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+    assert client.get("/api/sites").get_json() == []
+
+
+# --- PATCH / DELETE /api/sites/<id> ----------------------------------------------------
+
+
+def test_patch_site(client, make_site):
+    s = make_site(name="Old")
+    r = client.patch(f"/api/sites/{s}", json={"name": "New", "wishlist": 1, "kind": "reef"})
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["name"] == "New" and body["wishlist"] == 1 and body["kind"] == "reef"
+    assert body["lat"] == BASE_LAT
+
+
+@pytest.mark.parametrize(
+    "payload", [{}, {"name": ""}, {"lat": 100}, {"bogus": 1}, {"created_at": "x"}]
+)
+def test_patch_site_rejects_bad(client, make_site, payload):
+    s = make_site(name="Keep")
+    r = client.patch(f"/api/sites/{s}", json=payload)
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+
+
+def test_patch_site_missing_404(client):
+    r = client.patch("/api/sites/999", json={"name": "x"})
+    assert r.status_code == 404
+    assert "error" in r.get_json()
+
+
+def test_delete_site_keeps_dives(client, make_site, make_dive):
+    s = make_site()
+    d = make_dive(site_id=s)
+    r = client.delete(f"/api/sites/{s}")
+    assert r.status_code == 204
+    assert client.get("/api/sites").get_json() == []
+    assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
+
+
+def test_delete_site_missing_404(client):
+    r = client.delete("/api/sites/999")
+    assert r.status_code == 404
+    assert "error" in r.get_json()
+
+
+# --- GET /api/sites.geojson ------------------------------------------------------------
+
+
+def test_geojson_lon_lat_order_and_dive_stats(client, make_site, make_dive):
+    dived = make_site(name="Dived", lat=25.1, lon=-80.2, kind="reef")
+    wish = make_site(name="Wish", lat=-8.5, lon=115.5, wishlist=1)
+    make_dive(site_id=dived, start_local="2025-01-01T09:00:00")
+    make_dive(site_id=dived, start_local="2025-02-03T14:30:00")
+    make_dive()
+
+    r = client.get("/api/sites.geojson")
+    assert r.status_code == 200
+    fc = r.get_json()
+    assert fc["type"] == "FeatureCollection"
+    by_id = {f["properties"]["id"]: f for f in fc["features"]}
+    f = by_id[dived]
+    assert f["type"] == "Feature"
+    assert f["geometry"] == {"type": "Point", "coordinates": [-80.2, 25.1]}
+    assert f["properties"] == {
+        "id": dived, "name": "Dived", "kind": "reef", "wishlist": 0,
+        "dive_count": 2, "last_dived": "2025-02-03T14:30:00",
+    }
+    w = by_id[wish]["properties"]
+    assert w["dive_count"] == 0 and w["last_dived"] is None and w["wishlist"] == 1
+
+
+def test_geojson_empty(client):
+    assert client.get("/api/sites.geojson").get_json() == {
+        "type": "FeatureCollection", "features": [],
+    }
+
+
+# --- GET /api/sites/nearby -------------------------------------------------------------
+
+
+def test_nearby_sorted_with_distance(client, make_site):
+    far = make_site(name="Far", lat=BASE_LAT + 0.004, lon=BASE_LON)  # ~445 m
+    near = make_site(name="Near", lat=BASE_LAT + 0.001, lon=BASE_LON)  # ~111 m
+    make_site(name="Out", lat=BASE_LAT + 0.01, lon=BASE_LON)  # ~1.1 km
+    body = client.get(f"/api/sites/nearby?lat={BASE_LAT}&lon={BASE_LON}").get_json()
+    assert [s["id"] for s in body] == [near, far]
+    assert body[0]["distance_m"] == pytest.approx(111.2, abs=0.5)
+    assert body[1]["distance_m"] == pytest.approx(444.8, abs=1)
+    assert body[0]["name"] == "Near" and "created_at" in body[0]
+
+
+def test_nearby_radius(client, make_site):
+    make_site(lat=BASE_LAT + 0.01, lon=BASE_LON)
+    url = f"/api/sites/nearby?lat={BASE_LAT}&lon={BASE_LON}&radius_m=2000"
+    assert len(client.get(url).get_json()) == 1
+
+
+def test_nearby_across_antimeridian(client, make_site):
+    s = make_site(lat=0, lon=179.9995)
+    body = client.get("/api/sites/nearby?lat=0&lon=-179.9995").get_json()
+    assert [x["id"] for x in body] == [s]
+    assert body[0]["distance_m"] == pytest.approx(111.2, abs=0.5)
+
+
+@pytest.mark.parametrize(
+    "qs", ["", "lat=1", "lat=x&lon=1", "lat=95&lon=1", "lat=1&lon=1&radius_m=-5",
+           "lat=1&lon=1&radius_m=nan"],
+)
+def test_nearby_bad_params(client, qs):
+    r = client.get(f"/api/sites/nearby?{qs}")
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+
+
+# --- POST /api/dives/<id>/site ---------------------------------------------------------
+
+
+def test_assign_existing_site(client, make_site, make_dive):
+    s = make_site(name="Pick")
+    d = make_dive()
+    r = client.post(f"/api/dives/{d}/site", json={"site_id": s})
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["site_id"] == s and body["site"]["name"] == "Pick"
+    assert body["id"] == d and "gases" in body
+
+
+def test_assign_missing_dive_or_site(client, make_site, make_dive):
+    s = make_site()
+    assert client.post("/api/dives/999/site", json={"site_id": s}).status_code == 404
+    r = client.post(f"/api/dives/{make_dive()}/site", json={"site_id": 999})
+    assert r.status_code == 404
+    assert "error" in r.get_json()
+
+
+def test_assign_new_site_far_from_others(client, make_site, make_dive, poi):
+    make_site(lat=BASE_LAT, lon=BASE_LON)
+    d = make_dive()
+    r = client.post(
+        f"/api/dives/{d}/site",
+        json={"new_site": {"name": "Fresh", "lat": BASE_LAT + 0.002, "lon": BASE_LON,
+                           "kind": "wreck", "poi_id": poi}},
+    )
+    assert r.status_code == 200
+    site = r.get_json()["site"]
+    assert site["name"] == "Fresh" and site["kind"] == "wreck"
+    assert site["poi_id"] == poi and site["source"] == "poi"
+    assert len(client.get("/api/sites").get_json()) == 2
+
+
+def test_assign_new_site_nearby_conflict(client, make_site, make_dive):
+    close = make_site(name="Close", lat=BASE_LAT, lon=BASE_LON)
+    make_site(name="Further", lat=BASE_LAT + 0.004, lon=BASE_LON)
+    d = make_dive()
+    r = client.post(
+        f"/api/dives/{d}/site",
+        json={"new_site": {"name": "Dup", "lat": BASE_LAT + 0.001, "lon": BASE_LON},
+              "force": False},
+    )
+    assert r.status_code == 409
+    body = r.get_json()
+    assert body["error"] == "nearby"
+    assert [s["id"] for s in body["nearby"]] == [close]
+    assert body["nearby"][0]["name"] == "Close"
+    assert body["nearby"][0]["distance_m"] == pytest.approx(111.2, abs=0.5)
+    # nothing written
+    assert len(client.get("/api/sites").get_json()) == 2
+    assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
+
+
+def test_assign_new_site_nearby_force(client, make_site, make_dive):
+    make_site(lat=BASE_LAT, lon=BASE_LON)
+    d = make_dive()
+    r = client.post(
+        f"/api/dives/{d}/site",
+        json={"new_site": {"name": "Dup", "lat": BASE_LAT, "lon": BASE_LON}, "force": True},
+    )
+    assert r.status_code == 200
+    assert r.get_json()["site"]["name"] == "Dup"
+    assert len(client.get("/api/sites").get_json()) == 2
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"site_id": "1"},
+        {"site_id": None},
+        {"site_id": 1, "new_site": {"name": "x", "lat": 1, "lon": 1}},
+        {"new_site": {"name": "x", "lat": 1}},
+        {"new_site": {"name": "x", "lat": 1, "lon": 1, "wishlist": 1}},
+        {"new_site": "Reef"},
+        {"new_site": {"name": "x", "lat": 1, "lon": 1}, "force": "yes"},
+        {"site_id": 1, "extra": True},
+    ],
+)
+def test_assign_rejects_bad_payloads(client, make_site, make_dive, payload):
+    make_site()
+    d = make_dive()
+    r = client.post(f"/api/dives/{d}/site", json=payload)
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+    assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
+
+
+def test_assign_updates_updated_at(client, make_site, make_dive):
+    s = make_site()
+    d = make_dive(updated_at="2000-01-01T00:00:00Z")
+    body = client.post(f"/api/dives/{d}/site", json={"site_id": s}).get_json()
+    assert body["updated_at"] != "2000-01-01T00:00:00Z"
+
+
+# --- POST /api/dives/site-bulk ---------------------------------------------------------
+
+
+def test_bulk_assign(client, make_site, make_dive):
+    s = make_site()
+    a, b, c = make_dive(), make_dive(), make_dive()
+    r = client.post("/api/dives/site-bulk", json={"dive_ids": [a, b, a], "site_id": s})
+    assert r.status_code == 200
+    assert r.get_json() == {"updated": 2}
+    assert client.get(f"/api/dives/{a}").get_json()["site_id"] == s
+    assert client.get(f"/api/dives/{c}").get_json()["site_id"] is None
+
+
+def test_bulk_missing_dive_no_partial_update(client, make_site, make_dive):
+    s = make_site()
+    a = make_dive()
+    r = client.post("/api/dives/site-bulk", json={"dive_ids": [a, 999], "site_id": s})
+    assert r.status_code == 400
+    body = r.get_json()
+    assert "error" in body and "999" in body["error"]
+    assert client.get(f"/api/dives/{a}").get_json()["site_id"] is None
+
+
+@pytest.mark.parametrize(
+    "payload_fn",
+    [
+        lambda d, s: {"dive_ids": [d], "site_id": 999},
+        lambda d, s: {"dive_ids": [], "site_id": s},
+        lambda d, s: {"dive_ids": d, "site_id": s},
+        lambda d, s: {"dive_ids": [str(d)], "site_id": s},
+        lambda d, s: {"dive_ids": [d]},
+        lambda d, s: {"dive_ids": [d], "site_id": s, "force": True},
+    ],
+)
+def test_bulk_rejects_bad_payloads(client, make_site, make_dive, payload_fn):
+    s = make_site()
+    d = make_dive()
+    r = client.post("/api/dives/site-bulk", json=payload_fn(d, s))
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+    assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None

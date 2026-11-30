@@ -1,0 +1,34 @@
+[
+  {
+    "place_id": 298165837,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "node",
+    "osm_id": 153509541,
+    "lat": "25.0865048",
+    "lon": "-80.4472783",
+    "category": "place",
+    "type": "town",
+    "place_rank": 18,
+    "importance": 0.5212863156451225,
+    "addresstype": "town",
+    "name": "Key Largo",
+    "display_name": "Key Largo, Monroe County, Florida, United States",
+    "boundingbox": ["25.0465048", "25.1265048", "-80.4872783", "-80.4072783"]
+  },
+  {
+    "place_id": 300471402,
+    "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+    "osm_type": "relation",
+    "osm_id": 7425461,
+    "lat": "25.2367419",
+    "lon": "-80.3863564",
+    "category": "boundary",
+    "type": "national_park",
+    "place_rank": 25,
+    "importance": 0.40001,
+    "addresstype": "national_park",
+    "name": "John Pennekamp Coral Reef State Park",
+    "display_name": "John Pennekamp Coral Reef State Park, Monroe County, Florida, United States",
+    "boundingbox": ["24.9920860", "25.3400000", "-80.4090000", "-80.1600000"]
+  }
+]

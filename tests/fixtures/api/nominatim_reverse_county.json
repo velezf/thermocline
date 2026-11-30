@@ -1,0 +1,23 @@
+{
+  "place_id": 297456123,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "relation",
+  "osm_id": 1210693,
+  "lat": "24.6993870",
+  "lon": "-81.1166589",
+  "category": "boundary",
+  "type": "administrative",
+  "place_rank": 12,
+  "importance": 0.5838540027290465,
+  "addresstype": "county",
+  "name": "Monroe County",
+  "display_name": "Monroe County, Florida, United States",
+  "address": {
+    "county": "Monroe County",
+    "state": "Florida",
+    "ISO3166-2-lvl4": "US-FL",
+    "country": "United States",
+    "country_code": "us"
+  },
+  "boundingbox": ["24.3959200", "25.8058840", "-83.1694300", "-80.2482060"]
+}
