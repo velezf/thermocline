@@ -156,7 +156,7 @@
 
     <section class="where-map">
       {% if site %}
-      <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-maxzoom="{{ ocean_maxzoom }}" data-attribution="{{ ocean_attribution }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
+      <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-maxzoom="{{ ocean_maxzoom }}" data-attribution="{{ ocean_attribution }}" data-land-tiles="{{ land_tiles }}" data-land-minzoom="{{ land_minzoom }}" data-land-attribution="{{ land_attribution }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
       {% else %}
       <div class="minimap minimap-empty"><a class="no-print" href="/inbox?dive={{ dive.id }}">Place this dive</a></div>
       {% endif %}

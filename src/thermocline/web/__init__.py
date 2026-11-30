@@ -21,9 +21,20 @@ MAPLIBRE_CSS_SRI = "sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKk
 # Terms: Esri basemaps need the attribution below ("Powered by Esri" + sources); GEBCO and
 # Esri ocean data are not for navigation.
 _ESRI = "https://services.arcgisonline.com/arcgis/rest/services"
-ESRI_OCEAN_BASE_TILES = f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{y}}/{{x}}"
-ESRI_OCEAN_REFERENCE_TILES = f"{_ESRI}/Ocean/World_Ocean_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}"
+# blankTile=false: missing (inland) tiles answer 404 instead of a "not yet available" image.
+_NO_PLACEHOLDER = "?blankTile=false"
+ESRI_OCEAN_BASE_TILES = f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+ESRI_OCEAN_REFERENCE_TILES = (
+    f"{_ESRI}/Ocean/World_Ocean_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+)
 ESRI_WORLD_IMAGERY_TILES = f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}"
+# Under the ocean basemap, shown where its tiles are missing (inland past ~z10); from z11.
+ESRI_WORLD_TOPO_TILES = f"{_ESRI}/World_Topo_Map/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+ESRI_WORLD_TOPO_ATTRIBUTION = (
+    "Sources: Esri, HERE, Garmin, Intermap, USGS, NPS, © OpenStreetMap contributors, "
+    "and the GIS User Community"
+)
+LAND_FALLBACK_MINZOOM = 11
 ESRI_OCEAN_MAXZOOM = 13  # worldwide ~z10, US coasts ~z13 (service LODs go to 16, sparsely)
 ESRI_OCEAN_ATTRIBUTION = (
     "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors"

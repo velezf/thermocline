@@ -235,6 +235,9 @@ def test_mini_map_uses_the_shared_maplibre_pin_and_basemap(client, day):
     assert f'data-tiles="{escape(web.ESRI_OCEAN_BASE_TILES)}"' in body
     assert f'data-maxzoom="{web.ESRI_OCEAN_MAXZOOM}"' in body
     assert f'data-attribution="{escape(web.ESRI_OCEAN_ATTRIBUTION)}"' in body
+    # inland gaps in the ocean tiles show World Topo, as on the home map
+    assert f'data-land-tiles="{escape(web.ESRI_WORLD_TOPO_TILES)}"' in body
+    assert f'data-land-minzoom="{web.LAND_FALLBACK_MINZOOM}"' in body
     assert 'id="minimap"' in body and 'data-lat="12.0833"' in body
     assert set(re.findall(r"maplibre-gl@([\d.]+)", body)) == {web.MAPLIBRE_VERSION}
 

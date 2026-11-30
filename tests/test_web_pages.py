@@ -159,10 +159,15 @@ def test_maplibre_pin_and_basemap_tiles_are_python_constants_matching_the_js():
         "ESRI_OCEAN_BASE_TILES",
         "ESRI_OCEAN_REFERENCE_TILES",
         "ESRI_WORLD_IMAGERY_TILES",
+        "ESRI_WORLD_TOPO_TILES",
         "GEBCO_WMS_TILES",
     ):
         url = getattr(web, name)
         assert url.startswith("https://"), name
         assert f'"{url}"' in js, f"{name} differs from basemaps.js"
-    assert web.ESRI_OCEAN_BASE_TILES.endswith("/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}")
+    assert web.ESRI_OCEAN_BASE_TILES.endswith(
+        "/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false"
+    )  # inland gaps answer 404, not a placeholder image (the logbook mini map uses it too)
+    assert web.ESRI_OCEAN_REFERENCE_TILES.endswith("?blankTile=false")
+    assert web.ESRI_WORLD_TOPO_TILES.endswith("/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false")
     assert "Esri" in web.ESRI_OCEAN_ATTRIBUTION
