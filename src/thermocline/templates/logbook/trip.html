@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}{{ trip.name }} · Trips · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('trips') }}
+  <article class="sheet trip-sheet" id="trip" data-trip-id="{{ trip.id }}">
+    <header class="trip-head">
+      <h1><span class="trip-title" data-action="rename" tabindex="0" role="button" title="Click to rename">{{ trip.name }}</span></h1>
+      <p class="trip-range">{% if dives %}{{ date_range }} · {{ dives|length }} dive{{ '' if dives|length == 1 else 's' }} · {{ sheet.hm(total_s) }} underwater{% else %}No dives in this trip yet.{% endif %}</p>
+    </header>
+
+    <section class="journal" id="journal" aria-label="Trip journal">
+      <div class="journal-head">
+        <h2>Journal</h2>
+        <button type="button" class="btn btn-quiet no-print" data-action="edit-journal">Edit</button>
+      </div>
+      <div class="journal-view md" data-role="view">{% if trip.journal %}<div class="journal-plain">{{ trip.journal }}</div>{% else %}<p class="empty-note">Nothing written yet.</p>{% endif %}</div>
+      <div class="journal-editor no-print" data-role="editor" hidden>
+        <textarea data-role="input" rows="14" aria-label="Trip journal (Markdown)" placeholder="The story of the trip...">{{ trip.journal }}</textarea>
+        <div class="md preview" data-role="preview" aria-label="Preview"></div>
+        <div class="editor-actions">
+          <span class="hint">Markdown: # heading, **bold**, *italic*, - list, [link](url)</span>
+          <span class="status" role="status" data-role="status"></span>
+          <button type="button" class="btn btn-quiet" data-action="cancel-journal">Cancel</button>
+          <button type="button" class="btn" data-action="save-journal">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="trip-dives" aria-label="Dives">
+      <h2>Dives</h2>
+      {% if dives %}
+      <div class="cards">{% for d in dives %}{{ m.dive_card(d) }}{% endfor %}</div>
+      {% endif %}
+
+      <details class="membership no-print" id="membership">
+        <summary>Choose this trip's dives</summary>
+        <div class="filter-row">
+          <input type="search" data-role="filter" placeholder="Filter by date, site or number" aria-label="Filter dives">
+          <button type="button" class="btn" data-action="save-dives">Save dives</button>
+          <span class="status" role="status" data-role="status"></span>
+        </div>
+        <ul class="pick-list">
+          {% for d in all_dives %}
+          <li data-search="{{ [d.dive_number, d.start_local, sheet.long_date(d.start_local), d.site_name]|select|join(' ') }}">
+            <label>
+              <input type="checkbox" value="{{ d.id }}"{% if d.trip_id == trip.id %} checked{% endif %}>
+              <span class="pick-no">No. {{ d.dive_number if d.dive_number is not none else '—' }}</span>
+              <span>{{ sheet.long_date(d.start_local) }}</span>
+              <span class="pick-site">{{ d.site_name or 'no site' }}</span>
+              {% if d.trip_id and d.trip_id != trip.id %}<small class="pick-other">in {{ d.trip_name }}</small>{% endif %}
+            </label>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+    </section>
+
+    <footer class="trip-foot no-print">
+      <button type="button" class="btn btn-danger" data-action="delete-trip">Delete trip</button>
+      <small>Deleting a trip keeps its dives.</small>
+    </footer>
+  </article>
+  <p class="toast no-print" id="toast" role="status" hidden></p>
+</div>
+<script type="application/json" id="trip-data">{{ trip_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/trip.js') }}"></script>
+{% endblock %}

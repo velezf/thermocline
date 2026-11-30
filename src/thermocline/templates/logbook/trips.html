@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Trips · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('trips') }}
+  <article class="sheet ledger">
+    <header class="ledger-head">
+      <h1>Trips</h1>
+      <form class="new-trip no-print" id="new-trip">
+        <input name="name" placeholder="New trip name" aria-label="New trip name" required>
+        <button class="btn" type="submit">Start a trip</button>
+        <span class="status" role="status"></span>
+      </form>
+    </header>
+    {% if trips %}
+    <ul class="trip-list">
+      {% for row in trips %}
+      <li>
+        <a class="trip-card" href="/trips/{{ row.trip.id }}">
+          <span class="trip-name">{{ row.trip.name }}</span>
+          <span class="trip-range">{{ row.range or 'no dives yet' }}</span>
+          <span class="trip-meta">{{ row.count }} dive{{ '' if row.count == 1 else 's' }}{% if row.sites %} · {{ row.sites[:4]|join(', ') }}{% if row.sites|length > 4 %} …{% endif %}{% endif %}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-note">No trips yet. Name one above, then add its dives.</p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/trip.js') }}"></script>
+{% endblock %}

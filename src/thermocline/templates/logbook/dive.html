@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% set number = dive.dive_number if dive.dive_number is not none else '—' %}
+{% block title %}Dive {{ number }}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">
+  {% if site %}
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.js" defer></script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="desk">
+  <nav class="sheet-nav no-print" aria-label="Dives">
+    {% if prev %}<a href="/dives/{{ prev.id }}" rel="prev">&larr; No. {{ prev.dive_number if prev.dive_number is not none else '—' }}</a>{% else %}<span></span>{% endif %}
+    <a href="/logbook" class="to-logbook">Logbook</a>
+    {% if next %}<a href="/dives/{{ next.id }}" rel="next">No. {{ next.dive_number if next.dive_number is not none else '—' }} &rarr;</a>{% else %}<span></span>{% endif %}
+  </nav>
+
+  <article class="sheet" id="sheet" data-dive-id="{{ dive.id }}">
+    <header class="sheet-head">
+      <div class="dive-no"><small>Dive</small>No. {{ number }}</div>
+      <div class="sheet-when">
+        <span class="date">{{ sheet.long_date(dive.start_local) }}</span>
+        <span class="time">{{ sheet.clock(dive.start_local) }}</span>
+        {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
+      </div>
+      <div class="sheet-where">
+        {% if site %}
+          <span class="site-name">{{ site.name }}</span>
+          <a class="coords" href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}" title="Show on the map">
+            {{ '%.4f'|format(site.lat) }}, {{ '%.4f'|format(site.lon) }}</a>
+          <span class="site-kind">{{ site.kind }}</span>
+        {% else %}
+          <span class="site-name unplaced">Unplaced dive</span>
+          {% if dive.source_site or dive.source_location %}<span class="source-hint">computer says: {{ dive.source_site or '' }}{% if dive.source_site and dive.source_location %}, {% endif %}{{ dive.source_location or '' }}</span>{% endif %}
+          <a class="place-link no-print" href="/inbox">Place this dive</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <section class="boxes" aria-label="Dive summary">
+      <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', dive.max_depth_m, 1) }}</span></div>
+      <div class="box"><span class="label">Avg depth</span><span class="value big">{{ m.q('depth', dive.avg_depth_m, 1) }}</span></div>
+      <div class="box"><span class="label">Bottom time</span><span class="value big">{{ sheet.minutes(dive.duration_s) }}</span></div>
+      <div class="box"><span class="label">Water temp</span><span class="value big">{{ m.q_range('temp', dive.min_temp_c, dive.max_temp_c) }}</span></div>
+      <div class="box"><span class="label">Surface interval</span><span class="value big">{% if surface_interval is not none %}<span id="surface-interval">{{ sheet.hm(surface_interval) }}</span>{% else %}—{% endif %}</span></div>
+      <div class="box"><span class="label">Visibility</span><span class="value big">{{ m.field('visibility_m', 'depth', dive.visibility_m) }}</span></div>
+    </section>
+
+    <figure class="profile" id="profile" aria-label="Depth profile">
+      <figcaption>
+        <span class="label">Profile</span>
+        {% if samples %}<span class="legend">
+          <span class="key key-depth">depth</span>
+          <span class="key key-temp">temperature</span>
+          <span class="key key-ndl">low NDL</span>
+          <span class="key key-deco">deco</span>
+        </span>{% endif %}
+      </figcaption>
+      <div class="profile-chart" id="profile-chart">
+        <p class="profile-empty">{% if samples %}The profile is drawn by JavaScript.{% else %}No profile samples for this dive.{% endif %}</p>
+      </div>
+    </figure>
+
+    <section class="columns">
+      <dl class="form-list" aria-label="Gas and equipment">
+        <dt>Gas</dt><dd>{{ gases|join(', ') if gases else '—' }}{% if dive.dive_mode %} <small class="mode">{{ dive.dive_mode|upper }}</small>{% endif %}</dd>
+        <dt>Tank</dt><dd>{{ m.field('tank', 'text', dive.tank) }}</dd>
+        <dt>Pressure</dt><dd>{{ m.field('start_pressure_bar', 'pressure', dive.start_pressure_bar) }}<span class="arrow-sep">&rarr;</span>{{ m.field('end_pressure_bar', 'pressure', dive.end_pressure_bar) }}{% if used_bar is not none %} <small class="used">used {{ m.q('pressure', used_bar) }}</small>{% endif %}</dd>
+        <dt>Weight</dt><dd>{{ m.field('weight_kg', 'weight', dive.weight_kg) }}</dd>
+        <dt>Suit</dt><dd>{{ m.field('suit', 'text', dive.suit) }}</dd>
+        <dt>Entry</dt><dd>{{ m.field('entry', 'text', dive.entry) }}</dd>
+      </dl>
+      <dl class="form-list" aria-label="People and notes">
+        <dt>Buddy</dt><dd>{{ m.field('buddy', 'text', dive.buddy) }}</dd>
+        <dt>Divemaster</dt><dd>{{ m.field('divemaster', 'text', dive.divemaster) }}</dd>
+        <dt>Rating</dt><dd>{{ m.field('rating', 'rating', dive.rating) }}</dd>
+        <dt>Tags</dt><dd>{{ m.field('tags', 'tags', dive.tags) }}</dd>
+        <dt>Computer</dt><dd class="computer">{{ [dive.computer_vendor, dive.computer_model]|select|join(' ') or '—' }}</dd>
+      </dl>
+    </section>
+
+    <section class="conditions" aria-label="Ocean conditions">
+      <h2>Ocean conditions</h2>
+      {% if cond %}
+      <div id="conditions" class="cond-grid">
+        <div class="cond"><span class="label">Sea surface</span><span class="value">{{ m.q('temp', cond.sst_c, 1) }}</span></div>
+        <div class="cond"><span class="label">Current</span><span class="value">
+          {% if cond.current_dir_deg is not none %}
+          <svg class="current-arrow" viewBox="-10 -10 20 20" width="22" height="22" aria-hidden="true"><g transform="rotate({{ cond.current_dir_deg }})"><path d="M0,8 L0,-7 M-4,-3 L0,-8 L4,-3"/></g></svg>
+          {% endif %}
+          {{ m.q('knots', cond.current_speed_ms) }}
+          {% if cond.current_dir_deg is not none %}<small>toward {{ sheet.compass(cond.current_dir_deg) }} ({{ '%.0f'|format(cond.current_dir_deg) }}°)</small>{% endif %}
+        </span></div>
+        <div class="cond"><span class="label">Chlorophyll</span><span class="value">{% if cond.chlorophyll_mg_m3 is not none %}{{ '%.2f'|format(cond.chlorophyll_mg_m3) }} <small>mg/m³</small>{% else %}—{% endif %}</span></div>
+        <div class="cond"><span class="label">Clarity (Kd490)</span><span class="value">{% if cond.kd490_per_m is not none %}{{ '%.3f'|format(cond.kd490_per_m) }} <small>/m · {{ sheet.clarity_label(cond.kd490_per_m) }}</small>{% else %}—{% endif %}</span></div>
+        <div class="cond"><span class="label">Waves</span><span class="value">{{ m.q('depth', cond.wave_height_m, 1) }}</span></div>
+        <div class="cond"><span class="label">Moon</span><span class="value">
+          {% if cond.moon_phase is not none %}
+          <svg class="moon" viewBox="-11 -11 22 22" width="22" height="22" aria-hidden="true"><circle r="10" class="moon-dark"/><path class="moon-lit" d="{{ sheet.moon_lit_path(cond.moon_phase, 10) }}"/></svg>
+          {{ sheet.moon_name(cond.moon_phase) }}{% if cond.moon_illumination is not none %} <small>{{ '%.0f'|format(cond.moon_illumination * 100) }}%</small>{% endif %}
+          {% else %}—{% endif %}
+        </span></div>
+        {% set level = sheet.bleaching_level(cond.bleaching_alert) %}
+        <div class="cond cond-wide"><span class="label">Coral bleaching</span><span class="value">
+          {% if cond.bleaching_alert %}<span class="alert-chip level-{{ level if level is not none else 'x' }}">{{ cond.bleaching_alert }}</span>{% else %}—{% endif %}
+          {% if cond.dhw_c_weeks is not none %}<small>{{ '%.1f'|format(cond.dhw_c_weeks) }} °C-weeks heat stress</small>{% endif %}
+        </span></div>
+      </div>
+      <p class="sources">
+        Captured {{ cond.captured_at }}.
+        {% for label, text in sources %}<span>{{ label }}: {{ text }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+      </p>
+      {% elif site %}
+      <p class="cond-missing no-print">No snapshot yet.
+        <button type="button" class="btn" data-action="capture-conditions" data-url="/api/dives/{{ dive.id }}/conditions">Capture ocean conditions</button>
+        <span class="status" role="status"></span>
+      </p>
+      {% else %}
+      <p class="cond-missing">Place this dive on the map to capture the ocean conditions for it.</p>
+      {% endif %}
+    </section>
+
+    <section class="journal" id="journal" aria-label="Journal">
+      <div class="journal-head">
+        <h2>Journal</h2>
+        <button type="button" class="btn btn-quiet no-print" data-action="edit-journal">Edit</button>
+      </div>
+      <div class="journal-view md" data-role="view">{% if dive.journal %}<div class="journal-plain">{{ dive.journal }}</div>{% else %}<p class="empty-note">Nothing written yet.</p>{% endif %}</div>
+      <div class="journal-editor no-print" data-role="editor" hidden>
+        <textarea data-role="input" rows="12" aria-label="Journal (Markdown)" placeholder="What did you see? **Bold**, *italic*, # headings, - lists, [links](https://...)">{{ dive.journal }}</textarea>
+        <div class="md preview" data-role="preview" aria-label="Preview"></div>
+        <div class="editor-actions">
+          <span class="hint">Markdown: # heading, **bold**, *italic*, - list, [link](url)</span>
+          <span class="status" role="status" data-role="status"></span>
+          <button type="button" class="btn btn-quiet" data-action="cancel-journal">Cancel</button>
+          <button type="button" class="btn" data-action="save-journal">Save</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="where-map">
+      {% if site %}
+      <div id="minimap" class="minimap" data-lat="{{ site.lat }}" data-lon="{{ site.lon }}" data-name="{{ site.name }}" data-tiles="{{ ocean_tiles }}" data-href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}"></div>
+      {% else %}
+      <div class="minimap minimap-empty"><a class="no-print" href="/inbox">Place this dive</a></div>
+      {% endif %}
+      <div class="stamp-row">
+        <div class="stamp"><span class="label">Buddy signature</span></div>
+        <div class="stamp"><span class="label">Instructor / DM stamp</span></div>
+      </div>
+    </section>
+  </article>
+  <p class="toast no-print" id="toast" role="status" hidden></p>
+</div>
+
+<script type="application/json" id="dive-samples">{{ samples|tojson }}</script>
+<script type="application/json" id="dive-data">{{ dive_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/dive.js') }}"></script>
+{% endblock %}

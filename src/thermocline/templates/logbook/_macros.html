@@ -1,0 +1,55 @@
+{#- Shared pieces of the logbook pages. Quantities carry SI in data-si; units.js formats. -#}
+
+{% macro q(kind, value, digits=none) -%}
+<span class="q" data-q="{{ kind }}" data-si="{{ value|si }}"{% if digits is not none %} data-digits="{{ digits }}"{% endif %}>{{ metric(value, kind, digits) }}</span>
+{%- endmacro %}
+
+{#- A low–high pair sharing one unit; collapses to one value when equal or missing. -#}
+{% macro q_range(kind, low, high) -%}
+{%- if high is none or low is none or high == low -%}{{ q(kind, low if low is not none else high) }}
+{%- else -%}
+<span class="q" data-q="{{ kind }}" data-si="{{ low|si }}" data-si-max="{{ high|si }}">{{ metric(low, kind) }} – {{ metric(high, kind) }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro stars(rating) -%}
+<span class="stars-text" aria-label="{{ rating or 0 }} of 5">{% for i in range(1, 6) %}{{ '★' if rating and i <= rating else '☆' }}{% endfor %}</span>
+{%- endmacro %}
+
+{#- An editable logbook field (PATCH /api/dives/<id>). kind: text | tags | rating | depth | pressure | weight -#}
+{% macro field(name, kind, value) -%}
+<span class="field field-{{ kind }}" data-field="{{ name }}" data-kind="{{ kind }}" data-si="{{ value|si }}"
+  {%- if kind == 'rating' %} data-rating="{{ value or 0 }}"{% endif %} tabindex="0" role="button" title="Click to edit">
+  {%- if kind == 'rating' -%}
+    {{ stars(value) }}
+  {%- elif kind in ('depth', 'pressure', 'weight') -%}
+    {{ metric(value, kind) if value is not none else '' }}
+  {%- elif kind == 'tags' -%}
+    {% for t in sheet.tag_list(value) %}<span class="tag">{{ t }}</span>{% endfor %}
+  {%- else -%}
+    {{ value }}
+  {%- endif -%}
+</span>
+{%- endmacro %}
+
+{#- A compact logbook card for trip pages. -#}
+{% macro dive_card(d) -%}
+<a class="dive-card" href="/dives/{{ d.id }}">
+  <span class="card-no">No. {{ d.dive_number if d.dive_number is not none else '—' }}</span>
+  <span class="card-date">{{ sheet.long_date(d.start_local) }} · {{ sheet.clock(d.start_local) }}</span>
+  <span class="card-site">{% if d.site_name %}{{ d.site_name }}{% else %}<em class="needs-site-text">needs a site</em>{% endif %}</span>
+  <span class="card-stats">
+    <span title="Max depth">{{ q('depth', d.max_depth_m) }}</span>
+    <span title="Bottom time">{{ sheet.minutes(d.duration_s) }}</span>
+    <span title="Water temperature">{{ q('temp', d.min_temp_c) }}</span>
+    {% if d.rating %}<span class="card-stars">{{ stars(d.rating) }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+
+{% macro subnav(active) -%}
+<nav class="lb-subnav no-print" aria-label="Logbook">
+  <a href="/logbook"{% if active == 'logbook' %} aria-current="page"{% endif %}>Logbook</a>
+  <a href="/trips"{% if active == 'trips' %} aria-current="page"{% endif %}>Trips</a>
+</nav>
+{%- endmacro %}
