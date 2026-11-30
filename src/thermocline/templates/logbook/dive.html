@@ -112,10 +112,19 @@
           {% if cond.dhw_c_weeks is not none %}<small>{{ '%.1f'|format(cond.dhw_c_weeks) }} °C-weeks heat stress</small>{% endif %}
         </span></div>
       </div>
-      <p class="sources">
-        Captured {{ cond.captured_at }}.
-        {% for label, text in sources %}<span>{{ label }}: {{ text }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
-      </p>
+      <details class="sources">
+        <summary>Sources · captured {{ sheet.long_date(cond.captured_at) }}</summary>
+        <ul>
+          {% for s in sources %}
+          <li{% if s.note %} title="{{ s.note }}"{% endif %}><span class="src-label">{{ s.label }}</span>
+            {% if s.dataset is none %}<span class="src-missing"{% if s.reason %} title="{{ s.reason }}"{% endif %}>not available</span>
+            {% elif s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener">{{ s.dataset }}</a>
+            {% else %}{{ s.dataset }}{% endif %}
+            {% if s.date %}<em>{{ sheet.long_date(s.date) }} (nearest day)</em>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
       {% elif site %}
       <p class="cond-missing no-print">No snapshot yet.
         <button type="button" class="btn" data-action="capture-conditions" data-url="/api/dives/{{ dive.id }}/conditions">Capture ocean conditions</button>

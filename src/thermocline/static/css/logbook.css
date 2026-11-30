@@ -187,6 +187,12 @@
   color: var(--paper); background: var(--danger); border-color: var(--danger);
 }
 .sources { font-size: .68rem; color: var(--lb-faint); margin: 6px 0 0; line-height: 1.5; }
+.sources summary { cursor: pointer; width: max-content; }
+.sources ul { list-style: none; margin: 4px 0 0; padding: 0; columns: 2; column-gap: 24px; }
+.sources li { break-inside: avoid; }
+.sources .src-label { display: inline-block; min-width: 9.5em; letter-spacing: .04em; }
+.sources a { color: inherit; }
+.sources .src-missing { font-style: italic; }
 .cond-missing { color: var(--lb-faint); font-size: .9rem; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 /* buttons & status */
