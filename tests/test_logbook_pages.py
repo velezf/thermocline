@@ -94,7 +94,7 @@ def test_dive_sheet_editable_fields_name_their_contract_keys(client, day):
     body = page(client, f"/dives/{day['second']}")
     editable = set(re.findall(r'data-field="([a-z_]+)"', body))
     assert editable == {
-        "buddy", "divemaster", "rating", "visibility_m", "weight_kg", "suit", "tank",
+        "title", "buddy", "divemaster", "rating", "visibility_m", "weight_kg", "suit", "tank",
         "start_pressure_bar", "end_pressure_bar", "entry", "tags",
     }
 
@@ -345,3 +345,152 @@ def test_trip_without_dives_has_no_range(client):
     tid = client.post("/api/trips", json={"name": "Someday"}).get_json()["id"]
     body = page(client, f"/trips/{tid}")
     assert "Someday" in body and "No dives in this trip yet" in body
+
+
+# ---------------------------------------------------------------- tags
+
+
+def test_logbook_rows_show_tags_as_filter_chips(client, day):
+    body = page(client, "/logbook")
+    m = re.search(rf'<tr[^>]*data-id="{day["second"]}"[^>]*>.*?</tr>', body, re.DOTALL)
+    assert m
+    row = m.group(0)
+    assert 'data-tags="macro, seahorse"' in row
+    assert re.findall(r'<button type="button" class="tag[^"]*" data-tag="([^"]+)"', row) == ["macro", "seahorse"]
+    assert 'id="tag-filter"' in body
+
+
+def test_logbook_and_sheet_embed_your_tags_by_use(client, day, make_dive):
+    make_dive(tags="Macro, night")
+    want = [{"tag": "macro", "count": 2}, {"tag": "night", "count": 1}, {"tag": "seahorse", "count": 1}]
+    assert json_script(page(client, "/logbook"), "tag-data") == want
+    assert json_script(page(client, f"/dives/{day['first']}"), "tag-data") == want
+
+
+def test_batch_form_offers_tag_suggestions(client, day):
+    assert 'id="batch-tag-suggestions"' in page(client, "/logbook")
+
+
+# ---------------------------------------------------------------- courses
+
+
+def make_course(client, **body):
+    r = client.post("/api/courses", json=body)
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["id"]
+
+
+def test_subnav_links_courses(client, day):
+    for url in ("/logbook", "/trips", "/courses"):
+        assert 'href="/courses"' in page(client, url), url
+
+
+def test_courses_list_page(client, day):
+    assert "No courses yet" in page(client, "/courses")
+    make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["first"], day["later"]])
+    body = page(client, "/courses")
+    assert "Advanced Open Water Diver" in body and "PADI" in body
+    assert "1 – 8 Mar 2025" in body and "2 dives" in body
+    assert "js/logbook/course.js" in body
+
+
+def test_course_page(client, day):
+    cid = make_course(
+        client, name="Advanced Open Water Diver", agency="PADI", instructor="Kim",
+        journal="Deep and *navigation*", dive_ids=[day["later"], day["first"]],
+    )
+    body = page(client, f"/courses/{cid}")
+    assert "Advanced Open Water Diver" in body and "Kim" in body and "PADI" in body
+    assert "1 – 8 Mar 2025" in body
+    a = body.index(f'href="/dives/{day["first"]}"')
+    b = body.index(f'href="/dives/{day["later"]}"')
+    assert a < b
+    data = json_script(body, "course-data")
+    assert data["journal"] == "Deep and *navigation*" and data["dive_ids"] == [day["first"], day["later"]]
+    assert "js/logbook/course.js" in body
+    # every dive is offered in the membership picker
+    picks = re.findall(r'<input type="checkbox" value="(\d+)"', body)
+    assert sorted(map(int, picks)) == sorted(day[k] for k in ("first", "second", "later"))
+
+
+def test_course_page_404(client):
+    page(client, "/courses/999", status=404)
+
+
+def test_course_cards_show_each_dive_s_tags(client, day):
+    cid = make_course(client, name="Advanced Open Water Diver", dive_ids=[day["second"]])
+    body = page(client, f"/courses/{cid}")
+    assert '<span class="tag">macro</span>' in body and '<span class="tag">seahorse</span>' in body
+
+
+def test_logbook_groups_a_course_s_dives_under_one_header(client, day):
+    cid = make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["first"], day["second"]])
+    body = page(client, "/logbook")
+    headers = re.findall(r'<tr class="course-row"[^>]*>.*?</tr>', body, re.DOTALL)
+    assert len(headers) == 1
+    assert f'href="/courses/{cid}"' in headers[0] and "Advanced Open Water Diver" in headers[0]
+    assert "PADI" in headers[0] and "2 dives" in headers[0]
+    # newest first: the ungrouped later dive, then the header, then the course's two dives
+    pos = body.index
+    assert (
+        pos(f'data-id="{day["later"]}"') < pos('class="course-row"')
+        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+    )
+    grouped = re.findall(r'<tr class="in-course"[^>]*data-id="(\d+)"', body)
+    assert sorted(map(int, grouped)) == sorted([day["first"], day["second"]])
+    row = re.search(rf'<tr[^>]*data-id="{day["first"]}"[^>]*>', body).group(0)
+    assert "advanced open water diver" in row.lower()  # the filter finds a course's dives
+
+
+def test_logbook_course_interrupted_by_another_dive_gets_two_headers(client, day):
+    make_course(client, name="Open Water Diver", dive_ids=[day["first"], day["later"]])
+    body = page(client, "/logbook")
+    assert body.count('<tr class="course-row"') == 2
+    assert body.count("1 of 2 dives") == 2
+
+
+def test_logbook_offers_add_to_course(client, day):
+    cid = make_course(client, name="Open Water Diver", agency="PADI", dive_ids=[day["first"]])
+    body = page(client, "/logbook")
+    assert 'id="batch-course-open"' in body and 'id="course-form"' in body
+    assert json_script(body, "course-data") == [
+        {"id": cid, "name": "Open Water Diver", "agency": "PADI", "dive_ids": [day["first"]]}
+    ]
+
+
+def test_course_is_linked_from_the_sheet(client, day):
+    cid = make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["second"]])
+    body = page(client, f"/dives/{day['second']}")
+    assert f'href="/courses/{cid}"' in body and "Advanced Open Water Diver" in body
+    assert f'href="/courses/{cid}"' not in page(client, f"/dives/{day['first']}")
+
+
+# ---------------------------------------------------------------- dive titles
+
+
+def test_dive_sheet_title_is_editable_and_names_the_page(client, conn, day):
+    conn.execute("UPDATE dive SET title = ? WHERE id = ?", ("Seahorse hunt", day["second"]))
+    conn.commit()
+    body = page(client, f"/dives/{day['second']}")
+    assert re.search(r'data-field="title"[^>]*>Seahorse hunt</span>', body)
+    assert "<title>Dive 42 · Seahorse hunt · Salt Pier" in body
+
+
+def test_untitled_dive_offers_a_title(client, day):
+    body = page(client, f"/dives/{day['first']}")
+    assert re.search(r'data-field="title"[^>]*data-placeholder="Add a title"', body)
+    assert "<title>Dive 41 · Salt Pier" in body
+
+
+def test_logbook_filter_finds_a_dive_by_title(client, conn, day):
+    conn.execute("UPDATE dive SET title = ? WHERE id = ?", ("Seahorse hunt", day["second"]))
+    conn.commit()
+    row = re.search(rf'<tr[^>]*data-id="{day["second"]}"[^>]*>', page(client, "/logbook")).group(0)
+    assert "Seahorse hunt" in row
+
+
+def test_dive_cards_show_the_title(client, conn, day):
+    conn.execute("UPDATE dive SET title = ? WHERE id = ?", ("Navigation", day["first"]))
+    conn.commit()
+    tid = client.post("/api/trips", json={"name": "Bonaire", "dive_ids": [day["first"]]}).get_json()["id"]
+    assert '<span class="card-title">Navigation</span>' in page(client, f"/trips/{tid}")

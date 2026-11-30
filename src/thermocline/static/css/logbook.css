@@ -130,7 +130,7 @@
 
 /* form lists */
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; margin-bottom: 18px; }
-.form-list { display: grid; grid-template-columns: 7.5em 1fr; margin: 0; align-items: baseline; }
+.form-list { display: grid; grid-template-columns: 7.5em 1fr; margin: 0; align-items: baseline; align-content: start; }
 .form-list dt {
   font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--lb-faint);
   padding: 9px 0 3px;
@@ -407,3 +407,46 @@
 .batch-grid input { font: inherit; font-size: .95rem; padding: 5px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); }
 .batch-status { min-height: 1.2em; margin: 8px 0 4px; font-size: .85rem; }
 .batch-actions { display: flex; gap: 8px; }
+
+/* dive title (sheet) */
+.dive-title { font: 600 1.45rem var(--lb-serif); margin: -6px 0 16px; }
+.dive-title .field { min-width: 8em; }
+.field[data-placeholder]:empty::before { content: attr(data-placeholder); color: var(--lb-faint); font-style: italic; font-weight: 400; }
+.sheet-when .course { font-size: .85rem; color: var(--lb-faint); }
+
+/* tags: chips you can click (logbook rows, suggestions, the sheet's picker) */
+button.tag { background: none; cursor: pointer; line-height: inherit; }
+button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: none; }
+.tag-suggest { border-style: dashed; color: var(--lb-faint); }
+.tag-suggest.tag-yours { color: var(--lb-pen); }
+.tag-active, .tag-on { background: color-mix(in srgb, var(--shallow) 14%, var(--paper)); border-color: var(--shallow); color: var(--ink); }
+.tags-cell { white-space: normal; }
+.tags-cell .tag { margin-bottom: 0; }
+.tag-filter { font-size: .85rem; color: var(--lb-faint); white-space: nowrap; }
+.batch-grid div.tag-suggest { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 0; }
+.tag-picker { margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--lb-rule); border-radius: 4px; background: var(--lb-tint); display: grid; gap: 6px; }
+.tag-picker.busy { opacity: .6; pointer-events: none; }
+.tag-picker-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 0; }
+.tag-picker-row em { font-size: .8rem; color: var(--lb-faint); }
+.tag-picker-label { font: 700 .62rem var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--lb-faint); min-width: 100%; margin-bottom: 2px; }
+.tag-picker-actions { display: flex; gap: 8px; }
+.tag-picker-actions input { flex: 1; font: inherit; font-size: .9rem; padding: 4px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); }
+
+/* courses: header rows on the logbook list, cards and the course page */
+.ledger-table tr.course-row { cursor: default; }
+.ledger-table tr.course-row:hover { background: none; }
+.ledger-table tr.course-row td {
+  padding: 10px 8px 4px; border-bottom: 1px solid var(--shallow);
+  font: 600 .98rem var(--lb-serif);
+}
+.course-row a { text-decoration: none; }
+.course-agency { font: 700 .62rem var(--font) !important; letter-spacing: .12em; text-transform: uppercase; color: var(--lb-faint); }
+.course-count { float: right; font: .8rem var(--font); color: var(--lb-faint); }
+.ledger-table tr.in-course td:first-child { box-shadow: inset 3px 0 0 var(--shallow); }
+.card-title { font: italic 600 .95rem var(--lb-serif); }
+.card-tags { margin-top: 2px; }
+.course-facts { display: flex; gap: 28px; margin: 6px 0 0; }
+.course-facts div { display: flex; gap: 8px; align-items: baseline; }
+.course-facts dt { font: 700 .62rem var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--lb-faint); }
+.course-facts dd { margin: 0; font-family: var(--lb-hand); color: var(--lb-pen); font-size: 1.05rem; }
+.new-course .agency-input { width: 7em; }

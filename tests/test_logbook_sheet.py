@@ -230,3 +230,31 @@ def test_long_date_and_clock():
 )
 def test_date_range(starts, text):
     assert sheet.date_range(starts) == text
+
+
+# ---------------------------------------------------------------- tags and courses
+
+
+def test_tag_counts_most_used_first_first_spelling_kept():
+    got = sheet.tag_counts(["boat", "Boat, night", "", None, "night, macro", "Macro, boat"])
+    assert got == [
+        {"tag": "boat", "count": 3},
+        {"tag": "macro", "count": 2},
+        {"tag": "night", "count": 2},
+    ]
+
+
+def test_tag_counts_ties_by_name_and_a_dive_counts_once():
+    got = sheet.tag_counts(["night, Night", "wreck", "Night"])
+    assert got == [{"tag": "night", "count": 2}, {"tag": "wreck", "count": 1}]
+    assert sheet.tag_counts([]) == []
+
+
+def test_course_runs_groups_consecutive_dives_of_one_course():
+    order = [10, 9, 8, 7, 6, 5]
+    course_of = {9: 1, 8: 1, 6: 1, 5: 2}
+    assert sheet.course_runs(order, course_of) == [
+        (None, [10]), (1, [9, 8]), (None, [7]), (1, [6]), (2, [5]),
+    ]
+    assert sheet.course_runs([], {}) == []
+    assert sheet.course_runs([3, 2], {}) == [(None, [3, 2])]

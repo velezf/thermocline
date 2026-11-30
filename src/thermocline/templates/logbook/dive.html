@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
 {% set number = dive.dive_number if dive.dive_number is not none else '—' %}
-{% block title %}Dive {{ number }}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
+{% block title %}Dive {{ number }}{% if dive.title %} · {{ dive.title }}{% endif %}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">
@@ -28,6 +28,7 @@
         <span class="date">{{ sheet.long_date(dive.start_local) }}</span>
         <span class="time">{{ sheet.clock(dive.start_local) }}</span>
         {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
+        {% if course %}<span class="course">Course: <a href="/courses/{{ course.id }}">{{ course.name }}</a>{% if course.agency %} · {{ course.agency }}{% endif %}</span>{% endif %}
       </div>
       <div class="sheet-where">
         {% if site %}
@@ -43,6 +44,8 @@
         {% endif %}
       </div>
     </header>
+
+    <h1 class="dive-title">{{ m.field('title', 'text', dive.title, placeholder='Add a title') }}</h1>
 
     <section class="boxes" aria-label="Dive summary">
       <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', dive.max_depth_m, 1) }}</span></div>
@@ -171,6 +174,7 @@
 
 <script type="application/json" id="dive-samples">{{ samples|tojson }}</script>
 <script type="application/json" id="dive-data">{{ dive_data|tojson }}</script>
+<script type="application/json" id="tag-data">{{ your_tags|tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

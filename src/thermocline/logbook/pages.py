@@ -1,4 +1,4 @@
-"""Server-rendered logbook pages: the dive sheet, the logbook list, trip journals.
+"""Server-rendered logbook pages: the dive sheet, the logbook list, trip and course pages.
 
 Values reach templates in SI; the browser formats them with static/js/units.js. Each
 quantity is rendered with its SI value in ``data-si`` and a metric fallback text.
@@ -14,6 +14,7 @@ from flask import Blueprint, abort, render_template
 from .. import web
 from ..db import get_db
 from . import sheet
+from .courses import all_courses, course_of_dives
 from .trips import all_trips
 
 bp = Blueprint("logbook", __name__)
@@ -26,6 +27,11 @@ LIST_SQL = """
     SELECT dive.*, site.name AS site_name
     FROM dive LEFT JOIN site ON site.id = dive.site_id
 """
+
+
+def your_tags(db: sqlite3.Connection) -> list[dict]:
+    """Every tag in the log with how many dives carry it (tag suggestions, ADR 0031)."""
+    return sheet.tag_counts(r["tags"] for r in db.execute("SELECT tags FROM dive WHERE tags <> ''"))
 
 
 @bp.app_template_global()
@@ -75,6 +81,11 @@ def dive_sheet(dive_id: int):
         site = db.execute("SELECT * FROM site WHERE id = ?", (dive["site_id"],)).fetchone()
     if dive["trip_id"] is not None:
         trip = db.execute("SELECT id, name FROM trip WHERE id = ?", (dive["trip_id"],)).fetchone()
+    course = db.execute(
+        "SELECT course.id, course.name, course.agency FROM course_dive "
+        "JOIN course ON course.id = course_dive.course_id WHERE course_dive.dive_id = ?",
+        (dive_id,),
+    ).fetchone()
     prev, nxt = _neighbour(db, dive, older=True), _neighbour(db, dive, older=False)
     samples = [
         dict(r)
@@ -99,6 +110,8 @@ def dive_sheet(dive_id: int):
         dive=dive,
         site=site,
         trip=trip,
+        course=course,
+        your_tags=your_tags(db),
         prev=prev,
         next=nxt,
         samples=samples,
@@ -131,9 +144,38 @@ def logbook():
             deepest is None or d["max_depth_m"] > deepest["max_depth_m"]
         ):
             deepest = d
+    # consecutive dives of one course sit under one header row (ADR 0030)
+    course_of = course_of_dives(db)
+    courses = {c["id"]: c for c in all_courses(db)}
+    course_size: dict[int, int] = {}
+    for cid in course_of.values():
+        course_size[cid] = course_size.get(cid, 0) + 1
+    by_id = {d["id"]: d for d in dives}
+    runs = [
+        {
+            "course": courses[cid] if cid is not None else None,
+            "size": course_size.get(cid, 0),
+            "dives": [by_id[i] for i in ids],
+        }
+        for cid, ids in sheet.course_runs([d["id"] for d in dives], course_of)
+    ]
+    course_data = [
+        {
+            "id": c["id"],
+            "name": c["name"],
+            "agency": c["agency"],
+            "dive_ids": [d["id"] for d in reversed(dives) if course_of.get(d["id"]) == c["id"]],
+        }
+        for c in courses.values()
+    ]
     return render_template(
         "logbook/logbook.html",
         dives=dives,
+        runs=runs,
+        course_of=course_of,
+        courses=courses,
+        course_data=course_data,
+        your_tags=your_tags(db),
         total_s=sum(d["duration_s"] or 0 for d in dives),
         deepest=deepest,
         sheet=sheet,
@@ -189,5 +231,65 @@ def trip_page(trip_id: int):
         date_range=sheet.date_range(d["start_local"] for d in dives),
         total_s=sum(d["duration_s"] or 0 for d in dives),
         trip_data={**dict(trip), "dive_ids": [d["id"] for d in dives]},
+        sheet=sheet,
+    )
+
+
+# ---------------------------------------------------------------- courses
+
+
+def _course_dives(db: sqlite3.Connection, course_id: int) -> list[sqlite3.Row]:
+    return db.execute(
+        LIST_SQL
+        + " JOIN course_dive ON course_dive.dive_id = dive.id WHERE course_dive.course_id = ?"
+        " ORDER BY dive.start_local, dive.id",
+        (course_id,),
+    ).fetchall()
+
+
+@bp.get("/courses")
+def courses_page():
+    db = get_db()
+    rows = []
+    for c in all_courses(db):
+        dives = _course_dives(db, c["id"])
+        rows.append(
+            {
+                "course": c,
+                "count": len(dives),
+                "range": sheet.date_range(d["start_local"] for d in dives),
+                "sites": list(dict.fromkeys(d["site_name"] for d in dives if d["site_name"])),
+            }
+        )
+    return render_template("logbook/courses.html", courses=rows, sheet=sheet)
+
+
+@bp.get("/courses/<int:course_id>")
+def course_page(course_id: int):
+    db = get_db()
+    course = db.execute("SELECT * FROM course WHERE id = ?", (course_id,)).fetchone()
+    if course is None:
+        abort(404)
+    dives = _course_dives(db, course_id)
+    # every dive, for the membership picker (with the course each one is in now)
+    everything = db.execute(
+        """
+        SELECT dive.id, dive.dive_number, dive.start_local, site.name AS site_name,
+               course_dive.course_id, course.name AS course_name
+        FROM dive
+        LEFT JOIN site ON site.id = dive.site_id
+        LEFT JOIN course_dive ON course_dive.dive_id = dive.id
+        LEFT JOIN course ON course.id = course_dive.course_id
+        ORDER BY dive.start_local DESC, dive.id DESC
+        """
+    ).fetchall()
+    return render_template(
+        "logbook/course.html",
+        course=course,
+        dives=dives,
+        all_dives=everything,
+        date_range=sheet.date_range(d["start_local"] for d in dives),
+        total_s=sum(d["duration_s"] or 0 for d in dives),
+        course_data={**dict(course), "dive_ids": [d["id"] for d in dives]},
         sheet=sheet,
     )

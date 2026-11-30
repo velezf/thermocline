@@ -169,6 +169,8 @@ def test_patch_rating_zero_is_valid(client, make_dive):
         {"start_pressure_bar": False},
         {"buddy": 3},
         {"buddy": None},
+        {"title": 3},
+        {"title": None},
         {"trip_id": 999},
         {"trip_id": "1"},
         {},
@@ -182,6 +184,19 @@ def test_patch_rejects_bad_payloads(client, make_dive, payload):
     after = client.get(f"/api/dives/{d}").get_json()
     assert after["updated_at"] == "2000-01-01T00:00:00Z"
     assert after["buddy"] == "Orig"
+
+
+def test_patch_title(client, make_dive):
+    d = make_dive()
+    assert client.get(f"/api/dives/{d}").get_json()["title"] == ""
+    body = client.patch(f"/api/dives/{d}", json={"title": "AOW 2: navigation"}).get_json()
+    assert body["title"] == "AOW 2: navigation"
+    assert client.get(f"/api/dives/{d}").get_json()["title"] == "AOW 2: navigation"
+
+
+def test_title_is_not_a_batch_field(client, make_dive):
+    r = client.post("/api/dives/edit-bulk", json={"dive_ids": [make_dive()], "changes": {"title": "x"}})
+    assert r.status_code == 400
 
 
 def test_patch_rejects_non_object_body(client, make_dive):

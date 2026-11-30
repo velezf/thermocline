@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Courses · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('courses') }}
+  <article class="sheet ledger">
+    <header class="ledger-head">
+      <h1>Courses</h1>
+      <form class="new-trip new-course no-print" id="new-course">
+        <input name="name" list="course-names" placeholder="Course, e.g. Advanced Open Water Diver" aria-label="New course name" autocomplete="off" required>
+        <input name="agency" value="PADI" aria-label="Agency" class="agency-input" autocomplete="off">
+        <button class="btn" type="submit">Start a course</button>
+        <span class="status" role="status"></span>
+        <datalist id="course-names"></datalist>
+      </form>
+    </header>
+    {% if courses %}
+    <ul class="trip-list">
+      {% for row in courses %}
+      <li>
+        <a class="trip-card" href="/courses/{{ row.course.id }}">
+          <span class="trip-name">{{ row.course.name }}{% if row.course.agency %} <small class="course-agency">{{ row.course.agency }}</small>{% endif %}</span>
+          <span class="trip-range">{{ row.range or 'no dives yet' }}</span>
+          <span class="trip-meta">{{ row.count }} dive{{ '' if row.count == 1 else 's' }}{% if row.course.instructor %} · instructor {{ row.course.instructor }}{% endif %}{% if row.sites %} · {{ row.sites[:4]|join(', ') }}{% if row.sites|length > 4 %} …{% endif %}{% endif %}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-note">No courses yet. Start one above, or select a class's dives in the <a href="/logbook">logbook</a> and choose <b>Add to course</b>.</p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/course.js') }}"></script>
+{% endblock %}

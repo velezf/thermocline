@@ -38,7 +38,7 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 | `GET /api/dives/inbox` | → `[DiveSummary]` with `site_id` null, oldest first. |
 | `GET /api/dives/<id>` | → `Dive` (all `dive` columns + `site` object or null + `gases` list). |
 | `GET /api/dives/<id>/samples` | → `[{t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s}]` |
-| `PATCH /api/dives/<id>` | body: any of the user-editable columns (`buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
+| `PATCH /api/dives/<id>` | body: any of the user-editable columns (`title, buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
 | `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}`. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/edit-bulk` | body `{"dive_ids": [..], "changes": {buddy?, divemaster?, suit?, tank?, entry?, weight_kg?, add_tags?}}` → `{"updated": n}`. Sets each given field on every listed dive (validated like `PATCH`); `add_tags` is added to each dive's tags. Unknown keys → 400; unknown dive ids → `400 {"error", "missing": [..]}` and nothing changes (ADR 0029). |
@@ -104,14 +104,16 @@ AIS is disabled and `watch` returns 503 when the network is disabled; `stream` f
 every vessel already known, then live updates; `updated` is an ISO 8601 UTC string. The
 dev server must run threaded (Flask's default) for SSE.
 
-## Logbook, journal, trips — owner `thermocline.logbook`
+## Logbook, journal, trips, courses — owner `thermocline.logbook`
 
 | Route | Shape |
 |---|---|
-| `GET /logbook` | Logbook list page. Rows can be selected (shift-click for a range) for batch **Change site** (`/inbox?dives=`) and **Edit details** (`POST /api/dives/edit-bulk`). |
-| `GET /dives/<id>` | The logbook sheet: profile chart, fields, conditions snapshot, journal, mini map. Print stylesheet included. |
+| `GET /logbook` | Logbook list page. Each row shows its tags; clicking one shows only dives with that tag (`?tag=`, exact, any case) alongside the text filter (`?q=`, which also matches a dive's title and course). Consecutive dives of one course sit under a header row linking the course ("4 of 6 dives" when other dives interrupt it). Rows can be selected (shift-click for a range) for batch **Change site** (`/inbox?dives=`), **Edit details** (`POST /api/dives/edit-bulk`; the tag box offers your tags and PADI specialty dives) and **Add to course** (an existing course or a new one, `/api/courses`). |
+| `GET /dives/<id>` | The logbook sheet: an editable title, profile chart, fields, conditions snapshot, journal, mini map; links its trip and course. Tags edit in a picker: the dive's tags, a box for a new one, your tags by use and PADI specialty dives (`SPECIALTIES` in `static/js/logbook/padi.js`, ADR 0031). Print stylesheet included. |
 | `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
 | `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
+| `GET /courses`, `GET /courses/<id>` | Course pages: name, agency, instructor, notes, the course's dives as cards (with titles and tags) and a picker for its dives. |
+| `GET/POST /api/courses`, `GET/PATCH/DELETE /api/courses/<id>` | `Course` = `course` columns (`id, name, agency, instructor, journal, created_at`) + `dive_ids` in dive order. Create needs `name`; `agency`, `instructor`, `journal` are strings (default `""`). Writing `dive_ids` replaces the membership and moves those dives out of any other course; a dive's trip is untouched. Unknown dive ids → `400 {"error", "missing": [..]}` and nothing is written; unknown keys → 400. Delete keeps the dives (ADR 0030). |
 
 ## Export — owner `thermocline.export`
 
@@ -124,5 +126,6 @@ Contents: every site (gps, notes; kind and wishlist in `description`), trip (`lo
 `notes` = journal) and dive (number, date/time, duration, rating, tags, buddy, divemaster, journal
 as `notes`, suit, cylinders per gas with tank and start/end pressure, weight, computer model,
 max/mean depth, water temperature, surface pressure, samples). Serial, visibility in metres and
-entry go in `<extradata>`. Conditions snapshots and raw computer logs are not exported (ADR 0023).
+entry go in `<extradata>`. Conditions snapshots and raw computer logs are not exported (ADR 0023);
+neither are dive titles and courses (Subsurface has no field for them).
 
