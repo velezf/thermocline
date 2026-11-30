@@ -1,6 +1,6 @@
 // Inline-edit value handling: text typed in display units <-> SI for PATCH /api/dives/<id>.
 // The conversion factors live only in units.js; the inverse is derived from them.
-import { convert } from "../units.js";
+import { convert, fmt } from "../units.js";
 
 const NUMERIC = { depth: 1, weight: 1, pressure: 0 }; // kind -> decimals shown for editing
 
@@ -36,4 +36,20 @@ export function inputValue(kind, si, units) {
   if (si == null || si === "") return "";
   if (kind in NUMERIC) return String(+convert[kind](Number(si), units).toFixed(NUMERIC[kind]));
   return String(si);
+}
+
+// A stored SI value (number or data-si string) as display text. Depth shows whole feet
+// in imperial; in metric `digits` decimals (default 1).
+export function display(kind, si, units, digits) {
+  if (si == null || si === "") return "—";
+  const v = Number(si);
+  if (!Number.isFinite(v)) return String(si);
+  switch (kind) {
+    case "depth": return fmt.depth(v, units, units === "metric" ? (digits ?? 1) : 0);
+    case "temp": return fmt.temp(v, units, digits ?? 0);
+    case "pressure": return fmt.pressure(v, units);
+    case "weight": return fmt.weight(v, units);
+    case "knots": return fmt.knots(v);
+    default: return String(si);
+  }
 }

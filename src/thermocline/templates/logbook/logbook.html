@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Logbook · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('logbook') }}
+  <article class="sheet ledger">
+    <header class="ledger-head">
+      <h1>Logbook</h1>
+      <dl class="totals" aria-label="Totals">
+        <div><dt>Dives</dt><dd data-total="dives">{{ dives|length }}</dd></div>
+        <div><dt>Bottom time</dt><dd data-total="bottom">{{ sheet.hm(total_s) }}</dd></div>
+        <div><dt>Deepest</dt><dd data-total="deepest">{% if deepest %}<a href="/dives/{{ deepest.id }}">{{ m.q('depth', deepest.max_depth_m, 1) }}</a>{% else %}—{% endif %}</dd></div>
+      </dl>
+    </header>
+
+    {% if dives %}
+    <div class="filter-row no-print">
+      <input type="search" id="logbook-filter" placeholder="Filter by site, buddy or tag" aria-label="Filter dives" autocomplete="off">
+      <span class="filter-count" id="filter-count" role="status"></span>
+    </div>
+    <table class="ledger-table" id="logbook-table">
+      <thead>
+        <tr><th class="num">No.</th><th>Date</th><th>Site</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
+      </thead>
+      <tbody>
+        {% for d in dives %}
+        <tr data-id="{{ d.id }}" data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}"
+            data-search="{{ [d.dive_number, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags]|select|join(' | ') }}">
+          <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
+          <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
+          <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
+          <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
+          <td class="num">{{ sheet.minutes(d.duration_s) }}</td>
+          <td class="num">{{ m.q('temp', d.min_temp_c) }}</td>
+          <td class="rating">{% if d.rating %}{{ m.stars(d.rating) }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty-note">No dives yet. <a href="/import">Import your Shearwater log</a> to fill the book.</p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/logbook.js') }}"></script>
+{% endblock %}

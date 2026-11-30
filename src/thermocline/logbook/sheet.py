@@ -70,6 +70,32 @@ def surface_interval_s(prev, start_local: str) -> int | None:
     return int(gap)
 
 
+def long_date(ts: str) -> str:
+    """``Sat 1 Mar 2025``; unparseable input is returned as is."""
+    d = _parse(ts)
+    return f"{d:%a} {d.day} {d:%b %Y}" if d else (ts or "")
+
+
+def clock(ts: str) -> str:
+    d = _parse(ts)
+    return f"{d:%H:%M}" if d else ""
+
+
+def date_range(starts) -> str:
+    """``1 – 8 Mar 2025``, ``27 Feb – 2 Mar 2025``, ``30 Dec 2024 – 2 Jan 2025``."""
+    days = sorted(d.date() for d in map(_parse, starts) if d)
+    if not days:
+        return ""
+    a, b = days[0], days[-1]
+    if a == b:
+        return f"{a.day} {a:%b %Y}"
+    if (a.year, a.month) == (b.year, b.month):
+        return f"{a.day} – {b.day} {b:%b %Y}"
+    if a.year == b.year:
+        return f"{a.day} {a:%b} – {b.day} {b:%b %Y}"
+    return f"{a.day} {a:%b %Y} – {b.day} {b:%b %Y}"
+
+
 def hm(seconds: float | None) -> str:
     """``h:mm`` (floored to the minute)."""
     if seconds is None:

@@ -1,7 +1,185 @@
-"""Server-rendered logbook pages."""
+"""Server-rendered logbook pages: the dive sheet, the logbook list, trip journals.
+
+Values reach templates in SI; the browser formats them with static/js/units.js. Each
+quantity is rendered with its SI value in ``data-si`` and a metric fallback text.
+"""
 
 from __future__ import annotations
 
-from flask import Blueprint
+import json
+import sqlite3
+
+from flask import Blueprint, abort, render_template
+
+from ..db import get_db
+from . import sheet
+from .trips import all_trips
 
 bp = Blueprint("logbook", __name__)
+
+SAMPLE_COLS = (
+    "t_s", "depth_m", "temp_c", "pressure_bar", "ppo2", "cns", "ndl_s", "deco_stop_m", "tts_s",
+)
+# MapLibre GL JS from a CDN, pinned (ADR 0002); same Esri basemap as the main map.
+MAPLIBRE_VERSION = "4.7.1"
+OCEAN_TILES = (
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/"
+    "MapServer/tile/{z}/{y}/{x}"
+)
+
+LIST_SQL = """
+    SELECT dive.*, site.name AS site_name
+    FROM dive LEFT JOIN site ON site.id = dive.site_id
+"""
+
+
+@bp.app_template_global()
+def metric(value, kind: str, digits: int | None = None) -> str:
+    """Fallback text for a quantity before units.js formats it (SI, which is metric)."""
+    if value is None:
+        return "—"
+    unit, default = {
+        "depth": ("m", 1), "temp": ("°C", 0), "pressure": ("bar", 0),
+        "weight": ("kg", 1), "knots": ("m/s", 1),
+    }[kind]
+    d = default if digits is None else digits
+    return f"{value:.{d}f} {unit}"
+
+
+@bp.app_template_filter("si")
+def si_attr(value) -> str:
+    """The ``data-si`` attribute text: the stored value, or empty for null."""
+    return "" if value is None else str(value)
+
+
+def _neighbour(db: sqlite3.Connection, dive: sqlite3.Row, older: bool):
+    op, order = ("<", "DESC") if older else (">", "ASC")
+    return db.execute(
+        f"SELECT id, dive_number, start_local, duration_s FROM dive "
+        f"WHERE (start_local, id) {op} (?, ?) ORDER BY start_local {order}, id {order} LIMIT 1",
+        (dive["start_local"], dive["id"]),
+    ).fetchone()
+
+
+def _gases(gases_json: str) -> list:
+    try:
+        gases = json.loads(gases_json or "[]")
+    except ValueError:
+        return []
+    return gases if isinstance(gases, list) else []
+
+
+@bp.get("/dives/<int:dive_id>")
+def dive_sheet(dive_id: int):
+    db = get_db()
+    dive = db.execute("SELECT * FROM dive WHERE id = ?", (dive_id,)).fetchone()
+    if dive is None:
+        abort(404)
+    site = trip = None
+    if dive["site_id"] is not None:
+        site = db.execute("SELECT * FROM site WHERE id = ?", (dive["site_id"],)).fetchone()
+    if dive["trip_id"] is not None:
+        trip = db.execute("SELECT id, name FROM trip WHERE id = ?", (dive["trip_id"],)).fetchone()
+    prev, nxt = _neighbour(db, dive, older=True), _neighbour(db, dive, older=False)
+    samples = [
+        dict(r)
+        for r in db.execute(
+            f"SELECT {', '.join(SAMPLE_COLS)} FROM sample WHERE dive_id = ? ORDER BY t_s",
+            (dive_id,),
+        )
+    ]
+    cond = db.execute(
+        "SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)
+    ).fetchone()
+    used = None
+    if dive["start_pressure_bar"] is not None and dive["end_pressure_bar"] is not None:
+        used = dive["start_pressure_bar"] - dive["end_pressure_bar"]
+    dive_data = {
+        **dict(dive),
+        "site": dict(site) if site else None,
+        "gases": _gases(dive["gases_json"]),
+    }
+    return render_template(
+        "logbook/dive.html",
+        dive=dive,
+        site=site,
+        trip=trip,
+        prev=prev,
+        next=nxt,
+        samples=samples,
+        cond=cond,
+        dive_data=dive_data,
+        gases=sheet.gas_labels(dive["gases_json"]),
+        tags=sheet.tag_list(dive["tags"]),
+        used_bar=used,
+        surface_interval=sheet.surface_interval_s(prev, dive["start_local"]),
+        sources=sheet.sources_lines(cond["sources_json"]) if cond else [],
+        sheet=sheet,
+        maplibre_version=MAPLIBRE_VERSION,
+        ocean_tiles=OCEAN_TILES,
+    )
+
+
+@bp.get("/logbook")
+def logbook():
+    db = get_db()
+    dives = db.execute(LIST_SQL + " ORDER BY dive.start_local DESC, dive.id DESC").fetchall()
+    deepest = None
+    for d in dives:
+        if d["max_depth_m"] is not None and (
+            deepest is None or d["max_depth_m"] > deepest["max_depth_m"]
+        ):
+            deepest = d
+    return render_template(
+        "logbook/logbook.html",
+        dives=dives,
+        total_s=sum(d["duration_s"] or 0 for d in dives),
+        deepest=deepest,
+        sheet=sheet,
+    )
+
+
+def _trip_dives(db: sqlite3.Connection, trip_id: int) -> list[sqlite3.Row]:
+    return db.execute(
+        LIST_SQL + " WHERE dive.trip_id = ? ORDER BY dive.start_local, dive.id", (trip_id,)
+    ).fetchall()
+
+
+@bp.get("/trips")
+def trips():
+    db = get_db()
+    rows = []
+    for t in all_trips(db):
+        dives = _trip_dives(db, t["id"])
+        rows.append(
+            {
+                "trip": t,
+                "count": len(dives),
+                "range": sheet.date_range(d["start_local"] for d in dives),
+                "sites": list(dict.fromkeys(d["site_name"] for d in dives if d["site_name"])),
+            }
+        )
+    return render_template("logbook/trips.html", trips=rows, sheet=sheet)
+
+
+@bp.get("/trips/<int:trip_id>")
+def trip_page(trip_id: int):
+    db = get_db()
+    trip = db.execute("SELECT * FROM trip WHERE id = ?", (trip_id,)).fetchone()
+    if trip is None:
+        abort(404)
+    dives = _trip_dives(db, trip_id)
+    everything = db.execute(
+        LIST_SQL.replace("site.name AS site_name", "site.name AS site_name, trip.name AS trip_name")
+        + " LEFT JOIN trip ON trip.id = dive.trip_id ORDER BY dive.start_local DESC, dive.id DESC"
+    ).fetchall()
+    return render_template(
+        "logbook/trip.html",
+        trip=trip,
+        dives=dives,
+        all_dives=everything,
+        date_range=sheet.date_range(d["start_local"] for d in dives),
+        total_s=sum(d["duration_s"] or 0 for d in dives),
+        trip_data={**dict(trip), "dive_ids": [d["id"] for d in dives]},
+        sheet=sheet,
+    )

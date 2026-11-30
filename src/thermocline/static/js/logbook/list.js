@@ -15,3 +15,9 @@ export function totals(rows) {
   }
   return { dives: rows.length, bottom_s, deepest };
 }
+
+// Seconds as h:mm (floored to the minute).
+export function hm(seconds) {
+  const m = Math.floor((seconds || 0) / 60);
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}

@@ -17,7 +17,8 @@ def page(client, url, status=200):
 
 
 def json_script(body, element_id):
-    m = re.search(rf'<script type="application/json" id="{element_id}">(.*?)</script>', body, re.S)
+    pattern = rf'<script type="application/json" id="{element_id}">(.*?)</script>'
+    m = re.search(pattern, body, re.DOTALL)
     assert m, f"no #{element_id} JSON script"
     return json.loads(m.group(1))
 
