@@ -108,7 +108,7 @@ def dive_sheet(dive_id: int):
         tags=sheet.tag_list(dive["tags"]),
         used_bar=used,
         surface_interval=sheet.surface_interval_s(prev, dive["start_local"]),
-        sources=sheet.sources_lines(cond["sources_json"]) if cond else [],
+        sources=sheet.sources_lines(cond["sources_json"], dive["start_local"][:10]) if cond else [],
         sheet=sheet,
         # One MapLibre pin and one basemap, owned by thermocline.web (ADR 0016); the
         # pin itself reaches the template through web's `maplibre` context processor.

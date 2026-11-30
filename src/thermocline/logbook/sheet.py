@@ -166,37 +166,61 @@ def bleaching_level(alert: str | None) -> int | None:
     return 2 + int(m.group(1)) if m else None
 
 
+# Snapshot field -> its label in the conditions grid, in grid order. Fields that share a
+# label (current speed/direction, moon phase/illumination) come from one source.
 SOURCE_LABELS = {
-    "sst_c": "SST",
+    "sst_c": "Sea surface",
     "current_speed_ms": "Current",
-    "current_dir_deg": "Current direction",
+    "current_dir_deg": "Current",
     "chlorophyll_mg_m3": "Chlorophyll",
-    "kd490_per_m": "Kd490",
+    "kd490_per_m": "Clarity (Kd490)",
     "wave_height_m": "Waves",
-    "moon_phase": "Moon phase",
-    "moon_illumination": "Moon illumination",
-    "dhw_c_weeks": "Degree heating weeks",
+    "moon_phase": "Moon",
+    "moon_illumination": "Moon",
+    "dhw_c_weeks": "Heat stress (DHW)",
     "bleaching_alert": "Bleaching alert",
 }
 
 
-def sources_lines(sources_json: str | None) -> list[tuple[str, str]]:
-    """``[(label, "dataset, date")]`` from ``conditions_snapshot.sources_json``, sorted."""
+def _http_url(url) -> str | None:
+    return url if isinstance(url, str) and url.startswith(("https://", "http://")) else None
+
+
+def sources_lines(sources_json: str | None, dive_day: str | None = None) -> list[dict]:
+    """One line per value for the sheet, from ``conditions_snapshot.sources_json``.
+
+    Each line is ``{label, dataset, url, date, note, reason}``: ``dataset`` is None when
+    no value could be had (``reason`` says why); ``date`` is set only when the data is
+    from another day than ``dive_day`` (a nearest-day value); ``url`` is the query, kept
+    only if http(s). Grid cells, fallback trails and bleaching inputs stay in the JSON.
+    Lines follow the grid order; fields sharing a label and dataset become one line.
+    """
     try:
         sources = json.loads(sources_json or "{}")
     except (TypeError, ValueError):
         return []
     if not isinstance(sources, dict):
         return []
-    lines = []
+    order = list(dict.fromkeys(SOURCE_LABELS.values()))
+    lines: dict[tuple, dict] = {}
     for key, value in sources.items():
         label = SOURCE_LABELS.get(key, key.replace("_", " ").capitalize())
-        if isinstance(value, dict):
-            text = ", ".join(str(v) for v in value.values() if v not in (None, ""))
-        else:
-            text = str(value)
-        lines.append((label, text))
-    return sorted(lines)
+        src = value if isinstance(value, dict) else {"dataset": str(value)}
+        dataset, date_used = src.get("dataset"), src.get("date_used")
+        lines.setdefault((label, dataset, date_used), {
+            "label": label,
+            "dataset": dataset,
+            "url": _http_url(src.get("url")),
+            "date": date_used if date_used and date_used != dive_day else None,
+            "note": src.get("note"),
+            "reason": src.get("reason") if dataset is None else None,
+        })
+
+    def rank(line: dict):
+        known = line["label"] in order
+        return (not known, order.index(line["label"]) if known else 0, line["label"])
+
+    return sorted(lines.values(), key=rank)
 
 
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
