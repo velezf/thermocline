@@ -291,6 +291,15 @@ def test_logbook_needs_site_opens_the_picker_on_that_dive(client, day):
     ]
 
 
+def test_logbook_rows_can_be_selected_for_batch_edit(client, day):
+    body = page(client, "/logbook")
+    assert 'id="batch-bar"' in body and 'id="batch-form"' in body
+    picks = re.findall(r'<input type="checkbox" class="pick"[^>]*data-id="(\d+)"', body)
+    assert sorted(map(int, picks)) == sorted(day[k] for k in ("first", "second", "later"))
+    for field in ("buddy", "divemaster", "suit", "tank", "entry", "weight", "tags"):
+        assert f'name="{field}"' in body, field
+
+
 def test_logbook_rows_carry_filter_text(client, day):
     body = page(client, "/logbook")
     m = re.search(rf'<tr[^>]*data-id="{day["second"]}"[^>]*>', body)

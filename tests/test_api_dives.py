@@ -196,3 +196,50 @@ def test_patch_missing_dive_404(client):
     r = client.patch("/api/dives/999", json={"buddy": "x"})
     assert r.status_code == 404
     assert "error" in r.get_json()
+
+
+# --- POST /api/dives/edit-bulk (batch edit from the logbook) -----------------------------
+
+
+def test_bulk_edit_sets_fields_on_every_listed_dive(client, make_dive):
+    a, b, c = make_dive(updated_at="2000-01-01T00:00:00Z"), make_dive(), make_dive(suit="3mm")
+    r = client.post("/api/dives/edit-bulk", json={
+        "dive_ids": [a, b], "changes": {"buddy": "Sam", "suit": "5mm", "weight_kg": 4.5, "entry": "boat"}})
+    assert r.status_code == 200 and r.get_json() == {"updated": 2}
+    for d in (a, b):
+        dive = client.get(f"/api/dives/{d}").get_json()
+        assert (dive["buddy"], dive["suit"], dive["weight_kg"], dive["entry"]) == ("Sam", "5mm", 4.5, "boat")
+    assert client.get(f"/api/dives/{a}").get_json()["updated_at"] != "2000-01-01T00:00:00Z"
+    assert client.get(f"/api/dives/{c}").get_json()["suit"] == "3mm"  # not listed: untouched
+
+
+def test_bulk_edit_adds_tags_without_dropping_existing(client, make_dive):
+    a, b = make_dive(tags="boat, night"), make_dive()
+    client.post("/api/dives/edit-bulk", json={"dive_ids": [a, b], "changes": {"add_tags": "Boat, wreck"}})
+    assert client.get(f"/api/dives/{a}").get_json()["tags"] == "boat, night, wreck"
+    assert client.get(f"/api/dives/{b}").get_json()["tags"] == "Boat, wreck"
+
+
+def test_bulk_edit_unknown_dive_changes_nothing(client, make_dive):
+    a = make_dive(buddy="Ana")
+    r = client.post("/api/dives/edit-bulk", json={"dive_ids": [a, 999], "changes": {"buddy": "Sam"}})
+    assert r.status_code == 400 and r.get_json()["missing"] == [999]
+    assert client.get(f"/api/dives/{a}").get_json()["buddy"] == "Ana"
+
+
+@pytest.mark.parametrize("body", [
+    {"dive_ids": [], "changes": {"buddy": "x"}},
+    {"dive_ids": ["1"], "changes": {"buddy": "x"}},
+    {"dive_ids": [1], "changes": {}},
+    {"dive_ids": [1], "changes": {"journal": "per-dive only"}},
+    {"dive_ids": [1], "changes": {"rating": 5}},
+    {"dive_ids": [1], "changes": {"weight_kg": -1}},
+    {"dive_ids": [1], "changes": {"buddy": 3}},
+    {"dive_ids": [1], "changes": {"add_tags": ["a"]}},
+    {"dive_ids": [1]},
+])
+def test_bulk_edit_rejects_bad_payloads(client, make_dive, body):
+    make_dive(buddy="Ana")
+    r = client.post("/api/dives/edit-bulk", json=body)
+    assert r.status_code == 400 and "error" in r.get_json()
+    assert client.get("/api/dives/1").get_json()["buddy"] == "Ana"

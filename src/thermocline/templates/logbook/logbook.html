@@ -23,14 +23,38 @@
       <input type="search" id="logbook-filter" placeholder="Filter by site, buddy or tag" aria-label="Filter dives" autocomplete="off">
       <span class="filter-count" id="filter-count" role="status"></span>
     </div>
+    <div class="batch-bar no-print" id="batch-bar" hidden>
+      <span class="batch-count" id="batch-count"></span>
+      <a class="btn" id="batch-site" href="/inbox">Change site</a>
+      <button type="button" class="btn" id="batch-edit-open">Edit details</button>
+      <button type="button" class="btn btn-quiet" id="batch-clear">Clear</button>
+    </div>
+    <form class="batch-form no-print" id="batch-form" hidden>
+      <p class="batch-note">Fill in only what should be the same on every selected dive. Blank fields keep each dive's own value; tags are added to each dive's.</p>
+      <div class="batch-grid">
+        <label>Buddy <input name="buddy" type="text" autocomplete="off"></label>
+        <label>Divemaster <input name="divemaster" type="text" autocomplete="off"></label>
+        <label>Suit <input name="suit" type="text" autocomplete="off"></label>
+        <label>Tank <input name="tank" type="text" autocomplete="off"></label>
+        <label>Entry <input name="entry" type="text" autocomplete="off" placeholder="boat, shore"></label>
+        <label><span>Weight (<span id="batch-weight-unit">lb</span>)</span> <input name="weight" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label class="wide">Add tags <input name="tags" type="text" autocomplete="off" placeholder="comma-separated"></label>
+      </div>
+      <p class="batch-status" id="batch-status" role="status"></p>
+      <div class="batch-actions">
+        <button type="submit" class="btn" id="batch-save">Save to selected dives</button>
+        <button type="button" class="btn btn-quiet" id="batch-cancel">Cancel</button>
+      </div>
+    </form>
     <table class="ledger-table" id="logbook-table">
       <thead>
-        <tr><th class="num">No.</th><th>Date</th><th>Site</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
+        <tr><th class="pick-col no-print"><input type="checkbox" id="pick-all" aria-label="Select all shown dives"></th><th class="num">No.</th><th>Date</th><th>Site</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
       </thead>
       <tbody>
         {% for d in dives %}
         <tr data-id="{{ d.id }}" data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}"
             data-search="{{ [d.dive_number, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags]|select|join(' | ') }}">
+          <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select dive {{ d.dive_number if d.dive_number is not none else d.id }}" data-id="{{ d.id }}"></td>
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
           <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dive={{ d.id }}" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
