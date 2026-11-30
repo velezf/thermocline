@@ -8,8 +8,10 @@ import { debounce } from "./util.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 
-// Layer order, bottom to top. Ocean rasters are inserted below OVERLAY_ANCHOR.
-export const OVERLAY_ANCHOR = "pois";
+// Layer order (layerorder.js): ocean rasters, then reef zones, then POIs (OVERLAY_ANCHOR) and sites.
+import { OVERLAY_ANCHOR } from "./layerorder.js";
+
+export { OVERLAY_ANCHOR };
 
 // --- Your sites: teal = dived (sized by dive count), amber = wishlist only. ---
 export function createSitesLayer(map, t, { onClick } = {}) {

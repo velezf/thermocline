@@ -288,3 +288,8 @@ select.field { appearance: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* reef zones legend (home map) */
+.reef-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 11px; margin-top: 6px; color: var(--muted); }
+.reef-key { display: flex; align-items: center; gap: 6px; }
+.reef-key .swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px var(--abyss); }

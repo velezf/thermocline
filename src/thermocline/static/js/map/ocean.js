@@ -2,7 +2,7 @@
 import { api } from "./api.js";
 import { addDays, clampDay, daysBetween, formatDay, isoDate } from "./dates.js";
 import { anyTimed, groupLayers, layerId, layerSpec, legendGradient, legendLabels, reconcileState, sourceSpec } from "./layers.js";
-import { OVERLAY_ANCHOR } from "./overlays.js";
+import { rasterAnchor } from "./layerorder.js";
 import { el, storage, store } from "./ui.js";
 import { debounce } from "./util.js";
 
@@ -26,7 +26,7 @@ export function createOcean(map, { section, list, timeBar, notes }) {
       const src = map.getSource(id);
       if (src && typeof src.setTiles === "function") src.setTiles(layer.tiles);
       else if (!src) map.addSource(id, sourceSpec(layer));
-      if (!map.getLayer(id)) map.addLayer(layerSpec(layer, state[layer.id]), map.getLayer(OVERLAY_ANCHOR) ? OVERLAY_ANCHOR : undefined);
+      if (!map.getLayer(id)) map.addLayer(layerSpec(layer, state[layer.id]), rasterAnchor(map)); // under reef zones and POIs
     }
     layers = next;
     render();
