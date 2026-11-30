@@ -34,7 +34,7 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `PATCH /api/sites/<id>` / `DELETE /api/sites/<id>` | → `Site` / 204 (dives keep existing; their `site_id` becomes null). |
 | `GET /api/sites/nearby?lat=&lon=&radius_m=500` | → `[Site + distance_m]` nearest first. |
 | `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
-| `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
+| `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` (`bbox` = `[w, s, e, n]`, `name` = full display name) place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
 | `GET /api/reverse?lat=&lon=` | → `{name}` short place label for a dropped pin. |
 | `GET /api/settings` / `PUT /api/settings` | → `{units: "imperial"|"metric"}` (default imperial). |
 
