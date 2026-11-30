@@ -41,6 +41,7 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 | `PATCH /api/dives/<id>` | body: any of the user-editable columns (`buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. Unknown keys → 400. Sets `updated_at`. |
 | `POST /api/dives/<id>/site` | body `{"site_id": N}` **or** `{"new_site": {name, lat, lon, kind?, poi_id?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}`. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
+| `POST /api/dives/edit-bulk` | body `{"dive_ids": [..], "changes": {buddy?, divemaster?, suit?, tank?, entry?, weight_kg?, add_tags?}}` → `{"updated": n}`. Sets each given field on every listed dive (validated like `PATCH`); `add_tags` is added to each dive's tags. Unknown keys → 400; unknown dive ids → `400 {"error", "missing": [..]}` and nothing changes (ADR 0029). |
 | `GET /api/sites` | → `[Site]` |
 | `GET /api/sites.geojson` | → FeatureCollection; properties `{id, name, kind, wishlist, dive_count, last_dived}` (`last_dived` = latest `start_local` or null). |
 | `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?}` → `Site` (201) |
@@ -103,7 +104,7 @@ dev server must run threaded (Flask's default) for SSE.
 
 | Route | Shape |
 |---|---|
-| `GET /logbook` | Logbook list page. |
+| `GET /logbook` | Logbook list page. Rows can be selected (shift-click for a range) for batch **Change site** (`/inbox?dives=`) and **Edit details** (`POST /api/dives/edit-bulk`). |
 | `GET /dives/<id>` | The logbook sheet: profile chart, fields, conditions snapshot, journal, mini map. Print stylesheet included. |
 | `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
 | `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
