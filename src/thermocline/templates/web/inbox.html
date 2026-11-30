@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Inbox · Thermocline{% endblock %}
+{% block head %}{% include "web/_maplibre.html" %}{% endblock %}
+{% block body_class %}page-inbox{% endblock %}
+{% block content %}
+<div class="inbox-layout">
+  <aside class="inbox-pane" aria-label="Dives without a site">
+    <header class="inbox-head">
+      <h1>Site inbox</h1>
+      <p class="inbox-sub" id="inbox-summary">Loading dives…</p>
+      <div class="inbox-actions">
+        <span id="selection-count" class="muted"></span>
+        <button type="button" class="chip" id="suggest-view" title="Fly to where this dive probably was">Suggest view</button>
+      </div>
+    </header>
+    <div id="inbox-list" class="inbox-list" role="listbox" aria-multiselectable="true"></div>
+  </aside>
+
+  <section class="picker">
+    <div id="picker-map" class="map-canvas" aria-label="Site picker map"></div>
+    <div class="glass search-box">
+      <input id="place-search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search places, your sites, wrecks and dive spots"
+             aria-label="Search" aria-controls="search-results">
+      <div id="search-results" class="search-results" role="listbox" hidden></div>
+    </div>
+    <div class="glass picker-hint" id="picker-hint">Zoom in and click the map to drop a pin, or pick a site or dive spot.</div>
+    <div class="glass segmented basemap-float" id="basemap-choice" role="radiogroup" aria-label="Base map"></div>
+    <div id="toast" class="glass toast" role="status" aria-live="polite" hidden></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/map/inbox.js') }}"></script>{% endblock %}
