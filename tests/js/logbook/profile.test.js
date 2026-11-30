@@ -19,7 +19,7 @@ const box = { width: 600, height: 300, margin: { top: 10, right: 40, bottom: 30,
 test("niceStep picks 1/2/5 x 10^n", () => {
   assert.equal(niceStep(100, 5), 20);
   assert.equal(niceStep(10, 5), 2);
-  assert.equal(niceStep(7, 5), 2);
+  assert.equal(niceStep(7, 5), 1); // 1.4 rounds down, as d3.tickStep does
   assert.equal(niceStep(0.9, 4), 0.2);
   assert.equal(niceStep(0, 5), 1);
 });
