@@ -1,6 +1,6 @@
 // MapLibre setup shared by the map and inbox pages: basemaps, controls, icons, saved view.
 import * as maplibregl from "maplibre-gl";
-import { BASEMAPS, baseStyle, basemapVisibility, normalizeBasemap } from "./basemaps.js";
+import { BASEMAPS, baseStyle, basemapVisibility, installGapProtocol, normalizeBasemap } from "./basemaps.js";
 import { el, storage, store } from "./ui.js";
 
 export { maplibregl };
@@ -8,6 +8,7 @@ export { maplibregl };
 export const WORLD_VIEW = { center: [-40, 20], zoom: 1.6 };
 
 export function createMap(container, view = WORLD_VIEW) {
+  installGapProtocol(maplibregl); // ocean tiles missing inland load as transparent
   const map = new maplibregl.Map({
     container,
     style: baseStyle(currentBasemap()),

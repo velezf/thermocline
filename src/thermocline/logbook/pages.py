@@ -115,6 +115,9 @@ def dive_sheet(dive_id: int):
         ocean_tiles=web.ESRI_OCEAN_BASE_TILES,
         ocean_maxzoom=web.ESRI_OCEAN_MAXZOOM,
         ocean_attribution=web.ESRI_OCEAN_ATTRIBUTION,
+        land_tiles=web.ESRI_WORLD_TOPO_TILES,
+        land_minzoom=web.LAND_FALLBACK_MINZOOM,
+        land_attribution=web.ESRI_WORLD_TOPO_ATTRIBUTION,
     )
 
 

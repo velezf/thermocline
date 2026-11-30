@@ -230,11 +230,14 @@ if (capture) {
 async function miniMap() {
   const el = document.getElementById("minimap");
   if (!el) return;
-  const { lat, lon, name, tiles, maxzoom, attribution, href } = el.dataset;
-  let gl;
+  const { lat, lon, name, tiles, maxzoom, attribution, href, landTiles, landMinzoom, landAttribution } = el.dataset;
+  let gl, gapTiles, installGapProtocol;
   try {
     // "maplibre-gl" resolves through the page's import map (pin owned by thermocline.web).
     gl = await import("maplibre-gl");
+    // Same treatment as the home map: missing ocean tiles load transparent over World Topo.
+    ({ gapTiles, installGapProtocol } = await import("../map/basemaps.js"));
+    installGapProtocol(gl);
   } catch {
     el.innerHTML = "";
     const a = document.createElement("a");
@@ -248,9 +251,14 @@ async function miniMap() {
     style: {
       version: 8,
       sources: {
-        ocean: { type: "raster", tiles: [tiles], tileSize: 256, maxzoom: Number(maxzoom), attribution },
+        // World Topo under the ocean tiles shows where those are missing (inland, zoomed in).
+        land: { type: "raster", tiles: [landTiles], tileSize: 256, maxzoom: 19, attribution: landAttribution },
+        ocean: { type: "raster", tiles: [gapTiles(tiles)], tileSize: 256, maxzoom: Number(maxzoom), attribution },
       },
-      layers: [{ id: "ocean", type: "raster", source: "ocean" }],
+      layers: [
+        { id: "land", type: "raster", source: "land", minzoom: Number(landMinzoom) },
+        { id: "ocean", type: "raster", source: "ocean" },
+      ],
     },
     center, zoom: 9, scrollZoom: false, attributionControl: { compact: true },
   });
