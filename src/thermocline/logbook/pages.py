@@ -169,9 +169,16 @@ def trip_page(trip_id: int):
     if trip is None:
         abort(404)
     dives = _trip_dives(db, trip_id)
+    # every dive, for the membership picker (with the trip each one is in now)
     everything = db.execute(
-        LIST_SQL.replace("site.name AS site_name", "site.name AS site_name, trip.name AS trip_name")
-        + " LEFT JOIN trip ON trip.id = dive.trip_id ORDER BY dive.start_local DESC, dive.id DESC"
+        """
+        SELECT dive.id, dive.dive_number, dive.start_local, dive.trip_id,
+               site.name AS site_name, trip.name AS trip_name
+        FROM dive
+        LEFT JOIN site ON site.id = dive.site_id
+        LEFT JOIN trip ON trip.id = dive.trip_id
+        ORDER BY dive.start_local DESC, dive.id DESC
+        """
     ).fetchall()
     return render_template(
         "logbook/trip.html",
