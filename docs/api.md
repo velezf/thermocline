@@ -62,7 +62,7 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | Route / command | Shape |
 |---|---|
 | `GET /api/pois?bbox=w,s,e,n&kinds=wreck,divespot,dive_shop,obstruction&q=` | → FeatureCollection; properties `{id, kind, name, depth_m, description, url, source}`. At most 2000 features. `q` (optional) filters by case-insensitive name substring; with `q`, `bbox` is optional and results are capped at 20. |
-| `POST /api/pois/fetch` | body `{"bbox": [w,s,e,n], "sources": ["osm","noaa","wikidata"]}` → `{"fetched": {source: n}}`. Upserts by `(source, source_ref)`. |
+| `POST /api/pois/fetch` | body `{"bbox": [w,s,e,n], "sources": ["osm","noaa","wikidata"]}` → `{"fetched": {source: n}, "errors": {source: message}}`; one failing source does not stop the others; 502 `{"error": "all sources failed", ...}` when every source fails. Upserts by `(source, source_ref)` (NOAA ENC features have no stable id: keyed by position, copies within 30 m merged). |
 | `flask fetch-pois --bbox w,s,e,n [--source osm]` | Same as above from the CLI. |
 
 ## Live ships — owner `thermocline.ais`
