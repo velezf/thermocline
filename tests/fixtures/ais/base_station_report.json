@@ -1,0 +1,7 @@
+{
+  "MessageType": "BaseStationReport",
+  "MetaData": {"MMSI": 3669999, "ShipName": "", "latitude": 25.77, "longitude": -80.13,
+               "time_utc": "2026-11-29 14:00:00.000000000 +0000 UTC"},
+  "Message": {"BaseStationReport": {"MessageID": 4, "UserID": 3669999, "Valid": true,
+              "Latitude": 25.77, "Longitude": -80.13}}
+}

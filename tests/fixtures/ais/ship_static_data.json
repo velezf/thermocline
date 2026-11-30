@@ -1,0 +1,31 @@
+{
+  "MessageType": "ShipStaticData",
+  "MetaData": {
+    "MMSI": 368207620,
+    "MMSI_String": 368207620,
+    "ShipName": "EXAMPLE VESSEL",
+    "latitude": 25.7617,
+    "longitude": -80.1918,
+    "time_utc": "2026-11-29 14:04:00.000000000 +0000 UTC"
+  },
+  "Message": {
+    "ShipStaticData": {
+      "MessageID": 5,
+      "RepeatIndicator": 0,
+      "UserID": 368207620,
+      "Valid": true,
+      "AisVersion": 2,
+      "ImoNumber": 9876543,
+      "CallSign": "WDX1234",
+      "Name": "EXAMPLE VESSEL      ",
+      "Type": 70,
+      "Dimension": {"A": 120, "B": 30, "C": 12, "D": 12},
+      "FixType": 1,
+      "Eta": {"Month": 12, "Day": 1, "Hour": 6, "Minute": 30},
+      "MaximumStaticDraught": 7.5,
+      "Destination": "MIAMI",
+      "Dte": false,
+      "Spare": false
+    }
+  }
+}
