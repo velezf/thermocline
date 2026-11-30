@@ -58,3 +58,10 @@ def test_unknown_page_stays_html(client):
     r = client.get("/no-such-page")
     assert r.status_code == 404
     assert not r.is_json
+
+
+def test_instance_folder_is_at_the_repo_root(app):
+    """Frank's database lives in <repo>/instance (README, ADR 0011), not src/instance."""
+    from conftest import REPO_ROOT
+
+    assert app.instance_path == str(REPO_ROOT / "instance")
