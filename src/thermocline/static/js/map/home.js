@@ -21,7 +21,7 @@ const notes = createNotes($("#layer-notes"));
 // `/?site=&lat=&lon=` (from the logbook sheet) beats the remembered view.
 const link = parseDeepLink(location.search);
 const view = link?.center ? { center: link.center, zoom: link.zoom } : savedView("view.home");
-const map = createMap($("#map"), view ?? WORLD_VIEW);
+const map = createMap($("#map"), view ?? WORLD_VIEW, { units });
 saveViewOnMove(map, "view.home");
 mountBasemapChoice(map, $("#basemap-choice"));
 setupPanelToggle();
