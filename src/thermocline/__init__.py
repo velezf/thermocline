@@ -20,6 +20,7 @@ from . import db
 DEFAULT_PORT = 8787
 
 FEATURES = (
+    "thermocline.backup",
     "thermocline.importers.cli",
     "thermocline.api",
     "thermocline.web",

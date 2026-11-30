@@ -22,7 +22,18 @@ def _load_libdc() -> libdc.LibDC:
 
 
 def run_import(path: str | Path, filename: str | None = None) -> ImportResult:
-    """Import one export into the app database (needs an app context)."""
+    """Import one export into the app database (needs an app context).
+
+    Backs the database up first when thermocline.backup is loaded (ADR 0022). A failed
+    backup is logged, not fatal: the import is one transaction and never changes a dive
+    that is already stored (ADR 0005).
+    """
+    backup = current_app.extensions.get("backup")
+    if backup is not None:
+        try:
+            backup("pre-import")
+        except Exception:  # never blocks the import (docstring)
+            current_app.logger.warning("pre-import backup failed; importing anyway", exc_info=True)
     result = import_shearwater_cloud(get_db(), path, filename=filename, load_libdc=_load_libdc)
     for skipped in result.skipped:
         current_app.logger.warning("Shearwater import skipped %s", skipped)

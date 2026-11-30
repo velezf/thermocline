@@ -10,5 +10,7 @@ uv run flask --app thermocline import-shearwater ~/Downloads/your-shearwater-exp
 uv run flask --app thermocline run --port 8787
 ```
 
-Then open http://127.0.0.1:8787. See `docs/RESUME.md` for status and `docs/api.md` for
+Then open http://127.0.0.1:8787. The database backs itself up once a day while the app is in
+use and before every import (`instance/backups/`; `uv run flask --app thermocline backup` for
+one now). See `docs/RESUME.md` for status and `docs/api.md` for
 the API.

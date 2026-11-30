@@ -17,6 +17,19 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `GET /import` | Upload page (template `importers/import.html`). |
 | `POST /import` (multipart field `file`) | Same import as the CLI. Redirects to `/inbox` when any new dive lacks a site, else to `/`. |
 
+## Backups — owner `thermocline.backup`
+
+| Command / trigger | Behaviour |
+|---|---|
+| `flask backup [--dest DIR]` | Backs up now to `BACKUP_DIR` (or `DIR`). Prints `backed up to <path>`; exit 1 if the copy fails verification. |
+| automatic | Once a day while the app serves requests (a request looks at most hourly); off when `TESTING`. Failures are logged, never shown as an error page. |
+| before every import | `flask import-shearwater` and `POST /import` back up first (label `pre-import`); a failed backup is logged and the import still runs. |
+
+Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import>.sqlite3`, each a verified SQLite
+copy (integrity check and per-table row counts); the newest `BACKUP_KEEP` (14) are kept.
+`BACKUP_DIR` is a `backups` folder next to the database unless `THERMOCLINE_BACKUP_DIR` is set.
+To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
+
 ## Dives, sites, settings — owner `thermocline.api`
 
 | Route | Request → Response |
