@@ -8,6 +8,6 @@ from .blueprint import bp
 
 
 def init_app(app: Flask) -> None:
-    from . import dives  # noqa: F401  (registers routes on bp)
+    from . import dives, sites  # noqa: F401  (modules register routes on bp)
 
     app.register_blueprint(bp)
