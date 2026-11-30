@@ -163,6 +163,8 @@ def test_patch_rating_zero_is_valid(client, make_dive):
         {"rating": True},
         {"rating": "5"},
         {"visibility_m": -1},
+        {"visibility_m": float("inf")},
+        {"weight_kg": float("nan")},
         {"weight_kg": "heavy"},
         {"start_pressure_bar": False},
         {"buddy": 3},

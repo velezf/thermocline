@@ -51,7 +51,8 @@ def reject_unknown(body: dict, allowed: set[str] | frozenset[str]) -> None:
 
 
 def is_number(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    """A finite JSON number (bools, NaN and infinities are not)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def is_int(v: Any) -> bool:

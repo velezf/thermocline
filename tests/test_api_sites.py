@@ -71,6 +71,7 @@ def test_create_site_does_not_apply_nearby_rule(client, make_site):
         {"name": "", "lat": 1, "lon": 1},
         {"name": "x", "lat": 91, "lon": 1},
         {"name": "x", "lat": 1, "lon": -181},
+        {"name": "x", "lat": float("nan"), "lon": 1},
         {"name": "x", "lat": "1", "lon": 1},
         {"name": "x", "lat": 1},
         {"name": "x", "lat": 1, "lon": 1, "kind": "cave-ish"},
