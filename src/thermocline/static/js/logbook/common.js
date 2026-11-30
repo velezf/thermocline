@@ -6,7 +6,12 @@ import { display } from "./edit.js";
 export function applyUnits(root, units) {
   for (const el of root.querySelectorAll(".q[data-q]")) {
     const digits = el.dataset.digits == null ? undefined : Number(el.dataset.digits);
-    el.textContent = display(el.dataset.q, el.dataset.si, units, digits);
+    const text = display(el.dataset.q, el.dataset.si, units, digits);
+    if (el.dataset.siMax == null) { el.textContent = text; continue; }
+    // a range: "26–28 °C" (one unit, after the high value)
+    const high = display(el.dataset.q, el.dataset.siMax, units, digits);
+    const unit = high.slice(high.lastIndexOf(" "));
+    el.textContent = `${text.endsWith(unit) ? text.slice(0, -unit.length) : text}–${high}`;
   }
 }
 

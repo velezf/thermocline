@@ -4,6 +4,14 @@
 <span class="q" data-q="{{ kind }}" data-si="{{ value|si }}"{% if digits is not none %} data-digits="{{ digits }}"{% endif %}>{{ metric(value, kind, digits) }}</span>
 {%- endmacro %}
 
+{#- A low–high pair sharing one unit; collapses to one value when equal or missing. -#}
+{% macro q_range(kind, low, high) -%}
+{%- if high is none or low is none or high == low -%}{{ q(kind, low if low is not none else high) }}
+{%- else -%}
+<span class="q" data-q="{{ kind }}" data-si="{{ low|si }}" data-si-max="{{ high|si }}">{{ metric(low, kind) }} – {{ metric(high, kind) }}</span>
+{%- endif -%}
+{%- endmacro %}
+
 {% macro stars(rating) -%}
 <span class="stars-text" aria-label="{{ rating or 0 }} of 5">{% for i in range(1, 6) %}{{ '★' if rating and i <= rating else '☆' }}{% endfor %}</span>
 {%- endmacro %}

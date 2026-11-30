@@ -10,6 +10,7 @@
   --lb-pen: var(--shallow);
 }
 .logbook-page main { overflow-y: auto; }
+.logbook-page [hidden] { display: none !important; }
 
 .desk {
   min-height: 100%;
@@ -82,7 +83,8 @@
 .site-name { font-family: var(--lb-serif); font-size: 1.45rem; font-weight: 700; }
 .site-name.unplaced { color: var(--lb-faint); font-style: italic; font-weight: 400; }
 .coords { font-family: var(--mono); font-size: .8rem; }
-.site-kind, .source-hint { font-size: .75rem; color: var(--lb-faint); text-transform: capitalize; }
+.site-kind, .source-hint { font-size: .75rem; color: var(--lb-faint); }
+.site-kind { text-transform: capitalize; }
 .place-link { font-weight: 600; }
 
 /* summary boxes */
@@ -326,7 +328,7 @@
 .trip-foot { margin-top: 22px; display: flex; gap: 12px; align-items: center; }
 
 /* ---------------------------------------------------------------- small screens */
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .sheet { padding: 22px 18px 22px 30px; background: var(--paper); }
   .sheet::before { display: none; }
   .sheet-head { grid-template-columns: auto 1fr; }
@@ -353,22 +355,31 @@
   .desk { padding: 0; background: none; min-height: 0; }
   .sheet {
     max-width: none; margin: 0; padding: 0; box-shadow: none; border-radius: 0;
-    background: var(--paper); font-size: 10pt; break-after: page;
+    background: var(--paper); font-size: 9pt; break-after: page;
   }
   .sheet::before { display: none; }
-  .sheet-head { padding-bottom: 8px; margin-bottom: 10px; }
-  .boxes, .profile, .columns, .conditions, .journal { margin-bottom: 10px; break-inside: avoid; }
-  .value.big { font-size: 1.1rem; }
-  .profile-chart svg { max-height: 62mm; }
+  .sheet-head { padding-bottom: 6px; margin-bottom: 8px; gap: 14px; }
+  .dive-no { font-size: 1.6rem; padding: 6px 10px; }
+  .site-name { font-size: 1.2rem; }
+  .boxes, .profile, .columns, .conditions, .journal { margin-bottom: 8px; }
+  .boxes, .profile, .cond-grid { break-inside: avoid; }
+  .box { padding: 4px 8px 6px; }
+  .value.big { font-size: 1rem; }
+  .profile { padding: 4px 6px 2px; }
+  .profile-chart svg { max-height: 52mm; }
   .pf-readout, .pf-cursor, .pf-dot { display: none; }
-  .form-list dd { padding: 3px 0 2px; min-height: 1.5em; }
+  .columns { gap: 0 24px; }
+  .form-list dt { padding: 4px 0 1px; }
+  .form-list dd { padding: 2px 0 1px; min-height: 1.4em; font-size: .95rem; }
   .field:hover { background: none; }
   .field:empty::before { content: ""; }
-  .md, .journal-plain { min-height: calc(var(--line) * 3); font-size: 10pt; }
+  .cond { padding: 4px 10px; }
+  .cond .value { font-size: .95rem; }
+  .md, .journal-plain { --line: 1.6em; min-height: calc(var(--line) * 3); font-size: 9.5pt; }
   .where-map { grid-template-columns: 1fr; break-inside: avoid; }
   .minimap { display: none; }
   .stamp-row { grid-template-rows: none; grid-template-columns: 1fr 1fr; }
-  .stamp { min-height: 24mm; }
+  .stamp { min-height: 20mm; }
   .sheet a { color: inherit; text-decoration: none; }
   .ledger-table tbody tr:hover { background: none; }
   .ledger, .trip-sheet { break-after: auto; }

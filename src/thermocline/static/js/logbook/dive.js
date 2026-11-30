@@ -107,7 +107,7 @@ function drawProfile() {
   if (!samples.length || !chart) return;
   const width = Math.max(320, Math.round(chart.clientWidth || 800));
   const height = Math.round(Math.min(300, Math.max(190, width * 0.33)));
-  const margin = { top: 16, right: 46, bottom: 26, left: 46 };
+  const margin = { top: 24, right: 46, bottom: 26, left: 46 };
   const p = buildProfile(samples, { width, height, margin, units });
   if (p.empty) { chart.innerHTML = '<p class="profile-empty">No depth samples for this dive.</p>'; return; }
   const { x0, x1, y0, y1 } = p.plot;
@@ -122,14 +122,14 @@ function drawProfile() {
 
   const axis = [`<g class="pf-axis">`];
   for (const t of p.yTicks) axis.push(`<text x="${x0 - 6}" y="${t.y + 3}" text-anchor="end">${t.label}</text>`);
-  axis.push(`<text class="pf-unit" x="${x0 - 6}" y="${y0 - 5}" text-anchor="end">${p.unit}</text>`);
+  axis.push(`<text class="pf-unit" x="${x0 - 6}" y="${y0 - 11}" text-anchor="end">${p.unit}</text>`);
   for (const t of p.xTicks) axis.push(`<text x="${t.x}" y="${y1 + 15}" text-anchor="middle">${t.label}</text>`);
   axis.push(`<text class="pf-unit" x="${x0}" y="${height - 1}" text-anchor="start">min</text>`);
   axis.push(`</g>`);
   if (p.tempTicks.length) {
     axis.push(`<g class="pf-axis pf-temp-axis">`);
     for (const t of p.tempTicks) axis.push(`<text x="${x1 + 6}" y="${t.y + 3}">${t.label}</text>`);
-    axis.push(`<text class="pf-unit" x="${x1 + 6}" y="${y0 - 5}">${p.tempUnit}</text></g>`);
+    axis.push(`<text class="pf-unit" x="${x1 + 6}" y="${y0 - 11}">${p.tempUnit}</text></g>`);
   }
   parts.push(...axis);
 

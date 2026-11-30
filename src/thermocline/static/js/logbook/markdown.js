@@ -28,7 +28,7 @@ function inline(raw) {
   const hold = (html) => `\u0000${held.push(html) - 1}\u0000`;
   let s = raw
     .replace(/`([^`\n]+)`/g, (_, code) => hold(`<code>${escapeHtml(code)}</code>`))
-    .replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, (whole, text, url) =>
+    .replace(/\[([^\]\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (whole, text, url) =>
       SAFE_URL.test(url)
         ? hold(`<a href="${escapeHtml(url)}" rel="noopener noreferrer">${emphasis(escapeHtml(text))}</a>`)
         : hold(emphasis(escapeHtml(text))),

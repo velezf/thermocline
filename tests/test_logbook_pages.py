@@ -78,7 +78,7 @@ def test_dive_sheet_renders_logbook_fields(client, day):
     # SI values carried for units.js to format
     assert 'data-si="21.4"' in body
     assert 'data-si="11.2"' in body
-    assert 'data-si="26.5"' in body and 'data-si="27.5"' in body
+    assert 'data-si="26.5"' in body and 'data-si-max="27.5"' in body  # temperature range
     assert 'data-si="200.0"' in body and 'data-si="60.0"' in body
     assert "45 min" in body  # bottom time
     assert 'data-rating="4"' in body

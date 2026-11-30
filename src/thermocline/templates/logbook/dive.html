@@ -45,7 +45,7 @@
       <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', dive.max_depth_m, 1) }}</span></div>
       <div class="box"><span class="label">Avg depth</span><span class="value big">{{ m.q('depth', dive.avg_depth_m, 1) }}</span></div>
       <div class="box"><span class="label">Bottom time</span><span class="value big">{{ sheet.minutes(dive.duration_s) }}</span></div>
-      <div class="box"><span class="label">Water temp</span><span class="value big">{{ m.q('temp', dive.min_temp_c) }}{% if dive.max_temp_c is not none and dive.max_temp_c != dive.min_temp_c %}<span class="sep">–</span>{{ m.q('temp', dive.max_temp_c) }}{% endif %}</span></div>
+      <div class="box"><span class="label">Water temp</span><span class="value big">{{ m.q_range('temp', dive.min_temp_c, dive.max_temp_c) }}</span></div>
       <div class="box"><span class="label">Surface interval</span><span class="value big">{% if surface_interval is not none %}<span id="surface-interval">{{ sheet.hm(surface_interval) }}</span>{% else %}—{% endif %}</span></div>
       <div class="box"><span class="label">Visibility</span><span class="value big">{{ m.field('visibility_m', 'depth', dive.visibility_m) }}</span></div>
     </section>
@@ -53,12 +53,12 @@
     <figure class="profile" id="profile" aria-label="Depth profile">
       <figcaption>
         <span class="label">Profile</span>
-        <span class="legend">
+        {% if samples %}<span class="legend">
           <span class="key key-depth">depth</span>
           <span class="key key-temp">temperature</span>
           <span class="key key-ndl">low NDL</span>
           <span class="key key-deco">deco</span>
-        </span>
+        </span>{% endif %}
       </figcaption>
       <div class="profile-chart" id="profile-chart">
         <p class="profile-empty">{% if samples %}The profile is drawn by JavaScript.{% else %}No profile samples for this dive.{% endif %}</p>
