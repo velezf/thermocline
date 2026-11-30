@@ -28,7 +28,7 @@
 .small { font-size: 12px; line-height: 1.45; }
 .map-canvas { position: absolute; inset: 0; background: var(--abyss); }
 
-.btn, .chip, .icon-btn {
+.btn, .chip, .icon-btn, .suggestion {
   font: inherit; color: var(--foam); cursor: pointer;
   border: 1px solid var(--hairline-strong); background: var(--hover);
   transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
@@ -293,3 +293,13 @@ select.field { appearance: auto; }
 .reef-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 11px; margin-top: 6px; color: var(--muted); }
 .reef-key { display: flex; align-items: center; gap: 6px; }
 .reef-key .swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px var(--abyss); }
+
+/* inbox: "Use a site" suggestions */
+.site-suggest { padding: 10px 16px 12px; border-bottom: 1px solid var(--hairline); }
+.site-suggest h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+.suggest-list { display: flex; flex-direction: column; gap: 6px; }
+.suggestion { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-align: left; padding: 8px 10px; border-radius: var(--radius); }
+.suggestion:hover { border-color: var(--accent); background: var(--accent-soft); }
+.suggestion.reason-day, .suggestion.reason-trip { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.suggest-name { font-weight: 600; font-size: 13px; }
+.suggest-why { font-size: 11px; color: var(--muted); white-space: nowrap; }
