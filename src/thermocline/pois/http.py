@@ -12,6 +12,7 @@ import requests
 
 USER_AGENT = "thermocline/0.1 (personal dive log)"
 DEFAULT_TIMEOUT = 90  # seconds; Overpass and SPARQL queries may take a while
+MAX_ERROR_CHARS = 300
 
 
 class SourceError(RuntimeError):
@@ -36,7 +37,11 @@ def request_json(session, method: str, url: str, *, headers: dict | None = None,
             **kw,
         )
     except requests.RequestException as exc:
-        raise SourceError(f"{host}: {exc}") from exc
+        # requests' messages can embed the whole query URL; keep reports readable.
+        message = str(exc)
+        if len(message) > MAX_ERROR_CHARS:
+            message = message[:MAX_ERROR_CHARS] + "..."
+        raise SourceError(f"{host}: {type(exc).__name__}: {message}") from exc
     if resp.status_code >= 400:
         snippet = " ".join((resp.text or "").split())[:200]
         raise SourceError(f"{host}: HTTP {resp.status_code} {snippet}".rstrip())
