@@ -17,3 +17,11 @@ test("totals over the visible rows", () => {
   assert.deepEqual(totals(rows), { dives: 3, bottom_s: 5400, deepest: rows[1] });
   assert.deepEqual(totals([]), { dives: 0, bottom_s: 0, deepest: null });
 });
+
+test("hm shows hours and minutes", async () => {
+  const { hm } = await import("../../../src/thermocline/static/js/logbook/list.js");
+  assert.equal(hm(7500), "2:05");
+  assert.equal(hm(59), "0:00");
+  assert.equal(hm(0), "0:00");
+  assert.equal(hm(360000), "100:00");
+});

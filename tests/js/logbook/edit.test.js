@@ -34,3 +34,17 @@ test("inputValue shows SI values in display units for editing", () => {
   assert.equal(inputValue("text", "Sam", "metric"), "Sam");
   assert.equal(inputValue("rating", 3, "metric"), "3");
 });
+
+test("display formats a stored SI value for its kind", async () => {
+  const { display } = await import("../../../src/thermocline/static/js/logbook/edit.js");
+  assert.equal(display("depth", "21.4", "imperial"), "70 ft"); // whole feet
+  assert.equal(display("depth", "21.4", "metric", 1), "21.4 m");
+  assert.equal(display("depth", 21.4, "metric"), "21.4 m");
+  assert.equal(display("temp", "26.5", "metric"), "27 °C");
+  assert.equal(display("temp", "27.1", "imperial", 1), "80.8 °F");
+  assert.equal(display("pressure", "200", "imperial"), "2901 psi");
+  assert.equal(display("weight", "4", "metric"), "4 kg");
+  assert.equal(display("knots", "0.5", "metric"), "1.0 kn");
+  assert.equal(display("depth", "", "metric"), "—");
+  assert.equal(display("depth", null, "metric"), "—");
+});

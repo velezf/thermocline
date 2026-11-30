@@ -211,7 +211,8 @@ def test_logbook_empty(client):
 
 def test_logbook_lists_newest_first_with_totals(client, day):
     body = page(client, "/logbook")
-    positions = [body.index(f'href="/dives/{day[k]}"') for k in ("later", "second", "first")]
+    rows = body[body.index("<tbody"):]
+    positions = [rows.index(f'href="/dives/{day[k]}"') for k in ("later", "second", "first")]
     assert positions == sorted(positions)
     assert "Salt Pier" in body
     assert body.count('class="needs-site"') == 1  # only the site-less dive
