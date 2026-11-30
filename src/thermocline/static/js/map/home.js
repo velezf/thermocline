@@ -8,6 +8,7 @@ import { geojsonBbox, padBbox } from "./geo.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, savedView, saveViewOnMove, WORLD_VIEW } from "./mapcore.js";
 import { createOcean } from "./ocean.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
+import { createReefZones, REEF_MINZOOM, reefLegend } from "./reefs.js";
 import { createShips } from "./ships.js";
 import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
@@ -30,6 +31,7 @@ onReady(map, () => {
   addIcons(map, t);
   const pois = setupPlaces();
   const sites = setupDives(pois);
+  setupReefs(); // after POIs/sites (it goes below them), before ocean rasters (they go below it)
   const ocean = createOcean(map, { section: section("ocean"), list: $("#ocean-layers"), timeBar: $("#time-bar"), notes });
   const panel = setupSitePanel(sites, ocean);
   ocean.load();
@@ -52,6 +54,30 @@ onReady(map, () => {
   loadBadge();
   window.thermocline = { map, sites, pois, ocean, panel }; // handy from the console
 });
+
+// --- Reef zones (Allen Coral Atlas) ---
+function setupReefs() {
+  const reefs = createReefZones(map, { visible: storage("reefZones", true) });
+  const hint = el("p", { class: "muted small" });
+  const legend = el("div", { class: "reef-legend", hidden: !reefs.visible },
+    reefLegend().map(({ label, color }) => el("span", { class: "reef-key" },
+      el("span", { class: "swatch", style: `background: ${color}` }), label)));
+  const box = el("input", { type: "checkbox", checked: reefs.visible, onchange: (e) => {
+    reefs.setVisible(e.target.checked);
+    store("reefZones", e.target.checked);
+    legend.hidden = !e.target.checked;
+  } });
+  const showHint = () => {
+    hint.textContent = map.getZoom() < REEF_MINZOOM
+      ? `Zoom in past ${REEF_MINZOOM} to see reef zones.`
+      : "Tropical reefs mapped at 5 m (Allen Coral Atlas).";
+  };
+  $("#reef-controls").replaceChildren(
+    el("label", { class: "toggle" }, box, el("span", { class: "name" }, "Reef zones")), hint, legend);
+  map.on("zoomend", showHint);
+  showHint();
+  return reefs;
+}
 
 function section(name) {
   return document.querySelector(`.layer-group[data-group="${name}"]`);

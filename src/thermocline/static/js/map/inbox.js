@@ -6,6 +6,7 @@ import { formatDay, formatTime, groupByDay } from "./dates.js";
 import { coords, diveStats, diveTitle, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, WORLD_VIEW } from "./mapcore.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
+import { createReefZones } from "./reefs.js";
 import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocus,
   splitSelection, toSummary } from "./placing.js";
 import { firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
@@ -482,6 +483,7 @@ onReady(map, async () => {
     onStatus: (s) => { if (s.state === "error" && s.permanent) $("#picker-hint").dataset.pois = "off"; },
   });
   sites = createSitesLayer(map, t, { onClick: (f) => sitePopup(f) });
+  createReefZones(map, { visible: true }); // reef outlines help place a pin (below sites and POIs)
 
   map.on("click", (e) => {
     const hits = map.queryRenderedFeatures(e.point, { layers: ["sites", "pois"].filter((id) => map.getLayer(id)) });
