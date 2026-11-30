@@ -1,6 +1,8 @@
 # 0016: Plain ES modules, no build step; one pinned MapLibre version and one basemap URL, owned by `thermocline.web`
 
-Status: proposed, 2026-11-29 (map-ui stream in progress; finalise at its merge)
+Status: proposed, 2026-11-29
+
+Map-ui stream in progress; finalise at its merge.
 
 ## Decision
 

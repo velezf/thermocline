@@ -1,7 +1,8 @@
 # 0014: Each dive's ocean conditions are captured once and kept fixed, with their sources
 
-Status: accepted, 2026-11-29 (contract and table on `main`; the implementation is in the
-ocean stream, in progress)
+Status: accepted, 2026-11-29
+
+Contract and table on `main`; the implementation is in the ocean stream, in progress.
 
 ## Decision
 
