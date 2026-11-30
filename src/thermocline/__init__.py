@@ -12,7 +12,7 @@ import importlib.util
 import os
 from pathlib import Path
 
-from flask import Flask
+from flask import Flask, request
 
 from . import db
 
@@ -69,6 +69,14 @@ def create_app(test_config: dict | None = None) -> Flask:
             continue
         module = importlib.import_module(name)
         module.init_app(app)
+
+    @app.errorhandler(404)
+    @app.errorhandler(405)
+    def http_error(err):
+        # API callers always get JSON (docs/api.md); pages keep Flask's HTML error.
+        if request.path.startswith("/api/"):
+            return {"error": err.description}, err.code
+        return err
 
     @app.get("/healthz")
     def healthz():
