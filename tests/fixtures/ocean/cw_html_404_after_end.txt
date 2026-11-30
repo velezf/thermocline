@@ -1,0 +1,483 @@
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr" class="h-100">
+  <meta http-equiv="content-type" content="text/html;charset=utf-8" />
+<head>
+    <meta charset="utf-8" />
+<meta name="description" content="Sorry, but you&#039;ve gone too deep.. The page you have requested cannot be found. Here are your options:" />
+<link rel="canonical" href="404.html" />
+<meta name="google" content="5gxhvM139sktf41kvrm-lvK0y6QWyd8F24tr5YbniWI" />
+<meta name="theme-color" content="#003087" />
+<meta name="Generator" content="Drupal 11 (https://www.drupal.org)" />
+<meta name="MobileOptimized" content="width" />
+<meta name="HandheldFriendly" content="true" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="sites/default/files/icon.png" type="image/png" />
+<link rel="alternate" hreflang="en" href="404.html" />
+
+    <title>404 | NOAA CoastWatch</title>
+    <link rel="stylesheet" media="all" href="sites/default/files/css/css_WQY7CigU0O57uCtzog14hJQScZ_38h_UnztFyb88vK434b2.css?delta=0&amp;language=en&amp;theme=coastwatch_bootstrap5&amp;include=eJxNjksOgzAMRC-UklXPgxxipVGdGGVMKZy-iI_KZqQ38xYTVA3WaHz6QGAX_lwYoMS4d1Uju0EJNpMNr_42JdFA8oAtkmvapMY-tmkk6WIm0bOq2gpJXtnx1zbzfUknOiwwLsebT-YZfs-uaJyEf6AWRHI" />
+<link rel="stylesheet" media="all" href="sites/default/files/css/css_AJwDSjWQV_Up4z2nOP7aMVWpZS7VcP2lVzHIFRhqZWY00e8.css?delta=1&amp;language=en&amp;theme=coastwatch_bootstrap5&amp;include=eJxNjksOgzAMRC-UklXPgxxipVGdGGVMKZy-iI_KZqQ38xYTVA3WaHz6QGAX_lwYoMS4d1Uju0EJNpMNr_42JdFA8oAtkmvapMY-tmkk6WIm0bOq2gpJXtnx1zbzfUknOiwwLsebT-YZfs-uaJyEf6AWRHI" />
+
+    
+  </head>
+  <body class="page-route-entity-node-canonical path-node page-node-type-page   d-flex flex-column h-100">
+        <div class="visually-hidden-focusable skip-link p-3 container">
+      <a href="#main-content" class="p-2">
+        Skip to main content
+      </a>
+    </div>
+    
+      <div class="dialog-off-canvas-main-canvas d-flex flex-column h-100" data-off-canvas-main-canvas>
+    
+
+<header role="banner">
+    <div class="region region-header">
+    <div id="block-coastwatch-bootstrap5-unitedstatesgovernmentbanner" class="settings-tray-editable block block-block-content block-block-contenteedc3690-a6ee-4881-861d-7408f18459c6" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="accordion accordion-flush" id="accordionOfficialGovernmentWebsite" align="center"><div class="accordion-item"><div class="container"><div class="row align-items-center"><div class="col"><img src="sites/default/files/inline-images/flag-icon.png" data-entity-uuid="1cd7cc8c-5a06-4f61-86a3-d992e1f0d0b1" data-entity-type="file" id="usa-flag-icon" width="26" height="18" alt="usa-flag" loading="lazy">An official website of the United States government</div><div class="col accordion-header" id="flush-headingOne"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#flush-collapseOne" aria-expanded="false" aria-controls="flush-collapseOne">
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            Here's how you know
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          </button></div></div></div></div><div class="accordion-collapse collapse" id="flush-collapseOne" aria-labelledby="flush-headingOne" data-bs-parent="#accordionOfficialGovernmentWebsite"><div class="accordion-body"><div class="container"><div class="row row-cols-1 row-cols-md-1 row-cols-lg-2 align-items-center"><div class="col"><strong>Official websites use .gov</strong> <img src="sites/default/files/inline-images/gov-icon.png" data-entity-uuid="997db9bf-e1c3-405b-9ae4-076af1f7b00d" data-entity-type="file" alt="Government Website Icon" width="54" height="54" loading="lazy"><br>A <strong>.gov</strong> website belongs to an official government organization in the United States.<br>&nbsp;</div><div class="col"><strong>Secure .gov websites use HTTPS</strong> <img src="sites/default/files/inline-images/secure-icon.png" data-entity-uuid="ec13d330-4e95-4555-8bc4-a71a13402097" data-entity-type="file" alt="Secure Website Icon" width="54" height="54" loading="lazy"><br>A <strong>lock</strong> ? or <strong>https:// </strong>means youâve safely connected to the .gov website. Share sensitive information only on official, secure websites..</div></div></div></div></div></div></div>
+      
+  </div>
+
+  </div>
+
+
+    <nav class="navbar navbar-expand-lg navbar-light text-dark ">
+    <div class="container d-flex">
+        <div class="region region-nav-branding">
+    <div id="block-coastwatch-bootstrap5-branding" class="settings-tray-editable block block-system block-system-branding-block" data-drupal-settingstray="editable">
+  
+    
+  <div class="navbar-brand d-flex align-items-center">
+
+    <a href="index.html" title="Home" rel="home" class="site-logo d-block">
+    <img src="sites/default/files/NOAA-LogoLockuphorizontal_2.png" alt="Home" fetchpriority="high" />
+  </a>
+  
+  <div>
+    
+      </div>
+</div>
+</div>
+
+  </div>
+
+
+              <button class="navbar-toggler collapsed" type="button" data-bs-toggle="collapse"
+                data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"
+                aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse justify-content-md-end" id="navbarSupportedContent">
+            <div class="region region-nav-main">
+    <nav role="navigation" aria-labelledby="block-coastwatch-bootstrap5-main-navigation-menu" id="block-coastwatch-bootstrap5-main-navigation" class="settings-tray-editable" data-drupal-settingstray="editable">
+            
+  <h2 class="visually-hidden" id="block-coastwatch-bootstrap5-main-navigation-menu">Main navigation</h2>
+  
+
+        
+            <ul data-block="nav_main" class="navbar-nav justify-content-end flex-wrap nav-level-0">
+                    <li class="nav-item">
+          <a href="index.html" class="nav-link" data-drupal-link-system-path="&lt;front&gt;">Home</a>
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu Find Data" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">Find Data</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="products.html" title="Link to view of CoastWatch Product Listing Search" class="dropdown-item" data-drupal-link-system-path="products">Product Search Tool</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://coastwatch.noaa.gov/cw_html/cwViewer.html" title="Link to the CoastWatch Data Portal" class="dropdown-item">CoastWatch Data Portal</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu Data Tools" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">Data Tools</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="data-access-tools.html" title="Link to Data Access Tools" class="dropdown-item" data-drupal-link-system-path="data-access-tools">Data Access Tools</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="data-access-tools/coastwatch-utilities.html" title="Link to CoastWatch Utilities Software" class="dropdown-item" data-drupal-link-system-path="node/124">CoastWatch Utilities</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://coastwatch.noaa.gov/cw_html/cwViewer.html" title="Direct Link to CoastWatch Data Portal" class="dropdown-item">CoastWatch Data Portal</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="data-monitors.html" title="Link to Data Monitor Search Tool" class="dropdown-item" data-drupal-link-system-path="data-monitors">Data Monitors</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu Education" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">Education</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="https://vlab.noaa.gov/web/coastwatch" title="Link to CoastWatch User Forums" class="dropdown-item">User Forums</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://coastwatch-training.github.io/" title="Link to CoastWatch Training Portal" class="dropdown-item">Training Portal</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="training-courses.html" title="Link to CoastWatch Training Course Listing" class="dropdown-item" data-drupal-link-system-path="training-courses">Training Courses</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="user-stories.html" title="Link to CoastWatch User Stories" class="dropdown-item" data-drupal-link-system-path="user-stories">User Stories</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+                    <li class="nav-item">
+          <a href="news.html" title="Link to CoastWatch News" class="nav-link" data-drupal-link-system-path="news">News</a>
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu Nodes" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">Nodes</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="about/coastwatch-nodes.html" title="Link to explore all of the CoastWatch Nodes" class="dropdown-item" data-drupal-link-system-path="about/coastwatch-nodes">Explore All CoastWatch Nodes</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="http://cwcaribbean.aoml.noaa.gov/" title="Link to the Atlantic / Caribbean / Gulf of America Node website" class="dropdown-item">Atlantic / Caribbean / Gulf of America</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://oceanwatch.pifsc.noaa.gov/index.html" title="Link to the Pacific Node website" class="dropdown-item">Central Pacific</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://coastwatch.glerl.noaa.gov/" title="Link to the Great Lakes Node website" class="dropdown-item">Great Lakes</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://eastcoast.coastwatch.noaa.gov/" title="Link to the East Coast Node website" class="dropdown-item">U.S. East Coast</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://coastwatch.pfeg.noaa.gov/index.html" title="Link to the West Coast Node website" class="dropdown-item">U.S. West Coast</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="https://polarwatch.noaa.gov/" title="Link to the PolarWatch Node website" class="dropdown-item">PolarWatch</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="about/coastwatch-nodes/water-prediction-node.html" title="Link to Water Prediction Node" class="dropdown-item" data-drupal-link-system-path="node/126">Water Prediction Node</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu Partners" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">Partners</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="products/ocean-color-radiances-moby-field-observations.html" title="Link to Marine Optical BuoY (MOBY) data" class="dropdown-item" data-drupal-link-system-path="node/32">Marine Optical BuoY (MOBY)</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="partners/noccg.html" title="Link to NOAA Ocean Color Coordinating Group (NOCCG) website" class="dropdown-item" data-drupal-link-system-path="node/202">NOCCG</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="partners/noaanesdisstar-satellite-oceanography-and-climatology-division-science-teams.html" title="Link to Information on Science Teams" class="dropdown-item" data-drupal-link-system-path="node/117">Science Teams</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+                    <li class="nav-item dropdown">
+          <span title="Expand menu About Us" class="nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">About Us</span>
+                  <ul data-block="nav_main" class="dropdown-menu nav-level-1">
+                    <li class="nav-item">
+          <a href="about/contact-us.html" title="Link to Contact Us page" class="dropdown-item" data-drupal-link-system-path="node/289">Contact Us</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="about/noaa-coastwatch-program.html" title="Link to CoastWatch Program About Us Page" class="dropdown-item" data-drupal-link-system-path="node/13">CoastWatch Program</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="sites/default/files/brochures/CoastWatch_Brochure.pdf" title="Link to CoastWatch Brochure (PDF) " class="dropdown-item">Brochure (PDF)</a>
+      </li>
+
+                    <li class="nav-item">
+          <a href="about/annual-meetings.html" title="Link to CoastWatch Annual Meetings" class="dropdown-item" data-drupal-link-system-path="about/annual-meetings">Annual Meetings</a>
+      </li>
+
+        </ul>
+  
+      </li>
+
+        </ul>
+  
+
+
+
+  </nav>
+
+  </div>
+
+            <div class="region region-nav-additional">
+    <div id="block-coastwatch-bootstrap5-gsasearch" class="settings-tray-editable block block-block-content block-block-contentc467aa98-3351-4eed-ab17-0f9004bef734" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><form action="https://search.noaa.gov/search" class="search-block-form" method="get" target="_blank"><input id="hiddeninput" name="v:project" type="hidden" value="firstgov" />
+
+
+<div class="input-group">
+<div class="form-check form-check-inline"><input checked="x" class="form-check-input" id="CoastWatch" name="affiliate" type="radio" value="coastwatch.noaa.gov" /> <label class="form-check-label">CoastWatch</label></div>
+
+<div class="form-check form-check-inline"><input class="form-check-input" id="NOAA" name="affiliate" type="radio" value="noaa.gov" /> <label class="form-check-label">NOAA</label></div>
+</div>
+<div class="input-group"><input class="form-control border-primary border-2" id="cw_search" name="query" onblur="if (this.value==&amp; quot;&quot;) this.value=&amp; quot;Search&quot;;" onfocus="if (this.value==&amp; quot;Search&quot;) this.value=&amp; quot;&quot;;" placeholder="Search Website" search="" size="18" style="text-align:center; type=" /><button class="btn btn-primary" type="submit">Submit</button></div>
+</form>
+</div>
+      
+  </div>
+<nav role="navigation" aria-labelledby="block-coastwatch-bootstrap5-account-menu-menu" id="block-coastwatch-bootstrap5-account-menu" class="settings-tray-editable" data-drupal-settingstray="editable">
+            
+  <h2 class="visually-hidden" id="block-coastwatch-bootstrap5-account-menu-menu">User account menu</h2>
+  
+
+        
+              <ul data-block="nav_additional" class="nav navbar-nav">
+                    <li class="nav-item">
+        
+              </li>
+        </ul>
+  
+
+
+  </nav>
+
+  </div>
+
+        </div>
+          </div>
+  </nav>
+  
+</header>
+
+<main role="main">
+  <a id="main-content" tabindex="-1"></a>
+  
+  
+  
+
+  <div class="container">
+            <div class="region region-breadcrumb">
+    <div id="block-coastwatch-bootstrap5-breadcrumbs" class="settings-tray-editable block block-system block-system-breadcrumb-block" data-drupal-settingstray="editable">
+  
+    
+        <nav aria-label="breadcrumb">
+    <h2 id="system-breadcrumb" class="visually-hidden">Breadcrumb</h2>
+    <ol class="breadcrumb">
+          <li class="breadcrumb-item">
+                  <a href="index.html">Home</a>
+              </li>
+        </ol>
+  </nav>
+
+  </div>
+
+  </div>
+
+        <div class="row g-0">
+            <div class="order-1 order-lg-2 col-12 col-lg-9">
+          <div class="region region-content">
+    <div id="block-coastwatch-bootstrap5-page-title" class="block block-core block-page-title-block">
+  
+    
+      
+<h1><span class="field field--name-title field--type-string field--label-hidden">404</span>
+</h1>
+
+
+  </div>
+<div data-drupal-messages-fallback class="hidden"></div>
+<div id="block-coastwatch-bootstrap5-content" class="block block-system block-system-main-block">
+  
+    
+      
+<article class="node node--type-page node--view-mode-full">
+
+  
+    
+
+  
+  <div class="node__content">
+    
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><p>Sorry, but you've gone too deep..&nbsp;</p><p id="missingURLMessage">The page you have requested cannot be found.&nbsp;</p><p>Here are your options:&nbsp;</p><ul><li data-list-item-id="e7296ab3a5d8c10f64c5fcf8e255178f2">Use the 'Search' box (upper right corner of this page) and manually look up your intended webpage.&nbsp;</li><li data-list-item-id="e7d562b11d4c987ace51a3ed426a82eb2">Wait 30 seconds and get redirected to the NOAA CoastWatch homepage. From there, you can navigate our menus and search for your objective.</li><li data-list-item-id="e505558029894c0279dcfbea538cd14a1">Contact the <a href="about/contact-us.html">CoastWatch Help Desk</a> if you think you have reached this page due to an error on our end.&nbsp;</li></ul><img src="sites/default/files/inline-images/pexels-berend-1452701_0.jpg" data-entity-uuid="0e8f6a70-9756-4245-9b76-f8a627d38903" data-entity-type="file" alt="photo of under the ocean looking up towards the light" width="771" height="433" class="align-left" loading="lazy"><script type="text/javascript">
+  
+  //-- Update error message with URL --//
+ const currentURL = window.location.href;
+const missingURLMessage = document.getElementById("missingURLMessage");
+missingURLMessage.textContent = currentURL + " could not be found. ";
+  
+  //-- Automatic Redirect to Homepage --//
+  // 10000 milliseconds = 10 seconds
+  setTimeout(function() {
+    window.location.href = "index.html";
+  }, 30000);
+</script></div>
+      
+  </div>
+
+</article>
+
+  </div>
+
+  </div>
+
+      </div>
+              <div class="order-3 col-12 col-lg-3">
+            <div class="region region-sidebar-second">
+    <div id="block-coastwatch-bootstrap5-helpdesk-2" class="settings-tray-editable block block-block-content block-block-content0232de31-6ce9-403b-afb7-af89eb2ef388" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="help-desk-sidebar card bg-primary border border-primary border-2 mb-3"><div class="card-header text-white"><a class="text-white" href="about/contact-us.html" title="Help Desk">Help Desk</a></div><ul class="list-group list-group-flush"><li class="list-group-item bg-light">Email:&nbsp;<a href="mailto:coastwatch.info@noaa.gov?subject=Help%20Desk%20Request" title="Email the CoastWatch Helpdesk">coastwatch.info@noaa.gov</a></li><li class="list-group-item bg-white">Phone:&nbsp;<a href="tel:3016833335" title="Call the CoastWatch Help Desk">+1 (301) 683-3335</a></li><li class="list-group-item bg-light">Explore <a href="https://vlab.noaa.gov/web/coastwatch" title="Explore the CoastWatch Forums">User Forums</a></li></ul><div class="sidebar-card-footer card-footer bg-secondary border border-primary text-white"><a class="sidebar-button btn btn-light" href="about/contact-us.html" title="Link to CoastWatch Help Desk">More Information</a></div></div></div>
+      
+  </div>
+<div id="block-coastwatch-bootstrap5-views-block-coastwatch-news-block-1" class="settings-tray-editable views-element-container block block-views block-views-blockcoastwatch-news--block-1" data-drupal-settingstray="editable">
+  
+    
+      <div data-block="sidebar_second"><div class="news-feed-block view view-coastwatch-news- view-id-coastwatch_news_ view-display-id-block_1 js-view-dom-id-e2f658e56265bdaaa346cbc6f527cfeed48e6046be26b5a7c722da453dd7f20f">
+  
+    
+      <div class="view-header">
+      <div class="news-feed card card-header bg-primary border border-primary border-2 border-bottom-1 "><a class="text-white" href="news.html">Recent News</a></div>
+    </div>
+      
+      <div class="view-content">
+      <table class="table table-striped views-table views-view-table cols-0">
+      <tbody>
+          <tr>
+                                                                                        <td class="views-field views-field-field-article-date is-active">2026-10-28          </td>
+                                                                                        <td class="views-field views-field-title"><a href="news/2026-10-28/transitioning-s-npp-ocean-color-sst-and-ice-products.html" hreflang="en">Transitioning from S-NPP Ocean Color, SST and Ice Products</a>          </td>
+              </tr>
+          <tr>
+                                                                                        <td class="views-field views-field-field-article-date is-active">2026-10-27          </td>
+                                                                                        <td class="views-field views-field-title"><a href="news/2026-10-27/newsletter-2026-october-issue-oceanographic-data-systems-updates.html" hreflang="en">Newsletter - 2026, October Issue - Oceanographic Data &amp; Systems Updates</a>          </td>
+              </tr>
+          <tr>
+                                                                                        <td class="views-field views-field-field-article-date is-active">2026-10-22          </td>
+                                                                                        <td class="views-field views-field-title"><a href="news/2026-10-22/technical-issues-affecting-product-and-services.html" hreflang="en">Technical Issues affecting Product and Services </a>          </td>
+              </tr>
+          <tr>
+                                                                                        <td class="views-field views-field-field-article-date is-active">2026-10-01          </td>
+                                                                                        <td class="views-field views-field-title"><a href="news/2026-10-01/cessation-suomi-national-polar-orbiting-partnership-s-npp-data-update-1.html" hreflang="en">Cessation of Suomi National Polar-orbiting Partnership (S-NPP) data - Update #1</a>          </td>
+              </tr>
+      </tbody>
+</table>
+
+    </div>
+  
+            <div class="view-footer">
+      <div class="sidebar-card-footer card-footer bg-secondary border border-primary border-2 border-top-1 text-white"><a class="sidebar-button btn btn-light" href="https://forms.gle/9vcKMq4PsdZZVdaZ6" title="Link to more news articles">Sign-up</a> for our emailed updates</div>
+    </div>
+    </div>
+</div>
+
+  </div>
+<div id="block-coastwatch-bootstrap5-noaacoastwatchbadge-2" class="settings-tray-editable block block-block-content block-block-content0808ead8-436e-4334-bbd8-6d218d868702" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><img alt="NOAA CoastWatch Badge" data-entity-type="file" data-entity-uuid="c14aa867-a458-4a97-af73-5a80a306ab36" height="108" src="sites/default/files/inline-images/CoastWatch_Logo_0.png" width="113" class="align-center" loading="lazy">
+<p>&nbsp;</p>
+</div>
+      
+  </div>
+
+  </div>
+
+        </div>
+          </div>
+  </div>
+
+</main>
+
+<footer role="contentinfo" class="mt-auto   footer-light text-dark ">
+  <div class="container">
+      <div class="region region-footer">
+    <div id="block-coastwatch-bootstrap5-footermenu" class="settings-tray-editable block block-block-content block-block-contentec52658b-fbe6-45ee-97af-1593872496b6" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="container"><div class="row"><div class="col"><ul class="nav"><li class="nav-item"><a class="nav-link" href="about/noaa-coastwatch-program.html" title="Link to About Us">About Us</a></li><li class="nav-item"><a class="nav-link" href="about/contact-us.html" title="Contact CoastWatch">Contact Us</a></li><li class="nav-item"><a class="nav-link" href="website-survey.html" title="Link to Customer Survey">Customer Survey</a></li><li class="nav-item"><a class="nav-link" href="https://www.star.nesdis.noaa.gov/star/productdisclaimer.php" title="Link to NOAA&apos;s Disclaimer">Disclaimer</a></li><li class="nav-item"><a class="nav-link" href="https://www.noaa.gov/protecting-your-privacy" title="Link to NOAA&apos;s Privacy Policy">Privacy</a></li><li class="nav-item"><a class="nav-link" href="https://www.noaa.gov/office-of-chief-information-officer/it-policy-oversight/information-quality" title="Link to NOAA&apos;s Information Quality Policy">Information Quality</a></li><li class="nav-item"><a class="nav-link" href="https://www.noaa.gov/information-technology/foia" title="Link to Freedom of Information Act (FOIA)">FOIA</a></li><li class="nav-item"><a class="nav-link" href="accessibility.html" title="Link to NOAA&apos;s Accessibility Policy">Accessibility</a></li><li class="nav-item"><a class="nav-link" href="https://www.noaa.gov/civil-rights" title="Link to EEO &amp; Diversity Policy">EEO</a></li></ul></div><div class="col"><ul class="nav"><li class="nav-item"><a class="nav-link" href="https://usa.gov/" title="Link to the United States Government&apos;s Website">United States Government</a></li><li class="nav-item"><a class="nav-link" href="https://www.commerce.gov/" title="Link to the United States Department of Commerce&apos;s Website">United States Department of Commerce</a></li><li class="nav-item"><a class="nav-link" href="https://www.noaa.gov/" title="Link to the National Oceanic and Atmospheric Administration&apos;s website">National Oceanic and Atmospheric Administration</a></li><li class="nav-item"><a class="nav-link" href="https://www.nesdis.noaa.gov/" title="Link to the National Environmental Satellite, Data, and Information Service&apos;s website">National Environmental Satellite, Data, and Information Service</a></li><li class="nav-item"><a class="nav-link" href="https://www.star.nesdis.noaa.gov/" title="Link to the Center for Satellite Applications And Research&apos;s Website">Center for Satellite Applications And Research</a></li></ul></div></div></div></div>
+      
+  </div>
+<div id="block-coastwatch-bootstrap5-organizationbranding" class="settings-tray-editable block block-block-content block-block-contentaa0c4a1e-e39a-4c23-8239-f64f2127b97a" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="container"><div class="row"><div class="col"><a href="https://www.commerce.gov/"><img src="sites/default/files/inline-images/DOC_Logo_Small_0.png" data-entity-uuid="4f13adf0-6465-44a4-99d6-a73dc7e12085" data-entity-type="file" alt="United States Department of Commerce Seal" width="116" height="116" class="align-left" loading="lazy"></a></div><div class="col"><a href="https://www.noaa.gov/"><img src="sites/default/files/inline-images/NOAA_Logo_Text_Small.png" data-entity-uuid="5021586d-efa4-4209-af3c-6ac70d59befa" data-entity-type="file" alt="NOAA Emblem" width="116" height="116" class="align-right" loading="lazy"></a></div></div></div></div>
+      
+  </div>
+<div id="block-coastwatch-bootstrap5-websiteowner" class="settings-tray-editable block block-block-content block-block-content3c8a6b8a-6c58-4173-9ed9-7e614c3c6233" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="container"><h6 class="text-center website-owner">Website Owner: <a href="https://www.star.nesdis.noaa.gov/star/socd_index.php" title="Link to the Satellite Oceanography And Climatology Division&apos;s website">NESDIS STAR SOCD</a></h6></div></div>
+      
+  </div>
+<div id="block-coastwatch-bootstrap5-backtotopbutton" class="settings-tray-editable block block-block-content block-block-content95893c29-ce27-435c-bebd-7c872e92ce31" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><div class="container d-flex align-items-center justify-content-center" id="ctn-back-to-top"><div class="row"><div class="col"><button class="btn btn-danger btn-floating btn-lg border-3 border-dark" id="btn-back-to-top" type="button">â Back To Top â</button></div></div></div></div>
+      
+  </div>
+<div id="block-coastwatch-bootstrap5-googleanalyticssiteimproveanddap" class="settings-tray-editable block block-block-content block-block-content5e0dacdf-e0a4-4e6e-8241-fefaa7bbb5b8" data-drupal-settingstray="editable">
+  
+    
+      
+            <div class="clearfix text-formatted field field--name-body field--type-text-with-summary field--label-hidden field__item"><!-- NOAA GA4 --><script async src="https://www.googletagmanager.com/gtag/js?id=G-M9J7H7L2LN"></script><script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-M9J7H7L2LN');
+</script><!-- NOAA DAP --><script async src="https://dap.digitalgov.gov/Universal-Federated-Analytics-Min.js?agency=DOC&subagency=NOAA" id="_fed_an_ua_tag"></script><!-- NOAA SiteImprove script --><script src="https://siteimproveanalytics.com/js/siteanalyze_6294131.js" async=""></script></div>
+      
+  </div>
+
+  </div>
+
+  </div>
+</footer>
+
+  </div>
+
+    
+    <script type="application/json" data-drupal-selector="drupal-settings-json">{"path":{"baseUrl":"\/","pathPrefix":"","currentPath":"node\/359","currentPathIsAdmin":false,"isFront":false,"currentLanguage":"en"},"pluralDelimiter":"\u0003","suppressDeprecationErrors":true,"external_link_popup":{"whitelist":"commerce.gov\r\nnoaa.gov\r\nweather.gov","width":"568px","popups":[{"id":"umd_canvas","name":"UMD Canvas","status":true,"weight":null,"close":false,"title":"You Are Now Leaving NOAA","body":"\u003Cp\u003EDo you want to leave our website to go to our partner at the University of Maryland?\u003C\/p\u003E","labelyes":"Proceed","labelno":"Cancel","domains":"umd.instructure.com","target":"_blank"},{"id":"default","name":"Default","status":true,"weight":10,"close":true,"title":"You Are Now Leaving This Site","body":"\u003Cp\u003EWould you like to leave this website? This link does not constitute an endorsement of any information, product, or service on the external site.\u003C\/p\u003E\n","labelyes":"Yes","labelno":"No","domains":"*","target":"_blank"}]},"data":{"extlink":{"extTarget":true,"extTargetAppendNewWindowDisplay":true,"extTargetAppendNewWindowLabel":"(opens in a new window)","extTargetNoOverride":false,"extNofollow":true,"extTitleNoOverride":false,"extNoreferrer":true,"extFollowNoOverride":false,"extClass":"ext","extLabel":"(link is external)","extImgClass":true,"extSubdomains":true,"extExclude":"","extInclude":"","extCssExclude":"","extCssInclude":"","extCssExplicit":"","extAlert":false,"extAlertText":"This link will take you to an external web site. We are not responsible for their content.","extHideIcons":false,"mailtoClass":"mailto","telClass":"0","mailtoLabel":"(link sends email)","telLabel":"(link is a phone number)","extUseFontAwesome":false,"extIconPlacement":"append","extPreventOrphan":false,"extFaLinkClasses":"fa fa-external-link","extFaMailtoClasses":"fa fa-envelope-o","extAdditionalLinkClasses":"","extAdditionalMailtoClasses":"","extAdditionalTelClasses":"","extFaTelClasses":"fa fa-phone","allowedDomains":["www.commerce.gov","www.noaa.gov","www.weather.gov"],"extExcludeNoreferrer":""}},"user":{"uid":0,"permissionsHash":"5c6eb997b619d195650a6b6c3410d976e21c35887d115dfa7ec0acd72c04d1e9"}}</script>
+<script src="core/assets/vendor/jquery/jquery.min1fc6.js?v=4.0.0"></script>
+<script src="sites/default/files/js/js_jGZTiSaXI5fvth__yiRVHYYe4qwpN53LEHb6H9pXBIU59f8.js?scope=footer&amp;delta=1&amp;language=en&amp;theme=coastwatch_bootstrap5&amp;include=eJw9iV0KwCAIgC-05tPOE0YyKklRgx1_BGNv308RCQ9DvaD8mLonxiCPg54gm8iZ2xxZRZdCbchy77UjVFuKfH76Ahp0H_c"></script>
+
+  </body>
+</html>

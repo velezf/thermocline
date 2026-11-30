@@ -76,5 +76,11 @@
     "status": 200,
     "file": "waves.json",
     "recorded": "HANDWRITTEN 2026-11-30: NWW3_Global_Best redirects (302) to pae-paha.pacioos.hawaii.edu/erddap/griddap/ww3_global, which this workspace cannot reach. Columns/units copied from the live dataset info page; values invented."
+  },
+  "cw_html_404_after_end": {
+    "url": "https://coastwatch.noaa.gov/erddap/griddap/noaacrwdhwDaily.json?degree_heating_week%5B(2026-11-28T00:00:00Z):1:(2026-11-30T23:59:59Z)%5D%5B(24.9):1:(25.1)%5D%5B(-80.4):1:(-80.2)%5D",
+    "status": 404,
+    "file": "cw_html_404_after_end.txt",
+    "recorded": "2026-11-30"
   }
 }

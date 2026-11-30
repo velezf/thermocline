@@ -192,3 +192,30 @@ def test_connection_failure_is_a_fetch_error():
     session = FakeSession({"jplMURSST41": requests.ConnectionError("boom")})
     with pytest.raises(FetchError, match="boom"):
         point_value(session, MUR, 25.0, -80.3, DAY)
+
+
+CRW_DHW = GridSource(
+    dataset="noaacrwdhwDaily",
+    variables=("degree_heating_week",),
+    server="https://coastwatch.noaa.gov/erddap",
+    resolution=0.05,
+    start=date(1985, 3, 25),
+    cells=2,
+    days=1,
+)
+
+
+def test_html_404_near_today_is_retried_up_to_last():
+    # coastwatch.noaa.gov hides ERDDAP's error text behind an HTML 404 page, so a
+    # window past the newest day cannot be recognised from the message.
+    session = FakeSession({"noaacrwdhwDaily": ["cw_html_404_after_end", "dhw"]})
+    point_value(session, CRW_DHW, 25.0, -80.3, date(2026, 11, 28), today=date(2026, 11, 29))
+    assert len(session.calls) == 2
+    assert ":1:last%5D" in session.calls[1]
+
+
+def test_html_404_for_an_old_date_is_not_retried():
+    session = FakeSession({"noaacrwdhwDaily": "cw_html_404_after_end"})
+    with pytest.raises(NoData, match="HTML error page"):
+        point_value(session, CRW_DHW, 25.0, -80.3, DAY, today=date(2026, 11, 29))
+    assert len(session.calls) == 1
