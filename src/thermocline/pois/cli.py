@@ -7,7 +7,6 @@ from flask.cli import with_appcontext
 
 from ..db import get_db
 from . import fetch
-from .bbox import BboxError
 
 
 @click.command("fetch-pois")
@@ -24,7 +23,7 @@ def fetch_pois_command(raw_bbox: str, sources: tuple[str, ...]) -> None:
     """Fetch points of interest in BBOX from open data into the local table."""
     try:
         bbox, names = fetch.validate(raw_bbox, list(sources) or None)
-    except BboxError as exc:
+    except fetch.InvalidRequest as exc:
         raise click.BadParameter(str(exc), param_hint="--bbox") from exc
     try:
         fetched, errors = fetch.run(get_db(), bbox, names)

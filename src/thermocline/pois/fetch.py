@@ -19,18 +19,25 @@ class NetworkDisabled(RuntimeError):
     pass
 
 
+class InvalidRequest(ValueError):
+    """The bbox or source list is unusable; nothing was fetched."""
+
+
 def validate(raw_bbox, sources: Sequence[str] | None) -> tuple[Bbox, list[str]]:
-    """Check the request before any network call. Raises ``BboxError`` (a ValueError)."""
-    bbox = parse_bbox(raw_bbox, allow_antimeridian=False)
+    """Check the request before any network call. Raises ``InvalidRequest``."""
     if sources is None:
         sources = list(SOURCES)
     if isinstance(sources, str) or not all(isinstance(s, str) for s in sources):
-        raise BboxError("sources must be a list of source names")
+        raise InvalidRequest("sources must be a list of source names")
     unknown = sorted(set(sources) - set(SOURCES))
     if unknown:
-        raise BboxError(f"unknown sources: {', '.join(unknown)}")
-    if "osm" in sources:
-        osm.check_bbox(bbox)
+        raise InvalidRequest(f"unknown sources: {', '.join(unknown)}")
+    try:
+        bbox = parse_bbox(raw_bbox, allow_antimeridian=False)
+        if "osm" in sources:
+            osm.check_bbox(bbox)
+    except BboxError as exc:
+        raise InvalidRequest(str(exc)) from exc
     return bbox, list(dict.fromkeys(sources))
 
 

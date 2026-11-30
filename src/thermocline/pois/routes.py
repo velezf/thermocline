@@ -48,7 +48,7 @@ def fetch_pois():
         return _error("bbox must be a list [w, s, e, n]", 400)
     try:
         bbox, sources = fetch.validate(raw_bbox, body.get("sources"))
-    except BboxError as exc:
+    except fetch.InvalidRequest as exc:
         return _error(str(exc), 400)
 
     fetched, errors = fetch.run(get_db(), bbox, sources)
