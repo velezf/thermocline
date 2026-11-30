@@ -32,7 +32,7 @@
             data-search="{{ [d.dive_number, d.site_name, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags]|select|join(' | ') }}">
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
-          <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
+          <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dive={{ d.id }}" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
           <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
           <td class="num">{{ sheet.minutes(d.duration_s) }}</td>
           <td class="num">{{ m.q('temp', d.min_temp_c) }}</td>

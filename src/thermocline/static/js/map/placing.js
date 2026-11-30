@@ -1,5 +1,6 @@
 // Decisions for placing dives on a site in the inbox (POST /api/dives/<id>/site and
 // /api/dives/site-bulk, docs/api.md).
+import { dayOf } from "./dates.js";
 import { distanceLabel } from "./format.js";
 
 // Turn the server's answer into what the UI should do next.
@@ -46,4 +47,33 @@ export function nextSelection(order, removed) {
   for (let i = lastIdx + 1; i < order.length; i++) if (!gone.has(order[i])) return order[i];
   for (let i = lastIdx - 1; i >= 0; i--) if (!gone.has(order[i])) return order[i];
   return null;
+}
+
+// --- /inbox?dive=<id>: the picker focused on one dive (docs/api.md, Pages) ---
+
+// The focused dive id from the page's query string, or null.
+export function parseFocus(search) {
+  const raw = new URLSearchParams(search).get("dive");
+  return raw != null && /^[1-9]\d*$/.test(raw) ? Number(raw) : null;
+}
+
+// A Dive (GET /api/dives/<id>) as a DiveSummary, the shape the inbox list draws.
+export function toSummary(dive) {
+  const site = dive.site ?? null;
+  return {
+    id: dive.id, dive_number: dive.dive_number ?? null, start_local: dive.start_local ?? null,
+    duration_s: dive.duration_s ?? null, max_depth_m: dive.max_depth_m ?? null,
+    min_temp_c: dive.min_temp_c ?? null, site_id: dive.site_id ?? null,
+    site_name: site?.name ?? null, lat: site?.lat ?? null, lon: site?.lon ?? null,
+  };
+}
+
+// The dives the focused picker lists: the target plus that day's other dives at the same
+// site (or that day's other unplaced dives), oldest first, so a whole day can move at once.
+export function focusDives(target, pool) {
+  const day = dayOf(target.start_local);
+  const site = target.site_id ?? null;
+  const same = (pool ?? []).filter((d) => dayOf(d.start_local) === day && (d.site_id ?? null) === site);
+  if (!same.some((d) => d.id === target.id)) same.push(target);
+  return same.sort((a, b) => (a.start_local < b.start_local ? -1 : a.start_local > b.start_local ? 1 : a.id - b.id));
 }
