@@ -3,7 +3,7 @@
 The single authority for HTTP routes, JSON shapes, and CLI commands. Each route is owned
 by one feature package (the **Owner** column); other packages call it but never define it.
 Storage units are SI (see the header of `src/thermocline/schema.sql`); every JSON field
-here uses the same SI names (`depth_m`, `temp_c`, ...). Display conversion happens only in
+here uses the same SI names (`depth_m`, `temp_c`, ...). One exception: AIS speeds are `sog_kn` (knots, as AIS reports them; ADR 0004). Display conversion happens only in
 the browser, in `static/js/units.js`.
 
 Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that needs the
@@ -43,7 +43,8 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 
 ## Pages — owner `thermocline.web`
 
-`GET /` map (the home screen), `GET /inbox` site inbox and picker.
+`GET /` map (the home screen), `GET /inbox` site inbox and picker. Deep link:
+`/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
 
 ## Ocean layers and conditions — owner `thermocline.ocean`
 
@@ -51,7 +52,7 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 |---|---|
 | `GET /api/layers?date=YYYY-MM-DD` | → `[Layer]` for that date (default: latest available). `Layer` = `{id, name, group, type: "raster", tiles: [url template], tileSize, minzoom, maxzoom, attribution, opacity, time: "daily"|"6-hourly"|null, date, legend: {unit, min, max, colors: [..]} | null, default_on}` |
 | `GET /api/conditions?lat=&lon=&date=YYYY-MM-DD` | → `Conditions` computed now, not stored. |
-| `POST /api/dives/<id>/conditions` | Captures and stores the snapshot for the dive's site and date → `Conditions` (201). 409 if the dive has no site. |
+| `POST /api/dives/<id>/conditions` | Captures and stores the snapshot for the dive's site and date → `Conditions` (201), replacing any stored snapshot (calling it is the explicit re-capture). 409 if the dive has no site. |
 | `GET /api/dives/<id>/conditions` | → stored `Conditions` or 404. |
 | `flask capture-conditions [--missing]` | Captures snapshots for dives that have a site but none yet. |
 

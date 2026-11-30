@@ -2,47 +2,61 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-11-29 20:55 ET)
+## Status (2026-11-30)
 
-`main` has the base skeleton plus five merged streams; full suite green (422 pytest,
-35 node tests, ruff clean). Frank's Shearwater export imports end to end: 78 dives,
-re-import adds 0, all 78 in the site inbox (no location text in the export).
-Three streams were still in progress when this was written; their branches hold their
-committed work (see Streams). Unmerged branches are NOT reviewed.
+All eight streams are merged into `main` and integrated; the full suite is green
+(pytest, `node tests/js/map-ui/index.js`, `node --test 'tests/js/logbook/*.test.js'`,
+ruff). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0, and
+all 78 start in the site inbox (the export has no location text). ADRs 0001–0020 are
+accepted (index: `docs/adr/README.md`).
 
-## Streams
+## Streams (all COMPLETED and merged; branches kept until Frank has run it on the Mac)
 
-| Stream | Branch | Package | State |
-|---|---|---|---|
-| Dives/sites/settings API | `feat/api` | `thermocline.api` | COMPLETED, merged `09fde92` |
-| Live ships relay | `feat/ais` | `thermocline.ais` | COMPLETED, merged |
-| Shearwater import | `feat/shearwater-import` | `thermocline.importers`, `thermocline.libdc` | COMPLETED, merged |
-| Points of interest | `feat/pois` | `thermocline.pois` | COMPLETED, merged |
-| Logbook, journal, trips | `feat/logbook` | `thermocline.logbook` | COMPLETED, merged |
-| Map + site picker | `feat/map-ui` | `thermocline.web` | IN PROGRESS (branch has partial commits) |
-| Ocean layers + conditions | `feat/ocean` | `thermocline.ocean` | IN PROGRESS (branch has partial commits) |
-| ADRs 0003+ | `docs/adrs` | `docs/adr/` | IN PROGRESS |
+| Stream | Branch | Package |
+|---|---|---|
+| Dives/sites/settings API | `feat/api` | `thermocline.api` |
+| Live ships relay | `feat/ais` | `thermocline.ais` |
+| Shearwater import | `feat/shearwater-import` | `thermocline.importers`, `thermocline.libdc` |
+| Points of interest | `feat/pois` | `thermocline.pois` |
+| Logbook, journal, trips | `feat/logbook` | `thermocline.logbook` |
+| Ocean layers + conditions | `feat/ocean` | `thermocline.ocean` |
+| Map + site picker | `feat/map-ui` | `thermocline.web` |
+| ADRs 0003–0020 | `docs/adrs` | `docs/adr/` |
 
-Per-stream design notes: `.claude/agent-notes/<stream>.md` on each branch.
+Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`.
 
-## Open items for integration
+## Integration decisions (2026-11-30)
 
-- Unify the MapLibre pin and basemap tile URL: logbook (`thermocline/logbook/pages.py`)
-  and map-ui (`thermocline/web/__init__.py`) each pin their own; point logbook at web's
-  constants when map-ui merges.
-- Add the `/?site=<id>&lat=&lon=` deep link (used by logbook sheets) to `docs/api.md`
-  Pages once map-ui implements it.
-- Flip "proposed" ADRs to accepted as map-ui and ocean merge.
+- Logbook mini map now uses `thermocline.web`'s MapLibre pin and basemap (ADR 0016).
+- Inbox search: typing searches your sites and the local POI table; place search
+  (Nominatim) runs only on Enter (ADR 0008, usage policy).
+- `docs/api.md`: deep link `/?site=&lat=&lon=`; conditions POST replaces the snapshot;
+  `sog_kn` is the one non-SI field.
 
 ## Not verified live (blocked from the build workspace; check on the Mac)
 
-Nominatim; Overpass; Wikidata SPARQL; aisstream websocket; Copernicus WMTS; Esri
-basemap tiles; unpkg CDN. Verified live: NOAA ENC Direct (POIs), NASA GIBS and NOAA
-ERDDAP (ocean stream, in progress).
+Nominatim; Overpass; Wikidata SPARQL; aisstream websocket; Copernicus WMTS currents tiles;
+WaveWatch III (PacIOOS); Esri basemap tiles; GEBCO WMS (and its CORS); unpkg CDN.
+Verified live from the workspace: NOAA ENC Direct (wrecks), NASA GIBS layers, NOAA ERDDAP
+(MUR SST, chlorophyll, Kd490, altimetry currents, Coral Reef Watch DHW/BAA/HotSpot).
+Exact URLs per source: the `pois`, `ocean`, `ais`, `api` and `map-ui` agent notes.
+
+## Follow-ups (not started)
+
+- Chlorophyll legend is log-scaled in the colour ramp but the contract has no
+  `legend.scale`; Copernicus layers have no legend (`legend_url` proposal in ocean notes).
+- Currents come from altimetry: null for roughly the last two months and before 2017-02.
+- `dive.trip_id` has two writers (`PATCH /api/dives/<id>` and the trips API); fine today.
+- `NETWORK_ENABLED` defaults differ per package when the key is missing (always set by
+  `create_app`, so no effect).
+- Subsurface XML one-time migration (MacDive history) was planned but not built.
+- Photos table exists; no UI yet.
 
 ## Next
 
-1. Finish and merge map-ui, ocean, adrs (serially, full suite after each).
-2. Frank on the Mac: `brew install autoconf automake libtool pkg-config`,
-   `scripts/build-libdc.sh`, `uv sync`, import the export, run (README).
-3. Place sites from `/inbox`; `flask capture-conditions --missing`; `flask fetch-pois`.
+1. Frank on the Mac (README): `brew install autoconf automake libtool pkg-config`,
+   `scripts/build-libdc.sh`, `uv sync`, import the export, run, open the map.
+2. Check the not-verified-live list in a real browser; fix what breaks.
+3. Place sites from `/inbox`; then `flask capture-conditions --missing` and
+   `flask fetch-pois --bbox w,s,e,n` for the areas you dive.
+4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.

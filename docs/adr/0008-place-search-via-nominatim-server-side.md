@@ -1,6 +1,7 @@
 # 0008: Place search and reverse labels via Nominatim, called only from the server
 
-Status: accepted, 2026-11-29
+Status: accepted, 2026-11-29. The auto-complete conflict noted below was resolved 2026-11-30
+(commit f42ae90): place search runs only on Enter (`planSearch` in `static/js/map/search.js`).
 
 ## Decision
 

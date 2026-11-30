@@ -1,8 +1,8 @@
 # 0015: Ocean layers from GIBS and Copernicus tiles; point values from ERDDAP; CRW alerts ported from el-nino-watch-2026
 
-Status: proposed, 2026-11-29
+Status: accepted, 2026-11-30
 
-Ocean stream in progress; finalise at merge.
+Ocean stream merged 2026-11-30 (`feat/ocean`).
 
 ## Decision
 

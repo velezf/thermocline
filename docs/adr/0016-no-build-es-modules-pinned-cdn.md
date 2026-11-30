@@ -1,8 +1,8 @@
 # 0016: Plain ES modules, no build step; one pinned MapLibre version and one basemap URL, owned by `thermocline.web`
 
-Status: proposed, 2026-11-29
+Status: accepted, 2026-11-30
 
-Map-ui stream in progress; finalise at its merge.
+Map stream merged 2026-11-30; the logbook mini map now loads the same pin and basemap through `thermocline.web` (commit f61d1bd).
 
 ## Decision
 

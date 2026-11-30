@@ -21,9 +21,9 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0012](0012-poi-sources-and-local-poi-table.md) | Points of interest from OSM, NOAA ENC Direct and Wikidata, fetched on request into a local table | accepted |
 | [0013](0013-ais-server-side-relay-with-sse.md) | Live ships through a server-side aisstream.io relay, an in-memory store and SSE | accepted |
 | [0014](0014-conditions-snapshot-captured-once.md) | Each dive's ocean conditions are captured once and kept fixed, with their sources | accepted |
-| [0015](0015-ocean-data-sources.md) | Ocean layers from GIBS and Copernicus tiles; point values from ERDDAP; CRW alerts ported from el-nino-watch-2026 | proposed |
-| [0016](0016-no-build-es-modules-pinned-cdn.md) | Plain ES modules, no build step; one pinned MapLibre version and one basemap URL, owned by `thermocline.web` | proposed |
-| [0017](0017-esri-world-ocean-base-basemap.md) | Esri World Ocean Base is the default basemap; satellite and GEBCO are keyless alternatives in one style | proposed |
+| [0015](0015-ocean-data-sources.md) | Ocean layers from GIBS and Copernicus tiles; point values from ERDDAP; CRW alerts ported from el-nino-watch-2026 | accepted |
+| [0016](0016-no-build-es-modules-pinned-cdn.md) | Plain ES modules, no build step; one pinned MapLibre version and one basemap URL, owned by `thermocline.web` | accepted |
+| [0017](0017-esri-world-ocean-base-basemap.md) | Esri World Ocean Base is the default basemap; satellite and GEBCO are keyless alternatives in one style | accepted |
 | [0018](0018-logbook-sheet-server-rendered-with-embedded-samples.md) | The logbook sheet is server-rendered with its samples embedded; the profile is in-house SVG; print is one page per dive | accepted |
 | [0019](0019-journals-in-a-safe-markdown-subset.md) | Journals are Markdown, rendered by a small in-house renderer that escapes everything first | accepted |
 | [0020](0020-trip-membership-through-the-trips-api.md) | Trips group dives; membership is set as a whole through the trips API | accepted |

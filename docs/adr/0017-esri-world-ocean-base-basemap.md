@@ -1,8 +1,8 @@
 # 0017: Esri World Ocean Base is the default basemap; satellite and GEBCO are keyless alternatives in one style
 
-Status: proposed, 2026-11-29
+Status: accepted, 2026-11-30
 
-Map-ui stream in progress; finalise at merge.
+Map stream merged 2026-11-30 (`feat/map-ui`).
 
 ## Decision
 
