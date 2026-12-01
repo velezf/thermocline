@@ -185,3 +185,12 @@ def test_every_layer_section_has_a_toggle_for_its_body(client):
         toggle = re.search(r'<h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="([\w-]+)">', body)
         assert toggle, f"{name}: no toggle button in its heading"
         assert f'id="{toggle.group(1)}"' in body, f"{name}: the toggle controls nothing in its section"
+
+
+def test_the_logbook_mini_map_fills_ocean_gaps_from_the_same_zoom_as_the_map():
+    from thermocline import web
+
+    js = (STATIC / "js" / "map" / "basemaps.js").read_text()
+    block = js[js.index("export const OCEAN_LAND = {") :]
+    block = block[: block.index("};")]
+    assert f"minzoom: {web.LAND_FALLBACK_MINZOOM}," in block

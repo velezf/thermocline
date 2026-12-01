@@ -39,7 +39,7 @@ ESRI_WORLD_TOPO_ATTRIBUTION = (
     "Sources: Esri, HERE, Garmin, Intermap, USGS, NPS, © OpenStreetMap contributors, "
     "and the GIS User Community"
 )
-LAND_FALLBACK_MINZOOM = 11
+LAND_FALLBACK_MINZOOM = 10  # a map zoom: its 256-px tiles are z11, where ocean tiles stop
 ESRI_OCEAN_MAXZOOM = 13  # worldwide ~z10, US coasts ~z13 (service LODs go to 16, sparsely)
 ESRI_OCEAN_ATTRIBUTION = (
     "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors"

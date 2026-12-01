@@ -69,6 +69,7 @@ ADR 0043).
 | Ocean temperature legends in °F for imperial units | `feat/fahrenheit-legends` | `thermocline.ocean`, `.web` |
 | Current particles from Copernicus Marine (ADR 0045) | `feat/current-particles` | `thermocline.ocean`, `.web` |
 | Current particles stay on water (ADR 0046) | `fix/particles-to-the-coast` | `thermocline.ocean`, `.web` |
+| No black band on the Ocean map near zoom 10 (World Topo from map zoom 10) | `fix/ocean-black-band` | `thermocline.web`, `.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -88,7 +89,8 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   Data tab offers both, the backup as a download made in a temp folder (ADR 0034); the logbook
   header has no export button (ADR 0036).
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
-  Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
+  Topo filling inland gaps (ADR 0026) from map zoom 10, where the 256-px ocean tiles reach z11 and
+  stop outside US coasts (the map was black between zoom 10 and 11 until 2026-12-01); GEBCO handing off to NOAA charts from z11 (ADR 0027);
   reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028); Streets is
   OpenStreetMap on its own, for inland sites (ADR 0035); Satellite is Esri's Clarity imagery over
   current World Imagery from zoom 11, and missing tiles stretch the last real one (ADR 0038).

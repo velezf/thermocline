@@ -70,13 +70,17 @@ test("basemapVisibility falls back to ocean for an unknown key", () => {
 
 // Inland, past z10, ocean tiles are missing (404, above): Esri World Topo underneath fills
 // the gaps, so a quarry or crater still has a map. It loads only from z11.
-test("the ocean basemap fills inland gaps with Esri World Topo from z11", () => {
+// Frank, 2026-12-01: "right around 3nm on the zoom in for ocean view the screen is black". The
+// 256-pixel tiles are asked for one zoom deeper than the map's zoom, so from map zoom 10 the
+// ocean source wants z11 tiles, which Esri lacks outside US coasts (Grand Cayman: 404 from z11).
+// World Topo must show from map zoom 10, not 11, or nothing draws between the two.
+test("the ocean basemap fills gaps with Esri World Topo from map zoom 10 (its z11 tiles)", () => {
   assert.match(B.OCEAN_LAND.tiles[0], /World_Topo_Map\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}\?blankTile=false$/);
   const ocean = B.baseStyle("ocean");
   const ids = ocean.layers.map((l) => l.id);
   assert.ok(ids.includes("base-ocean-land") && ids.indexOf("base-ocean-land") < ids.indexOf("base-ocean"));
   const land = ocean.layers.find((l) => l.id === "base-ocean-land");
-  assert.equal(land.minzoom, 11);
+  assert.equal(land.minzoom, 10);
   assert.equal(land.layout.visibility, "visible");
   assert.ok(ocean.sources[land.source].attribution.includes("Esri"));
   assert.equal(B.baseStyle("satellite").layers.find((l) => l.id === "base-ocean-land").layout.visibility, "none");
