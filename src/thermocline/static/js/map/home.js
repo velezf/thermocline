@@ -36,7 +36,7 @@ onReady(map, () => {
   const pois = setupPlaces();
   const sites = setupDives(pois);
   setupReefs(); // after POIs/sites (it goes below them), before ocean rasters (they go below it)
-  const ocean = createOcean(map, { section: section("ocean"), list: $("#ocean-layers"), timeBar: $("#time-bar"), notes });
+  const ocean = createOcean(map, { section: section("ocean"), list: $("#ocean-layers"), timeBar: $("#time-bar"), notes, units });
   const panel = setupSitePanel(sites, ocean);
   ocean.load();
   createShips(map, { section: section("ships"), controls: $("#ship-controls"), notes, pill: $("#ship-status"), toast });

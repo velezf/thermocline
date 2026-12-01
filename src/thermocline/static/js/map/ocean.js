@@ -9,7 +9,7 @@ import { fieldTimeLabel } from "./particles.js";
 import { el, storage, store } from "./ui.js";
 import { debounce } from "./util.js";
 
-export function createOcean(map, { section, list, timeBar, notes }) {
+export function createOcean(map, { section, list, timeBar, notes, units = "metric" }) {
   let state = storage("ocean", {});
   let layers = [];
   let date = null; // null = latest available
@@ -64,7 +64,7 @@ export function createOcean(map, { section, list, timeBar, notes }) {
       ls.map((layer) => {
         const s = state[layer.id];
         const legend = legendGradient(layer.legend);
-        const labels = layer.legend ? legendLabels(layer.legend) : null;
+        const labels = layer.legend ? legendLabels(layer.legend, units) : null;
         const opacity = el("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(s.opacity),
           class: "opacity", "aria-label": `${layer.name} opacity`, disabled: !s.on,
           oninput: (e) => setLayerState(layer.id, { opacity: Number(e.target.value) }) });
