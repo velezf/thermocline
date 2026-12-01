@@ -44,3 +44,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0035](0035-streets-basemap-from-openstreetmap.md) | A Streets basemap from OpenStreetMap for inland sites | accepted |
 | [0036](0036-subsurface-export-lives-on-the-data-tab.md) | The Subsurface export lives on the Data tab, not the logbook header | accepted |
 | [0037](0037-logbook-groups-trips-like-courses.md) | The logbook groups a trip's dives under a header, with its courses inside | accepted |
+| [0038](0038-satellite-clarity-over-current-imagery.md) | Satellite lays Esri's Clarity imagery over current imagery; missing tiles are 404s | accepted |

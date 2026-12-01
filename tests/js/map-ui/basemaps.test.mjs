@@ -172,3 +172,31 @@ test("the Ocean basemap is untouched by the chart hand-off", () => {
 test("the GEBCO button says what it does when zoomed in", () => {
   assert.match(B.BASEMAPS.gebco.title, /NOAA charts/);
 });
+
+// Zoomed in past Esri's imagery (Bonaire has z18, not z19), World Imagery answers 200 with a
+// grey "Map data not yet available" tile; with blankTile=false it answers 404, and MapLibre
+// keeps the last real tile stretched instead.
+test("satellite asks for a 404 instead of the 'not yet available' placeholder", () => {
+  assert.match(B.BASEMAPS.satellite.tiles[0], /\/World_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}\?blankTile=false$/);
+});
+
+// Esri's current World Imagery is flat water over the Key Largo reef tract past z12; its
+// Clarity release still has the reefs. Clarity sits over current imagery from zoom 11, and
+// where Clarity has no tile it loads as a gap (transparent), so current imagery shows through.
+test("satellite lays Esri's Clarity imagery over current imagery from zoom 11, gaps see through", () => {
+  const s = B.baseStyle("satellite");
+  const ids = s.layers.map((l) => l.id);
+  const clarity = s.layers.find((l) => l.id === "base-satellite-clarity");
+  assert.ok(clarity, "a Clarity layer");
+  assert.equal(ids.indexOf("base-satellite-clarity"), ids.indexOf("base-satellite") + 1);
+  assert.equal(clarity.layout.visibility, "visible");
+  assert.equal(clarity.minzoom, 11);
+  const src = s.sources[clarity.source];
+  assert.equal(src.tiles[0], B.gapTiles(B.SATELLITE_CLARITY.tiles[0]));
+  assert.match(B.SATELLITE_CLARITY.tiles[0], /^https:\/\/clarity\.maptiles\.arcgis\.com\/arcgis\/rest\/services\/World_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}\?blankTile=false$/);
+  assert.equal(src.maxzoom, 18); // stretched past z18 rather than asking for tiles it lacks
+  assert.match(src.attribution, /Esri/);
+  for (const key of ["ocean", "streets", "gebco"]) {
+    assert.equal(B.basemapVisibility(key)["base-satellite-clarity"], "none", key);
+  }
+});
