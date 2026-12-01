@@ -58,7 +58,14 @@ def copernicus_login(app) -> tuple[str, str] | None:
 def layers():
     requested = parse_date(request.args.get("date"))
     app = current_app._get_current_object()
-    return jsonify(build_layers(requested, today=utc_today(), currents=copernicus_login(app) is not None))
+    return jsonify(
+        build_layers(
+            requested,
+            today=utc_today(),
+            now=particles.utc_now(),
+            currents=copernicus_login(app) is not None,
+        )
+    )
 
 
 @bp.get("/api/particles/<field>")

@@ -1,6 +1,6 @@
 """Map layer catalogue: GET /api/layers and the pure URL builder behind it."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -9,7 +9,7 @@ from thermocline.ocean.layers import LAYERS, build_layers
 TODAY = date(2026, 11, 29)
 LAYER_KEYS = {
     "id", "name", "group", "type", "tiles", "tileSize", "minzoom", "maxzoom",
-    "attribution", "opacity", "time", "date", "legend", "default_on",
+    "attribution", "opacity", "time", "date", "valid", "legend", "default_on",
 }
 
 
@@ -35,7 +35,7 @@ def test_every_layer_has_the_contract_shape():
         tile = layer["tiles"][0]
         assert "{z}" in tile and "{x}" in tile and "{y}" in tile
         assert tile.startswith("https://")
-        assert layer["time"] in ("daily", "6-hourly", None)
+        assert layer["time"] in ("daily", "6-hourly", "hourly", None)
         if layer["legend"] is not None:
             assert {"unit", "min", "max", "colors"} <= set(layer["legend"]) <= {
                 "unit", "min", "max", "colors", "quantity",
@@ -81,19 +81,39 @@ def test_layers_without_data_for_an_old_date_are_left_out():
     assert "currents" not in ids  # Copernicus analysis/forecast starts 2022-06-01
 
 
-def test_copernicus_currents_is_an_xyz_template_with_time():
-    cur = by_id(build_layers(date(2025, 6, 15), today=TODAY))["currents"]
+HOURLY = "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy_anfc_0.083deg_PT1H-m_202406"
+NOW = datetime(2026, 11, 29, 22, 41, tzinfo=UTC)
+
+
+def test_copernicus_currents_are_hourly_tiles_noon_on_a_past_day():
+    cur = by_id(build_layers(date(2025, 6, 15), today=TODAY, now=NOW))["currents"]
     tile = cur["tiles"][0]
     assert tile.startswith("https://wmts.marine.copernicus.eu/teroWmts?")
     assert "TILEMATRIXSET=EPSG:3857" in tile
     assert "TILEMATRIX={z}&TILEROW={y}&TILECOL={x}" in tile
     assert "TIME=2025-06-15T12:00:00Z" in tile
-    assert (
-        "LAYER=GLOBAL_ANALYSISFORECAST_PHY_001_024/"
-        "cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i_202406/sea_water_velocity"
-    ) in tile
-    assert cur["time"] == "6-hourly"
+    assert f"LAYER={HOURLY}/sea_water_velocity" in tile
+    assert cur["time"] == "hourly" and cur["valid"] == "2025-06-15T12:00:00Z"
     assert cur["default_on"] is False
+
+
+def test_latest_copernicus_layers_show_this_hour():
+    # Frank, 2026-12-01: "as much timelyness as possible". The hourly model runs ahead, so the
+    # newest hour at or before now always has tiles, rather than noon the day before.
+    layers = by_id(build_layers(None, today=TODAY, now=NOW))
+    for lid in ("currents", "currents_arrows", "sst_model"):
+        assert "TIME=2026-11-29T22:00:00Z" in layers[lid]["tiles"][0], lid
+        assert layers[lid]["date"] == "2026-11-29" and layers[lid]["valid"] == "2026-11-29T22:00:00Z"
+    assert layers["sst"]["valid"] is None  # satellite days have no hour
+
+
+def test_model_sea_temperature_is_an_hourly_layer_beside_the_satellite_one():
+    sst = by_id(build_layers(None, today=TODAY, now=NOW))["sst_model"]
+    assert sst["group"] == "Temperature" and sst["time"] == "hourly" and sst["default_on"] is False
+    tile = sst["tiles"][0]
+    assert f"LAYER={HOURLY}/thetao" in tile and "STYLE=cmap:thermal,range:0/32" in tile
+    assert sst["legend"]["unit"] == "°C" and sst["legend"]["quantity"] == "temperature"
+    assert (sst["legend"]["min"], sst["legend"]["max"]) == (0, 32)
 
 
 def test_catalogue_is_data():

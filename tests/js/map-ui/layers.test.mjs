@@ -75,3 +75,9 @@ test("legendLabels: current speeds are always knots (as on the dive sheet); wind
   assert.deepEqual(L.legendLabels(wind, "imperial"), { min: "0", max: "39 kn" });
   assert.deepEqual(L.legendLabels(wind, "metric"), { min: "0", max: "20 m/s" });
 });
+
+test("layerStamp: hourly layers show their hour, daily ones their date", () => {
+  assert.equal(L.layerStamp({ date: "2026-12-01", valid: "2026-12-01T22:00:00Z" }), "1 Dec 22:00 UTC");
+  assert.equal(L.layerStamp({ date: "2026-11-29", valid: null }), "2026-11-29");
+  assert.equal(L.layerStamp({ date: null }), null);
+});

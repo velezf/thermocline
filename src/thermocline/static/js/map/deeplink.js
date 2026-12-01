@@ -33,6 +33,6 @@ export function windyOverlay(onIds) {
   const on = new Set(onIds);
   if (on.has("wind_particles")) return null;
   if (on.has("currents") || on.has("currents_arrows") || on.has("current_particles")) return "currents";
-  if (on.has("sst") || on.has("sst_anomaly")) return "sst";
+  if (on.has("sst") || on.has("sst_anomaly") || on.has("sst_model")) return "sst";
   return null;
 }

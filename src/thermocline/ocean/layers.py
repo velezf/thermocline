@@ -12,12 +12,15 @@ those values come from ERDDAP point queries instead (see ``conditions.py``).
 
 The Copernicus Marine layers follow the provider's WMTS documentation
 (https://help.marine.copernicus.eu/en/articles/6478168-how-to-use-wmts-to-visualize-data)
-and the dataset's STAC record; they were NOT fetched live from this workspace.
+and the dataset's STAC record. They use the hourly product (ADR 0047): on 2026-12-01 its
+tiles for the current UTC hour answered 200 for ``thetao`` (``cmap:thermal,range:0/32``)
+and ``sea_water_velocity`` (``cmap:speed``, ``vectorStyle:vector``), and the thermal colours
+below were sampled from ``REQUEST=GetLegend&FORMAT=application/json``.
 """
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 GIBS_TILE = (
     "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/"
@@ -32,11 +35,11 @@ CMEMS_TILE = (
     "&TIME={time}&ELEVATION={elevation}&STYLE={style}"
 )
 CMEMS_ATTRIBUTION = "E.U. Copernicus Marine Service Information"
-# Global ocean physics analysis and forecast, 1/12 degree, currents, 6-hourly.
-CMEMS_CURRENTS = (
-    "GLOBAL_ANALYSISFORECAST_PHY_001_024/"
-    "cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i_202406/sea_water_velocity"
-)
+# Global ocean physics analysis and forecast, 1/12 degree, hourly means stamped on the hour,
+# from 2022-06-01 to ten days ahead, so the hour at or before now always has tiles.
+CMEMS_HOURLY = "GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy_anfc_0.083deg_PT1H-m_202406"
+CMEMS_CURRENTS = f"{CMEMS_HOURLY}/sea_water_velocity"
+CMEMS_SEA_TEMPERATURE = f"{CMEMS_HOURLY}/thetao"
 CMEMS_SURFACE = "-0.49402499198913574"  # shallowest model level (m), from the STAC record
 
 # Nine evenly spaced stops sampled from each GIBS colour map.
@@ -48,13 +51,18 @@ SST_ANOMALY_COLORS = [
     "#6b00db", "#414be6", "#03f8fa", "#a4ff91", "#c2cab8",
     "#ffde43", "#ff7100", "#ec004a", "#800000",
 ]
+THERMAL_COLORS = [  # Copernicus "thermal", 0 to 32 °C
+    "#042333", "#19337c", "#563b9c", "#83508f", "#b15f82",
+    "#de7065", "#f99242", "#f9c441", "#e8fa5b",
+]
 CHLOROPHYLL_COLORS = [  # logarithmic scale between min and max
     "#93006c", "#3300cc", "#0050ff", "#00f5ff", "#00ff0f",
     "#f8ff00", "#ff8700", "#ff0700", "#690000",
 ]
 
 # provider: "gibs" or "cmems". latency_days: how far behind "today" (UTC) the newest
-# complete day usually is. start: first date the layer has tiles.
+# complete day usually is. start: first date the layer has tiles. time "hourly": the latest
+# shows the current UTC hour, a past day noon UTC.
 LAYERS: list[dict] = [
     {
         "id": "sst",
@@ -129,6 +137,28 @@ LAYERS: list[dict] = [
         "attribution": f"{GIBS_ATTRIBUTION}; VIIRS NOAA-20 (NASA OB.DAAC)",
     },
     {
+        "id": "sst_model",
+        "name": "Sea temperature, hourly (Copernicus model)",
+        "group": "Temperature",
+        "provider": "cmems",
+        "layer": CMEMS_SEA_TEMPERATURE,
+        "style": "cmap:thermal,range:0/32",
+        "maxzoom": 8,
+        "time": "hourly",
+        "start": date(2022, 6, 1),
+        "latency_days": 0,
+        "opacity": 0.8,
+        "legend": {
+            "unit": "°C",
+            "quantity": "temperature",
+            "min": 0,
+            "max": 32,
+            "colors": THERMAL_COLORS,
+        },
+        "default_on": False,
+        "attribution": CMEMS_ATTRIBUTION,
+    },
+    {
         "id": "currents",
         "name": "Surface current speed",
         "group": "Currents",
@@ -136,9 +166,9 @@ LAYERS: list[dict] = [
         "layer": CMEMS_CURRENTS,
         "style": "cmap:speed",
         "maxzoom": 8,
-        "time": "6-hourly",
+        "time": "hourly",
         "start": date(2022, 6, 1),
-        "latency_days": 1,
+        "latency_days": 0,
         "opacity": 0.6,
         # The service's default colour range for this style is not documented; the
         # browser can ask for it with REQUEST=GetLegend&FORMAT=application/json.
@@ -154,9 +184,9 @@ LAYERS: list[dict] = [
         "layer": CMEMS_CURRENTS,
         "style": "vectorStyle:vector",
         "maxzoom": 8,
-        "time": "6-hourly",
+        "time": "hourly",
         "start": date(2022, 6, 1),
-        "latency_days": 1,
+        "latency_days": 0,
         "opacity": 0.9,
         "legend": None,
         "default_on": False,
@@ -165,20 +195,26 @@ LAYERS: list[dict] = [
 ]
 
 
-def tile_url(spec: dict, day: date) -> str:
-    """The XYZ tile template for one catalogue entry on one day."""
+def tile_url(spec: dict, day: date, valid: datetime | None = None) -> str:
+    """The XYZ tile template for one catalogue entry on one day (at ``valid``, for the
+    Copernicus layers; noon UTC when not given)."""
     if spec["provider"] == "gibs":
         return GIBS_TILE.format(
             layer=spec["layer"], date=day.isoformat(), matrix_set=spec["matrix_set"]
         )
     if spec["provider"] == "cmems":
+        when = valid or datetime.combine(day, time(12), tzinfo=UTC)
         return CMEMS_TILE.format(
             layer=spec["layer"],
-            time=f"{day.isoformat()}T12:00:00Z",
+            time=iso_hour(when),
             elevation=CMEMS_SURFACE,
             style=spec["style"],
         )
     raise ValueError(f"unknown provider {spec['provider']!r}")
+
+
+def iso_hour(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:00:00Z")
 
 
 def layer_date(spec: dict, requested: date | None, today: date) -> date | None:
@@ -189,22 +225,44 @@ def layer_date(spec: dict, requested: date | None, today: date) -> date | None:
     return None if day < spec["start"] else day
 
 
-def build_layers(requested: date | None, *, today: date, currents: bool = False) -> list[dict]:
-    """``[Layer]`` (docs/api.md) for a date, leaving out layers with no data then."""
+def layer_valid(spec: dict, day: date, now: datetime) -> datetime | None:
+    """The hour an hourly layer shows on ``day``: the current UTC hour for today (or later),
+    noon UTC on a past day. None for daily layers."""
+    if spec["time"] != "hourly":
+        return None
+    now = now.astimezone(UTC)
+    if day >= now.date():
+        return now.replace(minute=0, second=0, microsecond=0)
+    return datetime.combine(day, time(12), tzinfo=UTC)
+
+
+def build_layers(
+    requested: date | None,
+    *,
+    today: date,
+    now: datetime | None = None,
+    currents: bool = False,
+) -> list[dict]:
+    """``[Layer]`` (docs/api.md) for a date, leaving out layers with no data then. ``now``
+    (UTC) picks the hour of the hourly layers; noon of ``today`` when not given."""
     from .particles import particle_layers  # the animated fields (ADR 0044)
 
+    now = now or datetime.combine(today, time(12), tzinfo=UTC)
     out = []
     for spec in LAYERS:
         day = layer_date(spec, requested, today)
         if day is None:
             continue
+        valid = layer_valid(spec, day, now)
+        if valid is not None:
+            day = valid.date()
         out.append(
             {
                 "id": spec["id"],
                 "name": spec["name"],
                 "group": spec["group"],
                 "type": "raster",
-                "tiles": [tile_url(spec, day)],
+                "tiles": [tile_url(spec, day, valid)],
                 "tileSize": 256,
                 "minzoom": 0,
                 "maxzoom": spec["maxzoom"],
@@ -212,6 +270,7 @@ def build_layers(requested: date | None, *, today: date, currents: bool = False)
                 "opacity": spec["opacity"],
                 "time": spec["time"],
                 "date": day.isoformat(),
+                "valid": iso_hour(valid) if valid else None,
                 "legend": spec["legend"],
                 "default_on": spec["default_on"],
             }
