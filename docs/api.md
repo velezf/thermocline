@@ -91,7 +91,7 @@ place search (`parseCoordinates` in `static/js/map/search.js`, ADR 0040).
 | `GET /api/dives/<id>/conditions` | → stored `Conditions` or 404. |
 | `flask capture-conditions [--missing]` | Captures snapshots for dives that have a site but none yet. |
 
-`Conditions` = the `conditions_snapshot` columns, with `sources` decoded from `sources_json`.
+`Conditions` = the `conditions_snapshot` columns, with `sources` decoded from `sources_json`. With a Copernicus Marine login, currents from June 2022 come from the Copernicus model at the dive's hour, with `time_used`, the cell's `lat`/`lon` and no `url` (ADR 0048); otherwise, or when it fails (listed under `tried`), from NOAA `nesdisSSH1day`.
 
 ## Points of interest — owner `thermocline.pois`
 
