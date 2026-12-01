@@ -175,3 +175,13 @@ def test_maplibre_pin_and_basemap_tiles_are_python_constants_matching_the_js():
     assert web.ESRI_WORLD_IMAGERY_TILES.endswith("?blankTile=false")  # no "not yet available"
     assert web.ESRI_WORLD_IMAGERY_CLARITY_TILES.startswith("https://clarity.maptiles.arcgis.com/")
     assert "Esri" in web.ESRI_OCEAN_ATTRIBUTION
+
+
+def test_every_layer_section_has_a_toggle_for_its_body(client):
+    html = _html(client, "/")
+    sections = re.findall(r'<section class="layer-group" data-group="(\w+)"[^>]*>(.*?)</section>', html, re.DOTALL)
+    assert [name for name, _ in sections] == ["basemap", "ocean", "reefs", "places", "ships", "dives"]
+    for name, body in sections:
+        toggle = re.search(r'<h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="([\w-]+)">', body)
+        assert toggle, f"{name}: no toggle button in its heading"
+        assert f'id="{toggle.group(1)}"' in body, f"{name}: the toggle controls nothing in its section"

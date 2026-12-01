@@ -59,3 +59,13 @@ test("escapeHtml escapes markup and tolerates null", () => {
   assert.equal(escapeHtml(null), "");
   assert.equal(escapeHtml(42), "42");
 });
+
+// The layer panel remembers which sections are collapsed as a list of their names.
+test("toggleKey adds a missing key, removes a present one, and leaves the list untouched", async () => {
+  const util = await import(MAP + "util.js");
+  const list = ["ocean"];
+  assert.deepEqual(util.toggleKey(list, "ships"), ["ocean", "ships"]);
+  assert.deepEqual(util.toggleKey(["ocean", "ships"], "ocean"), ["ships"]);
+  assert.deepEqual(list, ["ocean"]);
+  assert.deepEqual(util.toggleKey(null, "reefs"), ["reefs"]);
+});

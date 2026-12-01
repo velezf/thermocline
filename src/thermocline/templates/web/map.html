@@ -12,27 +12,29 @@
     </button>
     <div id="layer-panel-body" class="panel-body">
       <section class="layer-group" data-group="basemap">
-        <h3>Base map</h3>
-        <div class="segmented" id="basemap-choice" role="radiogroup" aria-label="Base map"></div>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="basemap-body"><span>Base map</span><span class="chev" aria-hidden="true"></span></button></h3>
+        <div class="group-body" id="basemap-body">
+          <div class="segmented" id="basemap-choice" role="radiogroup" aria-label="Base map"></div>
+        </div>
       </section>
       <section class="layer-group" data-group="ocean" hidden>
-        <h3>Ocean</h3>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="ocean-layers"><span>Ocean</span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="group-body" id="ocean-layers"></div>
       </section>
       <section class="layer-group" data-group="reefs">
-        <h3>Reefs</h3>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="reef-controls"><span>Reefs</span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="group-body" id="reef-controls"></div>
       </section>
       <section class="layer-group" data-group="places" hidden>
-        <h3>Places</h3>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="poi-kinds"><span>Places</span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="group-body" id="poi-kinds"></div>
       </section>
       <section class="layer-group" data-group="ships" hidden>
-        <h3>Ships</h3>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="ship-controls"><span>Ships</span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="group-body" id="ship-controls"></div>
       </section>
       <section class="layer-group" data-group="dives" hidden>
-        <h3>My dives</h3>
+        <h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="dive-controls"><span>My dives</span><span class="chev" aria-hidden="true"></span></button></h3>
         <div class="group-body" id="dive-controls"></div>
       </section>
       <p class="quiet-notes" id="layer-notes" aria-live="polite"></p>

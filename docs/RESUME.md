@@ -64,6 +64,7 @@ ADR 0043).
 | Find dive spots here; TheDiveAPI POI source (ADR 0041) | `feat/find-dive-spots` | `thermocline.web`, `.pois` |
 | Ship status pill; Find dive spots on the map (ADR 0042) | `feat/map-spots-and-ships` | `thermocline.web`, `.ais`, `.pois` |
 | World Dive Centres POI source (ADR 0043) | `feat/worlddivecentersapi` | `thermocline.pois`, `.web` |
+| Collapsible Layers sections on the map | `feat/collapsible-layer-groups` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).

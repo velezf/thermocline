@@ -86,6 +86,16 @@ select.field { appearance: auto; }
 .layer-group { border-top: 1px solid var(--hairline); padding: 10px 0; }
 .layer-group:first-child { border-top: 0; padding-top: 0; }
 .layer-group h3 { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+/* each section's heading collapses it; the panel remembers which are closed */
+.group-toggle {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 2px 0;
+  background: none; border: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer;
+}
+.group-toggle:hover { color: var(--foam); }
+.group-toggle .chev { width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .2s var(--ease); margin: -3px 2px 0 0; }
+.layer-group.collapsed h3 { margin-bottom: 0; }
+.layer-group.collapsed .group-toggle .chev { transform: rotate(-45deg); margin-top: 0; }
+.layer-group.collapsed .group-body { display: none; }
 .subgroup h4 { margin: 8px 0 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .layer-row { padding: 6px 0; }
 .toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
