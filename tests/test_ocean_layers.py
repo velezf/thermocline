@@ -17,8 +17,18 @@ def by_id(layers):
     return {layer["id"]: layer for layer in layers}
 
 
+PARTICLE_KEYS = {
+    "id", "name", "group", "type", "field", "url", "speed", "attribution", "opacity", "time",
+    "date", "legend", "default_on",
+}
+
+
 def test_every_layer_has_the_contract_shape():
     for layer in build_layers(None, today=TODAY):
+        if layer["type"] == "particles":
+            assert set(layer) == PARTICLE_KEYS, layer["id"]
+            assert layer["url"].startswith("/api/particles/")
+            continue
         assert set(layer) == LAYER_KEYS, layer["id"]
         assert layer["type"] == "raster"
         assert len(layer["tiles"]) == 1
