@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import { bboxContains, bboxParam, boundsToBbox, padBbox } from "./geo.js";
 import { POI_KINDS } from "./format.js";
 import { pointerOn } from "./mapcore.js";
+import { DIVED, siteFilters } from "./sitefilter.js";
 import { debounce } from "./util.js";
 
 const EMPTY = { type: "FeatureCollection", features: [] };
@@ -16,7 +17,7 @@ export { OVERLAY_ANCHOR };
 // --- Your sites: teal = dived (sized by dive count), amber = wishlist only. ---
 export function createSitesLayer(map, t, { onClick } = {}) {
   map.addSource("sites", { type: "geojson", data: EMPTY, promoteId: "id" });
-  const dived = [">", ["coalesce", ["get", "dive_count"], 0], 0];
+  const dived = DIVED;
   map.addLayer({
     id: "sites-halo", type: "circle", source: "sites", filter: dived,
     paint: {
@@ -60,12 +61,10 @@ export function createSitesLayer(map, t, { onClick } = {}) {
       selected = id;
       if (id != null) map.setFeatureState({ source: "sites", id }, { selected: true });
     },
-    filter({ dived: showDived = true, wishlist = true }) {
-      const f = ["any"];
-      if (showDived) f.push(dived);
-      if (wishlist) f.push(["!", dived]);
-      map.setFilter("sites", f);
-      map.setFilter("sites-halo", showDived ? dived : ["==", 1, 0]);
+    filter(toggles) {
+      const f = siteFilters(toggles);
+      map.setFilter("sites", f.sites);
+      map.setFilter("sites-halo", f.halo);
     },
     find(id) {
       return fc.features.find((x) => x.properties.id === id) ?? null;
