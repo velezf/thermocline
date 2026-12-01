@@ -3,6 +3,9 @@
 //   Esri World Ocean Base / Reference: services.arcgisonline.com (bathymetry, labels), z0-16.
 //     blankTile=false: inland past ~z10 they have no tiles and would answer 200 with a grey
 //     "Map data not yet available" image; with it they answer 404 and nothing is drawn.
+//   OpenStreetMap (tile.openstreetmap.org), z0-19: roads, towns, springs and quarries, for
+//     finding an inland site (ADR 0035). OSMF tile policy: light use, attribution linking the
+//     copyright page, no prefetching.
 //   Esri World Imagery: satellite, handy for spotting reefs when dropping a pin.
 //   GEBCO: WMS GetMap in EPSG:3857 (wms.gebco.net/mapserv, layer GEBCO_LATEST), a ~450 m grid:
 //     zoomed in (from GEBCO_HANDOFF_ZOOM) the GEBCO choice shows NOAA charts in US waters over
@@ -17,6 +20,13 @@ export const BASEMAPS = {
     tiles: ["https://services.arcgisonline.com/arcgis/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false"],
     maxzoom: 13, // worldwide ~z10, US coasts ~z13; past that MapLibre overzooms
     attribution: "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors",
+  },
+  streets: {
+    label: "Streets",
+    title: "OpenStreetMap: roads, towns, springs and quarries",
+    tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+    maxzoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
   satellite: {
     label: "Satellite",
@@ -113,6 +123,7 @@ function basemapLayers({ units } = {}) {
     { id: "base-ocean-land", source: "base-ocean-land", def: raster(OCEAN_LAND), minzoom: OCEAN_LAND.minzoom, on: ["ocean", "gebco"] },
     { id: "base-ocean", source: "base-ocean", def: gapRaster(BASEMAPS.ocean), on: ["ocean"] },
     { id: "base-gebco-ocean", source: "base-ocean", minzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
+    { id: "base-streets", source: "base-streets", def: raster(BASEMAPS.streets), on: ["streets"] },
     { id: "base-satellite", source: "base-satellite", def: raster(BASEMAPS.satellite), on: ["satellite"] },
     { id: "base-gebco", source: "base-gebco", def: raster(BASEMAPS.gebco), maxzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
     { id: "base-gebco-chart", source: "base-gebco-chart", def: raster({ ...NOAA_CHART, tiles: chartTiles(units) }),
