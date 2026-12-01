@@ -7,8 +7,9 @@ import { coords, diveStats, diveTitle, poiKindLabel, poiKindToSiteKind, SITE_KIN
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, WORLD_VIEW } from "./mapcore.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createReefZones } from "./reefs.js";
-import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocusList,
-  siteSuggestions, splitSelection, toSummary } from "./placing.js";
+import { buildNewSitePayload, findSpotsRequest, findSpotsSummary, focusDives, interpretSiteResponse, nextSelection,
+  orderSelection, parseFocusList, siteSuggestions, splitSelection, toSummary } from "./placing.js";
+import { boundsToBbox } from "./geo.js";
 import { coordinateItem, firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
 import { themeColors } from "./theme.js";
 import { createToast, el } from "./ui.js";
@@ -562,6 +563,31 @@ searchInput.addEventListener("keydown", (e) => {
     resultsNode.querySelector(".result.active")?.scrollIntoView({ block: "nearest" });
   }
 });
+// ---------------- find dive spots in this view (POST /api/pois/fetch, ADR 0041) ----------------
+const findSpots = $("#find-spots");
+findSpots.addEventListener("click", async () => {
+  let req;
+  try {
+    req = findSpotsRequest(boundsToBbox(map.getBounds().toArray()));
+  } catch (err) {
+    toast(err.message, { tone: "warn" });
+    return;
+  }
+  const label = findSpots.textContent;
+  findSpots.disabled = true;
+  findSpots.textContent = "Looking for dive spots…";
+  const r = await api.post("/api/pois/fetch", req);
+  findSpots.disabled = false;
+  findSpots.textContent = label;
+  if (!r.data?.fetched) {
+    toast(r.status === 503 ? "Looking up dive spots needs the network, which is off." : `Could not look: ${r.error}`, { tone: "error" });
+    return;
+  }
+  toast(findSpotsSummary(r.data), { tone: r.ok ? "ok" : "error", ms: 8000 });
+  await poiLayer?.reload();
+  if (isSearchable(searchInput.value)) runSearch("input");
+});
+
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && document.activeElement?.tagName !== "INPUT") { e.preventDefault(); searchInput.focus(); }
   if (e.key === "Escape" && draft) closePopups();
