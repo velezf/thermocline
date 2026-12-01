@@ -23,7 +23,8 @@ export function decodeField(p) {
 }
 
 // [u, v] at a longitude and latitude, interpolated between the four grid points around it;
-// null outside the grid or next to a cell without data.
+// null outside the grid. Next to land (cells without data) the water corners are blended on
+// their own, so particles run up to the coast; only where all four are land is there none.
 export function sampleField(f, lon, lat) {
   const y = (lat - f.lat0) / f.dlat;
   if (!(y >= 0 && y <= f.height - 1)) return null;
@@ -36,16 +37,22 @@ export function sampleField(f, lon, lat) {
   const y1 = Math.min(y0 + 1, f.height - 1);
   const fx = x - x0;
   const fy = y - y0;
-  const at = (arr) => {
-    const a = arr[y0 * f.width + x0];
-    const b = arr[y0 * f.width + x1];
-    const c = arr[y1 * f.width + x0];
-    const d = arr[y1 * f.width + x1];
-    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
-  };
-  const u = at(f.u);
-  const v = at(f.v);
-  return Number.isNaN(u) || Number.isNaN(v) ? null : [u, v];
+  const corners = [
+    [y0 * f.width + x0, (1 - fx) * (1 - fy)],
+    [y0 * f.width + x1, fx * (1 - fy)],
+    [y1 * f.width + x0, (1 - fx) * fy],
+    [y1 * f.width + x1, fx * fy],
+  ];
+  let weight = 0;
+  let u = 0;
+  let v = 0;
+  for (const [i, w] of corners) {
+    if (Number.isNaN(f.u[i]) || Number.isNaN(f.v[i]) || w === 0) continue;
+    weight += w;
+    u += f.u[i] * w;
+    v += f.v[i] * w;
+  }
+  return weight > 1e-9 ? [u / weight, v / weight] : null;
 }
 
 // The area to ask a regional field for (currents): the view padded by a quarter on each side
