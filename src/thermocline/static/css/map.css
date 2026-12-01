@@ -137,6 +137,13 @@ select.field { appearance: auto; }
 /* top right of the map: the ship-tracking pill, then the inbox badge */
 .map-corner { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 8px; align-items: center; }
 .map-corner .badge { position: static; }
+.windy-link {
+  display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; color: var(--foam); text-decoration: none;
+}
+.windy-link:hover { border-color: var(--muted); }
+/* the particle animation (ADR 0044): over the map, under markers and popups, never in the way */
+.particles-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
 .ship-status {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
   font: inherit; font-size: 13px; font-weight: 600; color: var(--foam); cursor: pointer;

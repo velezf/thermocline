@@ -1,0 +1,139 @@
+// The particle layer: a canvas above the map (below markers and popups) that animates gridded
+// surface vectors from GET /api/particles/<field> (wind now; currents later), each particle
+// leaving a fading trail coloured by speed (ADR 0044). The maths is in particles.js.
+import { api } from "./api.js";
+import { decodeField, particleCount, sampleField, speedColor, step, viewTransform } from "./particles.js";
+
+const MAX_AGE = 100; // frames before a particle is reborn somewhere else
+const FADE = 0.95; // the share of the last frame's trails kept each frame
+const HALO = "rgba(5, 13, 24, 0.55)"; // a dark edge under each streak, so it shows on light maps too
+const REFRESH_MS = 30 * 60 * 1000; // ask again for "now" fields (the server caches per model step)
+
+export function createParticles(map, { onLoaded, onError } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.className = "particles-canvas";
+  map.getCanvasContainer().insertBefore(canvas, map.getCanvas().nextSibling);
+  const ctx = canvas.getContext("2d");
+  const active = new Map(); // layer id -> {layer, url, field, opacity, particles}
+  let size = { w: 0, h: 0 };
+  let view = null;
+  let moving = false;
+  let running = false;
+
+  const spawn = (p) => Object.assign(p, { x: Math.random() * size.w, y: Math.random() * size.h, age: Math.floor(Math.random() * MAX_AGE) });
+  const clear = () => ctx.clearRect(0, 0, size.w, size.h);
+
+  function resize() {
+    const r = map.getCanvas().getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    size = { w: r.width, h: r.height };
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    canvas.style.width = `${r.width}px`;
+    canvas.style.height = `${r.height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    reseed();
+  }
+
+  function reseed() {
+    const b = map.getBounds();
+    view = map.getBearing() === 0 && map.getPitch() === 0
+      ? viewTransform({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, size.w, size.h)
+      : null; // a rotated or tilted view: no particles
+    clear();
+    const n = particleCount(size.w, size.h);
+    for (const a of active.values()) a.particles = Array.from({ length: n }, () => spawn({}));
+  }
+
+  function draw(a) {
+    const byColor = new Map();
+    for (const p of a.particles) {
+      if (p.age++ > MAX_AGE) { spawn(p); p.age = 0; continue; }
+      const [lng, lat] = view.toLngLat(p.x, p.y);
+      const uv = sampleField(a.field, lng, lat);
+      if (!uv) { spawn(p); p.age = 0; continue; }
+      const [nx, ny] = step([p.x, p.y], uv, a.layer.speed);
+      if (nx < 0 || ny < 0 || nx > size.w || ny > size.h) { spawn(p); p.age = 0; continue; }
+      const color = speedColor(Math.hypot(uv[0], uv[1]), a.layer.legend);
+      if (!byColor.has(color)) byColor.set(color, []);
+      byColor.get(color).push(p.x, p.y, nx, ny);
+      p.x = nx;
+      p.y = ny;
+    }
+    ctx.globalAlpha = a.opacity;
+    ctx.lineCap = "round";
+    const stroke = (s) => {
+      ctx.beginPath();
+      for (let i = 0; i < s.length; i += 4) {
+        ctx.moveTo(s[i], s[i + 1]);
+        ctx.lineTo(s[i + 2], s[i + 3]);
+      }
+      ctx.stroke();
+    };
+    ctx.strokeStyle = HALO;
+    ctx.lineWidth = 3;
+    for (const s of byColor.values()) stroke(s);
+    ctx.lineWidth = 1.5;
+    for (const [color, s] of byColor) {
+      ctx.strokeStyle = color;
+      stroke(s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function tick() {
+    if (!active.size) { running = false; clear(); return; }
+    requestAnimationFrame(tick);
+    if (moving || !view || document.hidden) return;
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = `rgba(0, 0, 0, ${FADE})`;
+    ctx.fillRect(0, 0, size.w, size.h);
+    ctx.globalCompositeOperation = "source-over";
+    for (const a of active.values()) if (a.field) draw(a);
+  }
+
+  function start() {
+    if (running || !active.size) return;
+    running = true;
+    requestAnimationFrame(tick);
+  }
+
+  async function fetchField(a) {
+    const url = a.url;
+    const r = await api.get(url);
+    if (active.get(a.layer.id) !== a || a.url !== url) return; // switched off or moved on meanwhile
+    if (!r.ok || !r.data?.data) { onError?.(a.layer, r); return; }
+    a.field = decodeField(r.data);
+    onLoaded?.(a.layer, r.data);
+  }
+
+  map.on("movestart", () => { moving = true; clear(); });
+  map.on("moveend", () => { moving = false; reseed(); });
+  map.on("resize", resize);
+  resize();
+  setInterval(() => {
+    for (const a of active.values()) if (!a.url.includes("date=")) fetchField(a);
+  }, REFRESH_MS);
+
+  return {
+    // Show or hide a particle layer from GET /api/layers with its {on, opacity} state.
+    update(layer, state) {
+      if (!state?.on) { active.delete(layer.id); return; }
+      let a = active.get(layer.id);
+      if (!a) {
+        a = { layer, url: null, field: null, opacity: state.opacity, particles: [] };
+        active.set(layer.id, a);
+        reseed();
+        start();
+      }
+      a.layer = layer;
+      a.opacity = state.opacity;
+      if (a.url !== layer.url) {
+        a.url = layer.url;
+        a.field = null;
+        fetchField(a);
+      }
+    },
+    remove(id) { active.delete(id); },
+  };
+}

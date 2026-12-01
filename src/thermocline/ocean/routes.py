@@ -8,7 +8,9 @@ from datetime import UTC, date, datetime, timedelta
 from flask import Blueprint, current_app, jsonify, request
 
 from ..db import get_db
+from . import particles
 from .conditions import compute_conditions
+from .erddap import OceanDataError
 from .layers import build_layers
 from .store import capture, dive_place, http_session, load_snapshot, request_delay, utc_now
 
@@ -49,6 +51,26 @@ def _bad_request(exc: BadRequest):
 def layers():
     requested = parse_date(request.args.get("date"))
     return jsonify(build_layers(requested, today=utc_today()))
+
+
+@bp.get("/api/particles/<field>")
+def particle_field(field: str):
+    """A gridded vector field for the map's particles (docs/api.md, ADR 0044)."""
+    src = particles.FIELDS.get(field)
+    if src is None:
+        return error(f"unknown field {field!r}", 404)
+    day = parse_date(request.args.get("date"))
+    if not network_enabled():
+        return error("network disabled", 503)
+    app = current_app._get_current_object()
+    when = particles.when_for(src, day, particles.utc_now())
+    try:
+        payload = app.extensions["ocean_particles"].get(src, when, http_session(app))
+    except OceanDataError as exc:
+        return error(exc.reason, 502)
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "private, max-age=600"
+    return resp
 
 
 def parse_coord(name: str, limit: float) -> float:

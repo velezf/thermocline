@@ -14,7 +14,9 @@ from flask import Flask
 
 def init_app(app: Flask) -> None:
     from .cli import capture_conditions_command
+    from .particles import FieldCache
     from .routes import bp
 
+    app.extensions["ocean_particles"] = FieldCache()
     app.register_blueprint(bp)
     app.cli.add_command(capture_conditions_command)
