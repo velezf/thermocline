@@ -37,7 +37,9 @@ def test_every_layer_has_the_contract_shape():
         assert tile.startswith("https://")
         assert layer["time"] in ("daily", "6-hourly", None)
         if layer["legend"] is not None:
-            assert set(layer["legend"]) == {"unit", "min", "max", "colors"}
+            assert {"unit", "min", "max", "colors"} <= set(layer["legend"]) <= {
+                "unit", "min", "max", "colors", "quantity",
+            }
             assert layer["legend"]["min"] < layer["legend"]["max"]
             assert all(c.startswith("#") for c in layer["legend"]["colors"])
 
@@ -123,3 +125,10 @@ def test_api_layers_works_without_network(client, app):
     # The browser fetches tiles itself; the catalogue never needs the network.
     assert app.config["NETWORK_ENABLED"] is False
     assert client.get("/api/layers").status_code == 200
+
+
+def test_temperature_legends_say_whether_they_are_a_temperature_or_a_change():
+    # the browser shows them in the person's units: 32-90 F, but a +-3 C change is +-5.4 F
+    layers = by_id(build_layers(None, today=TODAY))
+    assert layers["sst"]["legend"]["quantity"] == "temperature"
+    assert layers["sst_anomaly"]["legend"]["quantity"] == "temperature_change"

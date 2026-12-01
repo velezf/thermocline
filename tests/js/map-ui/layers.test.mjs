@@ -57,3 +57,12 @@ test("anyTimed is true when some layer changes with the date", () => {
   assert.equal(L.anyTimed([{ ...sst, time: null }]), false);
   assert.equal(L.anyTimed([]), false);
 });
+
+test("legendLabels shows temperatures in °F for imperial units; a change in temperature is only scaled", () => {
+  const sst = { unit: "°C", quantity: "temperature", min: 0, max: 32, colors: [] };
+  const anomaly = { unit: "°C", quantity: "temperature_change", min: -3, max: 3, colors: [] };
+  assert.deepEqual(L.legendLabels(sst, "imperial"), { min: "32", max: "90 °F" });
+  assert.deepEqual(L.legendLabels(anomaly, "imperial"), { min: "-5.4", max: "5.4 °F" });
+  assert.deepEqual(L.legendLabels(sst, "metric"), { min: "0", max: "32 °C" });
+  assert.deepEqual(L.legendLabels({ unit: "mg/m³", min: 0.01, max: 20, colors: [] }, "imperial"), { min: "0.01", max: "20 mg/m³" });
+});
