@@ -129,3 +129,29 @@ export function siteSuggestions({ targets, dives, sites, limit = 8 }) {
   return ranked.slice(0, limit).map(({ site, reason, day }) => ({ site, reason, day }));
 }
 
+
+// --- "Find dive spots here": POIs for the picker's view (POST /api/pois/fetch, ADR 0041) ---
+export const FIND_SPOTS_MAX_DEG = 4; // Overpass's limit, OVERPASS_MAX_SPAN_DEG in pois/bbox.py
+const SOURCE_NAMES = { thediveapi: "TheDiveAPI", osm: "OpenStreetMap", noaa: "NOAA charts", wikidata: "Wikidata" };
+const sourceName = (key) => SOURCE_NAMES[key] ?? key;
+const round5 = (v) => Math.round(v * 1e5) / 1e5;
+const joinAnd = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+// The view [w, s, e, n] -> the request body; throws when the view is too wide to ask for.
+export function findSpotsRequest([w, s, e, n]) {
+  if (e - w > FIND_SPOTS_MAX_DEG || n - s > FIND_SPOTS_MAX_DEG) {
+    throw new Error(`Zoom in to look for dive spots: the view can be at most ${FIND_SPOTS_MAX_DEG}° across.`);
+  }
+  return { bbox: [w, s, e, n].map(round5) };
+}
+
+// The response {fetched: {source: n}, errors?: {source: message}} -> one line for a toast.
+export function findSpotsSummary({ fetched = {}, errors = {} } = {}) {
+  const found = Object.entries(fetched).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const total = found.reduce((sum, [, n]) => sum + n, 0);
+  const head = total
+    ? `Found ${total} dive spots, wrecks and shops here: ${found.map(([k, n]) => `${sourceName(k)} ${n}`).join(", ")}.`
+    : "No dive spots found here.";
+  const failed = Object.keys(errors).map(sourceName);
+  return failed.length ? `${head} ${joinAnd(failed)} did not answer.` : head;
+}

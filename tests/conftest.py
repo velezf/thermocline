@@ -17,6 +17,7 @@ def app(tmp_path):
             "DATABASE": str(tmp_path / "test.sqlite3"),
             "NETWORK_ENABLED": False,
             "AISSTREAM_API_KEY": None,
+            "RAPIDAPI_KEY": None,
             "LIBDC_PATH": os.environ.get("THERMOCLINE_LIBDC") or None,
         }
     )

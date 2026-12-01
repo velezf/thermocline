@@ -1,0 +1,49 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": "0b393c2f-7710-4980-b4a5-352ed8347538",
+      "name": "Holiday Inn Drop-Off",
+      "region": "North America, Cayman Islands, Grand Cayman",
+      "latitude": 19.33552300816775,
+      "longitude": -81.39167547225954,
+      "ocean": "Atlantic Ocean, Caribbean Sea",
+      "location": "Grand Cayman, Cayman Islands",
+      "description": "Located in the crystal-clear waters of the Caribbean Sea, this Cayman Islands dive site is a thrilling experience. Descend into the Atlantic Ocean and explore a sheer drop-off, plummeting over 60 feet into the abyss. The wall is teeming with marine life, including colorful tropical fish, stingrays, and even the occasional shark. Strong currents create an exhilarating ride, while the surrounding coral reef provides a haven for smaller creatures.",
+      "description_updated_at": null
+    },
+    {
+      "id": "2ca7b004-5604-458d-863b-1414acc7bdac",
+      "name": "Ron&#039;s Wall",
+      "region": "North America, Cayman Islands, Grand Cayman",
+      "latitude": 19.25848386626917,
+      "longitude": -81.37972354888917,
+      "ocean": "Atlantic Ocean, Caribbean Sea",
+      "location": "Grand Cayman, Cayman Islands",
+      "description": "Dive into the crystal-clear waters of the Caribbean Sea, where vibrant coral reefs and majestic shipwrecks await. Descend to the Cayman Islands' Grand Cayman, where the Atlantic Ocean meets the sea. Explore the underwater landscape of Ron's Wall, a sheer drop-off teeming with sea turtles, stingrays, and colorful fish. Strong currents and moderate visibility make this site suitable for experienced divers.",
+      "description_updated_at": null
+    },
+    {
+      "id": "04647e13-567a-4c73-b895-63af9d12803e",
+      "name": "Uss Kittiwake",
+      "region": "North America, Cayman Islands, Grand Cayman",
+      "latitude": 19.36224734901081,
+      "longitude": -81.39962553977968,
+      "ocean": "Atlantic Ocean, Caribbean Sea",
+      "location": "Grand Cayman, Cayman Islands",
+      "description": "A wreck lies in the Caribbean Sea, accessible from Grand Cayman. The site offers wreck penetration opportunities. Wide-angle photography is possible.",
+      "description_updated_at": "2026-11-18T02:16:36.511Z"
+    },
+    {
+      "id": "36f50528-3e27-4184-910c-4b6d59ad2260",
+      "name": "Eden Rock N&amp;s",
+      "region": "North America, Cayman Islands, Grand Cayman",
+      "latitude": 19.29316001870343,
+      "longitude": -81.38967990875246,
+      "ocean": "Atlantic Ocean, Caribbean Sea",
+      "location": "Grand Cayman, Cayman Islands",
+      "description": "Dive into the crystal-clear waters of the Caribbean Sea, where vibrant coral reefs and anemones sway gently in the ocean currents. Explore the stunning underwater topography of Grand Cayman, with sheer drop-offs and underwater caverns waiting to be discovered. The Atlantic Ocean's warm waters are home to an incredible array of marine life, including sea turtles, stingrays, and colorful tropical fish.",
+      "description_updated_at": null
+    }
+  ]
+}

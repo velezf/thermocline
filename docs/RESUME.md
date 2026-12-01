@@ -16,8 +16,11 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0040 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0041 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
+Dive spots: POIs were fetched on 2026-12-01 for Bonaire, Key Largo, Grand Cayman and the
+Williston springs (158 stored); TheDiveAPI is enabled (`RAPIDAPI_KEY` in `.env`, free plan,
+20 requests a day) and fills an area from the Inbox's **Find dive spots here** (ADR 0041).
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
 
@@ -53,6 +56,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Edit a site on the sites page (ADR 0039) | `feat/sites-page-edit` | `thermocline.logbook` |
 | Hiding dived sites hides their halos (`siteFilters`) | `fix/sites-halo-filter` | `thermocline.web` |
 | GPS coordinates in the Inbox search (ADR 0040) | `feat/inbox-coordinates` | `thermocline.web` |
+| Find dive spots here; TheDiveAPI POI source (ADR 0041) | `feat/find-dive-spots` | `thermocline.web`, `.pois` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -154,13 +158,18 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   action (ADR 0035, alternatives).
 - Offshore (Key Largo reefs) Esri has no imagery finer than about z16 in either release, so
   Satellite is pixelated past map zoom ~16 there (ADR 0038).
+- Overpass (overpass-api.de) is often "at capacity" (HTTP 502); a fetch reports OpenStreetMap
+  as not answering and the other sources still land. Pressing the button again later works.
+- TheDiveAPI's free plan stops at 20 requests a day (a press uses 1 to 5); PRO is $5 a month
+  for 2,000 a day (ADR 0041). Its sites carry no depth and come as `divespot`.
 
 ## Next
 
 1. Frank places sites from `/inbox`, or selects a day's dives in the logbook and uses
    Change site (the 18 May 2024 class is placed at Lake Allure); on `/sites`, **Fill in
    missing areas**, then name the offshore Key Largo reefs' area once; then
-   `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
+   `flask capture-conditions --missing`. Where a site name isn't found, **Find dive spots
+   here** in the Inbox fetches the view (ADR 0041).
 2. Frank downloads a backup from **Logbook → Data** after a curation session and keeps it off
    this Mac. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.

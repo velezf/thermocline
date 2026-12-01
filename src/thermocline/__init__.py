@@ -56,6 +56,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         REPO_ROOT=str(repo_root),
         LIBDC_PATH=os.environ.get("THERMOCLINE_LIBDC") or None,
         AISSTREAM_API_KEY=os.environ.get("AISSTREAM_API_KEY") or None,
+        # TheDiveAPI's dive sites through RapidAPI (POI source "thediveapi", ADR 0041).
+        RAPIDAPI_KEY=os.environ.get("RAPIDAPI_KEY") or None,
         # Network calls to ocean/POI/AIS services; tests turn this off.
         NETWORK_ENABLED=True,
     )

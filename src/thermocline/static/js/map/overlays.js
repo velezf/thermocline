@@ -159,6 +159,11 @@ export function createPoiLayer(map, { onClick, onStatus } = {}) {
       load();
     },
     get available() { return available; },
+    // Load the view again even if it was loaded already (new POIs were just fetched).
+    reload() {
+      last = null;
+      return load();
+    },
     // Hide POIs that are already one of your sites (site.poi_id), so they are not drawn twice.
     hideIds(ids) {
       const list = [...ids].filter((id) => id != null);

@@ -1,4 +1,4 @@
-"""Fetch POIs from the open-data sources and upsert them into the local table."""
+"""Fetch POIs from the sources (open data, and TheDiveAPI with a key) into the local table."""
 
 from __future__ import annotations
 
@@ -7,12 +7,24 @@ from collections.abc import Sequence
 
 from flask import current_app
 
-from . import noaa, osm, store, wikidata
+from . import noaa, osm, store, thediveapi, wikidata
 from .bbox import BboxError, parse_bbox
 from .http import SourceError, make_session
 from .store import Bbox
 
-SOURCES = {"osm": osm.fetch, "noaa": noaa.fetch, "wikidata": wikidata.fetch}
+SOURCES = {
+    "osm": osm.fetch,
+    "noaa": noaa.fetch,
+    "wikidata": wikidata.fetch,
+    "thediveapi": thediveapi.fetch,
+}
+# Sources that need a key, and the config setting that holds it.
+NEEDS_KEY = {"thediveapi": "RAPIDAPI_KEY"}
+
+
+def available_sources() -> list[str]:
+    """The default sources: every source whose key (if it needs one) is set."""
+    return [n for n in SOURCES if n not in NEEDS_KEY or current_app.config.get(NEEDS_KEY[n])]
 
 
 class NetworkDisabled(RuntimeError):
@@ -26,12 +38,15 @@ class InvalidRequest(ValueError):
 def validate(raw_bbox, sources: Sequence[str] | None) -> tuple[Bbox, list[str]]:
     """Check the request before any network call. Raises ``InvalidRequest``."""
     if sources is None:
-        sources = list(SOURCES)
+        sources = available_sources()
     if isinstance(sources, str) or not all(isinstance(s, str) for s in sources):
         raise InvalidRequest("sources must be a list of source names")
     unknown = sorted(set(sources) - set(SOURCES))
     if unknown:
         raise InvalidRequest(f"unknown sources: {', '.join(unknown)}")
+    for name in sources:
+        if name in NEEDS_KEY and not current_app.config.get(NEEDS_KEY[name]):
+            raise InvalidRequest(f"{name} needs {NEEDS_KEY[name]} in .env")
     try:
         bbox = parse_bbox(raw_bbox, allow_antimeridian=False)
         if "osm" in sources:
