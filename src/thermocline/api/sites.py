@@ -20,7 +20,7 @@ from .dives import dive_json, get_dive_or_404
 from .geo import haversine_m, sites_within
 
 # Allowed values from the comment on site.kind in schema.sql.
-SITE_KINDS = frozenset({"reef", "wreck", "shore", "wall", "quarry", "other"})
+SITE_KINDS = frozenset({"reef", "wreck", "shore", "wall", "quarry", "spring", "other"})
 SITE_FIELDS = frozenset(
     {"name", "lat", "lon", "kind", "wishlist", "poi_id", "notes", "area", "country"}
 )

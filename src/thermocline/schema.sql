@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS site (
     name       TEXT NOT NULL,
     lat        REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
     lon        REAL NOT NULL CHECK (lon BETWEEN -180 AND 180),
-    kind       TEXT NOT NULL DEFAULT 'other',  -- reef | wreck | shore | wall | quarry | other
+    kind       TEXT NOT NULL DEFAULT 'other',  -- reef | wreck | shore | wall | quarry | spring | other
     source     TEXT NOT NULL DEFAULT 'manual', -- manual | poi
     poi_id     INTEGER REFERENCES poi(id) ON DELETE SET NULL,
     wishlist   INTEGER NOT NULL DEFAULT 0,     -- 1 = "want to dive"
