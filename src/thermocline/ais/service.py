@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import math
 import threading
+import time
 from collections.abc import Callable
 
 from .relay import Relay
@@ -70,6 +71,28 @@ def _wrap(lon: float) -> float:
     return (lon + 180) % 360 - 180
 
 
+# A connection counts as live while ship messages keep arriving within this window.
+LIVE_WINDOW_S = 120
+
+
+def ship_state(
+    *, enabled: bool, started: bool, connected: bool, age: float | None, retrying: bool
+) -> str:
+    """One word for "is ship tracking working" (docs/api.md, ``GET /api/ais/status``).
+
+    off: no key. idle: no area watched yet. connecting. retrying: an attempt failed and no
+    connection has worked since (waiting to try again, or trying). waiting: connected, but no
+    ship message within ``LIVE_WINDOW_S``. live.
+    """
+    if not enabled:
+        return "off"
+    if not started:
+        return "idle"
+    if connected:
+        return "live" if age is not None and age <= LIVE_WINDOW_S else "waiting"
+    return "retrying" if retrying else "connecting"
+
+
 class AisService:
     def __init__(
         self,
@@ -94,15 +117,38 @@ class AisService:
             self.relay.set_bbox(bbox)
             self.relay.start()  # no-op when already running
 
-    def status(self, *, enabled: bool) -> dict:
+    def status(self, *, enabled: bool, now: float | None = None) -> dict:
+        idle = {"last_message_s": None, "error": None, "retry_in_s": None}
         if not enabled:
-            return {"enabled": False, "connected": False, "vessels": 0, "bbox": None}
+            return {
+                "enabled": False,
+                "connected": False,
+                "vessels": 0,
+                "bbox": None,
+                "state": "off",
+                **idle,
+            }
         relay = self.relay
+        now = time.time() if now is None else now
+        connected = bool(relay is not None and relay.connected)
+        last = getattr(relay, "last_message_at", None)
+        retry_at = getattr(relay, "retry_at", None)
+        age = max(0.0, now - last) if last is not None else None
         return {
             "enabled": True,
-            "connected": bool(relay is not None and relay.connected),
+            "connected": connected,
             "vessels": self.store.count(),
             "bbox": list(self.bbox) if self.bbox else None,
+            "state": ship_state(
+                enabled=True,
+                started=relay is not None,
+                connected=connected,
+                age=age,
+                retrying=retry_at is not None or getattr(relay, "last_error", None) is not None,
+            ),
+            "last_message_s": round(age) if age is not None else None,
+            "error": getattr(relay, "last_error", None),
+            "retry_in_s": max(0, round(retry_at - now)) if retry_at is not None else None,
         }
 
     def shutdown(self) -> None:

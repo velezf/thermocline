@@ -5,7 +5,8 @@ RapidAPI key ``RAPIDAPI_KEY`` (gitignored ``.env``); without one the source is l
 the defaults. The endpoint answers at most ``PAGE_CAP`` sites, so a full answer is split
 into quarters and asked again, breadth first, with at most ``MAX_REQUESTS`` requests per
 fetch: the free plan allows 20 a day. Names arrive HTML-escaped ("Ron&#039;s Wall"). There
-is no depth, and every site is a ``divespot``.
+is no depth, and every site is a ``divespot``. The records carry ``notes``: requests left
+today (RapidAPI's rate-limit headers) and whether the area had more than one fetch brings.
 """
 
 from __future__ import annotations
@@ -21,6 +22,19 @@ HOST = "world-scuba-diving-sites-api.p.rapidapi.com"
 URL = f"https://{HOST}/divesites/gps"
 PAGE_CAP = 200
 MAX_REQUESTS = 5
+
+
+class Records(list):
+    """The fetched records, plus ``notes`` for the person who asked (fetch.run passes them on)."""
+
+    notes: dict
+
+
+def _int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def parse(payload) -> list[dict]:
@@ -61,19 +75,34 @@ def _quarters(bbox: Bbox) -> list[Bbox]:
     return [(w, s, mx, my), (mx, s, e, my), (w, my, mx, n), (mx, my, e, n)]
 
 
-def _ask(session, key: str, bbox: Bbox) -> dict:
+def _ask(session, key: str, bbox: Bbox):
+    """One bbox request -> (payload, response headers); quota and key refusals say so."""
     w, s, e, n = bbox
-    return request_json(
-        session,
-        "GET",
-        URL,
-        headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": HOST},
-        params={"southWestLat": s, "southWestLng": w, "northEastLat": n, "northEastLng": e},
-        timeout=30,
-    )
+    try:
+        return request_json(
+            session,
+            "GET",
+            URL,
+            headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": HOST},
+            params={"southWestLat": s, "southWestLng": w, "northEastLat": n, "northEastLng": e},
+            timeout=30,
+            return_headers=True,
+        )
+    except SourceError as exc:
+        if exc.status == 429:
+            raise SourceError(
+                "thediveapi: today's free requests are used up (HTTP 429)", 429
+            ) from exc
+        if exc.status in (401, 403):
+            raise SourceError(
+                f"thediveapi: the key was refused (HTTP {exc.status}); check RAPIDAPI_KEY and the "
+                "API subscription on RapidAPI",
+                exc.status,
+            ) from exc
+        raise
 
 
-def fetch(bbox: Bbox, session, key: str | None = None) -> list[dict]:
+def fetch(bbox: Bbox, session, key: str | None = None) -> Records:
     if key is None and has_app_context():
         key = current_app.config.get("RAPIDAPI_KEY")
     if not key:
@@ -82,13 +111,20 @@ def fetch(bbox: Bbox, session, key: str | None = None) -> list[dict]:
     w, s, e, n = bbox
     queue: list[Bbox] = [(w, s, e, n)]
     asked = 0
+    headers: dict = {}
     while queue and asked < MAX_REQUESTS:
         box = queue.pop(0)
-        payload = _ask(session, key, box)
+        payload, headers = _ask(session, key, box)
         asked += 1
         records = parse(payload)
         for record in records:
             found.setdefault(record["source_ref"], record)
         if len(payload["data"]) >= PAGE_CAP:
             queue.extend(_quarters(box))
-    return list(found.values())
+    result = Records(found.values())
+    result.notes = {
+        "remaining": _int(headers.get("x-ratelimit-requests-remaining")),
+        "limit": _int(headers.get("x-ratelimit-requests-limit")),
+        "capped": bool(queue),  # boxes still full when the request budget ran out
+    }
+    return result

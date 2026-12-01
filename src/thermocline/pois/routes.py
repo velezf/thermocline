@@ -51,10 +51,12 @@ def fetch_pois():
     except fetch.InvalidRequest as exc:
         return _error(str(exc), 400)
 
-    fetched, errors = fetch.run(get_db(), bbox, sources)
+    fetched, errors, notes = fetch.run(get_db(), bbox, sources)
     result: dict = {"fetched": fetched}
     if errors:
         result["errors"] = errors
+    if notes:
+        result["notes"] = notes
     if not fetched:
         result["error"] = "all sources failed"
         return jsonify(result), 502

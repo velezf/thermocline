@@ -12,13 +12,15 @@ import { createReefZones, REEF_MINZOOM, reefLegend } from "./reefs.js";
 import { createShips } from "./ships.js";
 import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
-import { createNotes, el, storage, store } from "./ui.js";
+import { createNotes, createToast, el, storage, store } from "./ui.js";
+import { wireFindSpots } from "./findspots.js";
 import { escapeHtml } from "./util.js";
 
 const $ = (sel) => document.querySelector(sel);
 const units = await getUnits();
 const t = themeColors();
 const notes = createNotes($("#layer-notes"));
+const toast = createToast($("#toast"));
 // `/?site=&lat=&lon=` (from the logbook sheet) beats the remembered view.
 const link = parseDeepLink(location.search);
 const view = link?.center ? { center: link.center, zoom: link.zoom } : savedView("view.home");
@@ -35,7 +37,7 @@ onReady(map, () => {
   const ocean = createOcean(map, { section: section("ocean"), list: $("#ocean-layers"), timeBar: $("#time-bar"), notes });
   const panel = setupSitePanel(sites, ocean);
   ocean.load();
-  createShips(map, { section: section("ships"), controls: $("#ship-controls"), notes });
+  createShips(map, { section: section("ships"), controls: $("#ship-controls"), notes, pill: $("#ship-status"), toast });
   sites.refresh().then((r) => {
     if (link?.siteId != null) {
       const feature = r.ok ? sites.find(link.siteId) : null;
@@ -120,7 +122,12 @@ function setupPlaces() {
   });
   const enabled = new Set(storage("poiKinds", pois.kinds));
   pois.setKinds([...enabled]);
+  // Look up named dive spots in this view (OpenStreetMap, NOAA, Wikidata, TheDiveAPI), ADR 0041.
+  const find = el("button", { type: "button", class: "chip find-spots-inline",
+    title: "Look up dive spots, wrecks and dive shops in this view (at most 4° across) and keep them" }, "Find dive spots here");
+  wireFindSpots(find, { map, toast, after: () => pois.reload() });
   body.replaceChildren(
+    find,
     el("div", { class: "kind-toggles" }, Object.entries(POI_KINDS).map(([kind, meta]) =>
       el("label", { class: "kind-chip", dataset: { kind } },
         el("input", { type: "checkbox", checked: enabled.has(kind), onchange: (e) => {

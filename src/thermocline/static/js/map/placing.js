@@ -145,13 +145,31 @@ export function findSpotsRequest([w, s, e, n]) {
   return { bbox: [w, s, e, n].map(round5) };
 }
 
-// The response {fetched: {source: n}, errors?: {source: message}} -> one line for a toast.
-export function findSpotsSummary({ fetched = {}, errors = {} } = {}) {
+const usedUp = (message) => /used up/i.test(String(message ?? ""));
+const FEW_LEFT = 3; // TheDiveAPI requests left today worth a warning
+
+// The response {fetched: {source: n}, errors?: {source: message}, notes?: {thediveapi:
+// {remaining, limit, capped}}} -> the toast's text.
+export function findSpotsSummary({ fetched = {}, errors = {}, notes = {} } = {}) {
   const found = Object.entries(fetched).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const total = found.reduce((sum, [, n]) => sum + n, 0);
-  const head = total
+  const parts = [total
     ? `Found ${total} dive spots, wrecks and shops here: ${found.map(([k, n]) => `${sourceName(k)} ${n}`).join(", ")}.`
-    : "No dive spots found here.";
-  const failed = Object.keys(errors).map(sourceName);
-  return failed.length ? `${head} ${joinAnd(failed)} did not answer.` : head;
+    : "No dive spots found here."];
+  const tda = notes.thediveapi;
+  if (tda?.capped) parts.push("TheDiveAPI has more sites here than one press brings: zoom in and press again for the rest.");
+  if (tda?.remaining != null) parts.push(`TheDiveAPI: ${tda.remaining} of ${tda.limit ?? "?"} free requests left today.`);
+  if (usedUp(errors.thediveapi)) parts.push("TheDiveAPI's free requests for today are used up; the others still ran.");
+  const failed = Object.keys(errors).filter((k) => !(k === "thediveapi" && usedUp(errors[k]))).map(sourceName);
+  if (failed.length) parts.push(`${joinAnd(failed)} did not answer.`);
+  return parts.join(" ");
+}
+
+// The toast's tone for the same response: error when nothing came back, warn for a source
+// that failed, a capped area or few requests left, else ok.
+export function findSpotsTone({ fetched = {}, errors = {}, notes = {} } = {}) {
+  if (!Object.keys(fetched).length) return "error";
+  const tda = notes.thediveapi;
+  if (Object.keys(errors).length || tda?.capped || (tda?.remaining != null && tda.remaining <= FEW_LEFT)) return "warn";
+  return "ok";
 }
