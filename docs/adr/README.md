@@ -41,3 +41,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0032](0032-startup-adds-columns-schema-sql-declares.md) | Startup adds the columns schema.sql declares that an existing database lacks | accepted |
 | [0033](0033-sites-carry-area-and-country.md) | Sites carry an area and a country, filled from your nearest named site, else OpenStreetMap | accepted |
 | [0034](0034-data-tab-downloads-a-verified-backup.md) | A Data tab downloads a verified backup; the top bar stays as it is | accepted |
+| [0035](0035-streets-basemap-from-openstreetmap.md) | A Streets basemap from OpenStreetMap for inland sites | accepted |

@@ -52,7 +52,7 @@ export function applyBasemap(map, key) {
   }
 }
 
-// Segmented "Ocean | Satellite | GEBCO" control.
+// Segmented "Ocean | Streets | Satellite | GEBCO" control, one button per BASEMAPS entry.
 export function mountBasemapChoice(map, container) {
   const chosen = currentBasemap();
   const buttons = Object.entries(BASEMAPS).map(([key, def]) =>

@@ -36,6 +36,30 @@ test("baseStyle holds every basemap, only the chosen one visible", () => {
   for (const l of style.layers) assert.ok(style.sources[l.source], l.source);
 });
 
+// Inland, Esri's ocean map is pale and empty zoomed in (its US tiles stop at z13 and are
+// stretched past it), and World Topo hides under it. OpenStreetMap names springs, quarries
+// and roads: at Blue Grotto, Williston FL, it is the only one labelling the spring (ADR 0035).
+test("a Streets basemap shows OpenStreetMap on its own, to z19, with OSM's attribution", () => {
+  const streets = B.BASEMAPS.streets;
+  assert.equal(streets.label, "Streets");
+  assert.equal(streets.tiles[0], "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+  assert.equal(streets.maxzoom, 19);
+  assert.match(streets.attribution,
+    /© <a href="https:\/\/www\.openstreetmap\.org\/copyright">OpenStreetMap<\/a> contributors/);
+  assert.equal(B.normalizeBasemap("streets"), "streets");
+  const vis = B.basemapVisibility("streets");
+  assert.deepEqual(Object.keys(vis).filter((id) => vis[id] === "visible"), ["base-streets"]);
+  assert.equal(B.basemapVisibility("ocean")["base-streets"], "none");
+  const style = B.baseStyle("streets");
+  const layer = style.layers.find((l) => l.id === "base-streets");
+  assert.equal(style.sources[layer.source].tiles[0], streets.tiles[0]); // plain https, no gap protocol
+  assert.equal(style.sources[layer.source].maxzoom, 19);
+});
+
+test("the basemap choice reads Ocean, Streets, Satellite, GEBCO", () => {
+  assert.deepEqual(Object.values(B.BASEMAPS).map((b) => b.label), ["Ocean", "Streets", "Satellite", "GEBCO"]);
+});
+
 test("basemapVisibility falls back to ocean for an unknown key", () => {
   assert.equal(B.normalizeBasemap("nope"), "ocean");
   const vis = B.basemapVisibility("nope");
