@@ -132,7 +132,14 @@ export function siteSuggestions({ targets, dives, sites, limit = 8 }) {
 
 // --- "Find dive spots here": POIs for the picker's view (POST /api/pois/fetch, ADR 0041) ---
 export const FIND_SPOTS_MAX_DEG = 4; // Overpass's limit, OVERPASS_MAX_SPAN_DEG in pois/bbox.py
-const SOURCE_NAMES = { thediveapi: "TheDiveAPI", osm: "OpenStreetMap", noaa: "NOAA charts", wikidata: "Wikidata" };
+const SOURCE_NAMES = {
+  thediveapi: "TheDiveAPI", divecentres: "World Dive Centres", osm: "OpenStreetMap", noaa: "NOAA charts", wikidata: "Wikidata",
+};
+// The RapidAPI sources (ADRs 0041, 0043): what they bring, and the period their free plan
+// resets by when the response doesn't say.
+const QUOTA_SOURCES = { thediveapi: { noun: "sites", period: "day" }, divecentres: { noun: "shops", period: "month" } };
+const PERIOD_TEXT = { day: "today", month: "this month" };
+const possessive = (name) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
 const sourceName = (key) => SOURCE_NAMES[key] ?? key;
 const round5 = (v) => Math.round(v * 1e5) / 1e5;
 const joinAnd = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -148,19 +155,28 @@ export function findSpotsRequest([w, s, e, n]) {
 const usedUp = (message) => /used up/i.test(String(message ?? ""));
 const FEW_LEFT = 3; // TheDiveAPI requests left today worth a warning
 
-// The response {fetched: {source: n}, errors?: {source: message}, notes?: {thediveapi:
-// {remaining, limit, capped}}} -> the toast's text.
+// The response {fetched: {source: n}, errors?: {source: message}, notes?: {source:
+// {remaining, limit, capped, period}}} -> the toast's text.
 export function findSpotsSummary({ fetched = {}, errors = {}, notes = {} } = {}) {
   const found = Object.entries(fetched).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const total = found.reduce((sum, [, n]) => sum + n, 0);
   const parts = [total
     ? `Found ${total} dive spots, wrecks and shops here: ${found.map(([k, n]) => `${sourceName(k)} ${n}`).join(", ")}.`
     : "No dive spots found here."];
-  const tda = notes.thediveapi;
-  if (tda?.capped) parts.push("TheDiveAPI has more sites here than one press brings: zoom in and press again for the rest.");
-  if (tda?.remaining != null) parts.push(`TheDiveAPI: ${tda.remaining} of ${tda.limit ?? "?"} free requests left today.`);
-  if (usedUp(errors.thediveapi)) parts.push("TheDiveAPI's free requests for today are used up; the others still ran.");
-  const failed = Object.keys(errors).filter((k) => !(k === "thediveapi" && usedUp(errors[k]))).map(sourceName);
+  const quota = Object.entries(QUOTA_SOURCES);
+  for (const [key, { noun }] of quota) {
+    if (notes[key]?.capped) parts.push(`${sourceName(key)} has more ${noun} here than one press brings: zoom in and press again for the rest.`);
+  }
+  for (const [key, { period }] of quota) {
+    const n = notes[key];
+    if (n?.remaining != null) {
+      parts.push(`${sourceName(key)}: ${n.remaining} of ${n.limit ?? "?"} free requests left ${PERIOD_TEXT[n.period ?? period]}.`);
+    }
+  }
+  for (const [key, { period }] of quota) {
+    if (usedUp(errors[key])) parts.push(`${possessive(sourceName(key))} free requests for ${PERIOD_TEXT[period]} are used up; the others still ran.`);
+  }
+  const failed = Object.keys(errors).filter((k) => !(k in QUOTA_SOURCES && usedUp(errors[k]))).map(sourceName);
   if (failed.length) parts.push(`${joinAnd(failed)} did not answer.`);
   return parts.join(" ");
 }
@@ -169,7 +185,15 @@ export function findSpotsSummary({ fetched = {}, errors = {}, notes = {} } = {})
 // that failed, a capped area or few requests left, else ok.
 export function findSpotsTone({ fetched = {}, errors = {}, notes = {} } = {}) {
   if (!Object.keys(fetched).length) return "error";
-  const tda = notes.thediveapi;
-  if (Object.keys(errors).length || tda?.capped || (tda?.remaining != null && tda.remaining <= FEW_LEFT)) return "warn";
-  return "ok";
+  const short = Object.keys(QUOTA_SOURCES).some((k) =>
+    notes[k]?.capped || (notes[k]?.remaining != null && notes[k].remaining <= FEW_LEFT));
+  return Object.keys(errors).length || short ? "warn" : "ok";
+}
+
+// The kinds a press brings that Places can hide (obstructions are off by default and only come
+// from NOAA charts) -> a sentence naming the ones switched off, or null.
+const DRAWN_KINDS = { divespot: "Dive spots", wreck: "Wrecks", dive_shop: "Dive shops" };
+export function hiddenKindsNote(enabled) {
+  const off = Object.entries(DRAWN_KINDS).filter(([k]) => !enabled.includes(k)).map(([, label]) => label);
+  return off.length ? `${joinAnd(off)} are switched off under Places, so some of these aren't drawn.` : null;
 }

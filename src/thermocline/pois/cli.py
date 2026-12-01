@@ -34,7 +34,8 @@ def fetch_pois_command(raw_bbox: str, sources: tuple[str, ...]) -> None:
             note = notes.get(name) or {}
             extra = []
             if note.get("remaining") is not None:
-                extra.append(f"{note['remaining']} of {note.get('limit')} requests left today")
+                per = {"day": " today", "month": " this month"}.get(note.get("period"), "")
+                extra.append(f"{note['remaining']} of {note.get('limit')} requests left{per}")
             if note.get("capped"):
                 extra.append("more sites than one fetch brings; use a smaller bbox for the rest")
             click.echo(f"{name}: {fetched[name]}" + (f" ({'; '.join(extra)})" if extra else ""))

@@ -407,7 +407,7 @@ def test_thediveapi_reports_requests_left_and_that_one_press_was_enough():
 
     session = FakeSession(lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), QUOTA))
     records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
-    assert records.notes == {"remaining": 17, "limit": 20, "capped": False}
+    assert records.notes == {"remaining": 17, "limit": 20, "capped": False, "period": None}
 
 
 def test_thediveapi_says_when_the_area_had_more_than_one_press_brings():
@@ -429,3 +429,72 @@ def test_thediveapi_used_up_and_refused_keys_say_so():
     refused = FakeSession(lambda m, u, kw: response(403, {"message": "You are not subscribed to this API."}))
     with pytest.raises(SourceError, match="refused"):
         thediveapi.fetch(GRAND_CAYMAN, refused, key=TEST_KEY)
+
+
+# ---------------------------------------------------------------- World Dive Centres (RapidAPI)
+# divecentres_cayman.json is trimmed from a live response (2026-12-01, Grand Cayman bbox).
+
+MONTHLY = {"x-ratelimit-requests-remaining": "18", "x-ratelimit-requests-limit": "20",
+           "x-ratelimit-requests-reset": "2678157"}
+
+
+def test_divecentres_parse_gives_dive_shops_and_merges_listings_of_one_place():
+    from thermocline.pois import divecentres
+
+    records = divecentres.parse(load("divecentres_cayman.json"))
+
+    assert sorted(r["name"] for r in records) == [
+        "CAYMAN AGGRESSOR V", "Don Foster's Dive Cayman, Ltd.", "Sunset House"]  # Sunset House once
+    foster = next(r for r in records if r["name"].startswith("Don Foster"))
+    assert foster["kind"] == "dive_shop" and foster["source"] == "divecentres"
+    assert foster["description"] == "PADI 5 Star Dive Resort · Georgetown, Grand Cayman, Cayman Islands"
+    assert foster["source_ref"] == "1f1a687b-eb8b-4477-a030-d086dfec939a"
+    assert foster["depth_m"] is None and foster["url"] is None
+
+
+def test_divecentres_asks_once_per_fetch_with_the_rapidapi_headers():
+    from thermocline.pois import divecentres
+
+    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("divecentres_cayman.json")), MONTHLY))
+    records = divecentres.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+
+    assert len(session.calls) == 1
+    method, url, kw = session.calls[0]
+    assert (method, url) == ("GET", "https://world-dive-centres-api.p.rapidapi.com/divecentres/gps")
+    assert kw["params"] == {"southWestLat": 19.25, "southWestLng": -81.45,
+                            "northEastLat": 19.40, "northEastLng": -81.05}
+    assert kw["headers"]["X-RapidAPI-Key"] == TEST_KEY
+    assert kw["headers"]["X-RapidAPI-Host"] == "world-dive-centres-api.p.rapidapi.com"
+    assert records.notes == {"remaining": 18, "limit": 20, "capped": False, "period": "month"}
+
+
+def test_divecentres_full_answer_is_capped_not_split():
+    from thermocline.pois import divecentres
+
+    full = {"success": True, "data": [
+        {"id": f"c{i}", "name": f"Shop {i}", "type": "PADI Dive Center", "location": "Somewhere",
+         "latitude": 19.3 + i * 0.001, "longitude": -81.3, "number": i} for i in range(200)]}
+    session = FakeSession(lambda m, u, kw: with_headers(response(200, full), MONTHLY))
+    records = divecentres.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+    assert len(session.calls) == 1  # the free plan is 20 requests a month: never more than one
+    assert records.notes["capped"] is True
+
+
+def test_divecentres_needs_the_key_and_says_when_the_month_is_used_up():
+    from thermocline.pois import divecentres
+
+    session = FakeSession(lambda m, u, kw: response(429, {"message": "You have exceeded the MONTHLY quota"}))
+    with pytest.raises(SourceError, match="RAPIDAPI_KEY"):
+        divecentres.fetch(GRAND_CAYMAN, session, key=None)
+    assert session.calls == []
+    with pytest.raises(SourceError, match="used up") as err:
+        divecentres.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+    assert TEST_KEY not in str(err.value)
+
+
+def test_rapidapi_quota_period_comes_from_the_reset_header():
+    from thermocline.pois import thediveapi
+
+    daily = dict(QUOTA, **{"x-ratelimit-requests-reset": "85552"})
+    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), daily))
+    assert thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY).notes["period"] == "day"

@@ -33,6 +33,9 @@ export function poiKindLabel(kind) {
 // Site kinds from schema.sql `site.kind`.
 export const SITE_KINDS = ["reef", "wreck", "shore", "wall", "quarry", "spring", "other"];
 
+// A dive shop is somewhere to dive with, not somewhere to dive: no "Want to dive" (ADR 0043).
+export const poiCanBeASite = (kind) => kind !== "dive_shop";
+
 export function poiKindToSiteKind(kind) {
   return kind === "wreck" || kind === "obstruction" ? "wreck" : "other";
 }
