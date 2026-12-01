@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group
 Country → Area → Site on `/sites`. The logbook's Data tab (`/data`) downloads a verified
 copy of the whole database to keep somewhere else.
-ADRs 0001–0037 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0038 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -49,6 +49,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Streets basemap, OpenStreetMap (ADR 0035) | `feat/streets-basemap` | `thermocline.web` |
 | Subsurface export only on the Data tab (ADR 0036) | `feat/logbook-no-export-button` | `thermocline.logbook` |
 | Trip headers and Add to trip on the logbook (ADR 0037) | `feat/logbook-trip-headers` | `thermocline.logbook` |
+| Satellite zoomed in: Clarity over current imagery (ADR 0038) | `fix/satellite-zoomed-in` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -70,7 +71,8 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
   Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
   reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028); Streets is
-  OpenStreetMap on its own, for inland sites (ADR 0035).
+  OpenStreetMap on its own, for inland sites (ADR 0035); Satellite is Esri's Clarity imagery over
+  current World Imagery from zoom 11, and missing tiles stretch the last real one (ADR 0038).
 - The site picker lists your sites ranked for the dives being placed: used that day, that
   trip (`TRIP_DAYS`), recently, then the rest (`siteSuggestions` in
   `static/js/map/placing.js`); one click places all selected dives. `/inbox?dives=` opens it
@@ -147,6 +149,12 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   Streets basemap (ADR 0035) is the way round it on the map and Inbox; the logbook mini map
   still uses Ocean. Ocean does not hand off to OSM past z13: Frank, 2026-12-01, no further
   action (ADR 0035, alternatives).
+- Offshore (Key Largo reefs) Esri has no imagery finer than about z16 in either release, so
+  Satellite is pixelated past map zoom ~16 there (ADR 0038).
+- Bug, found 2026-12-01 and not fixed: hiding your dived sites calls
+  `map.setFilter("sites-halo", ["==", 1, 0])` (`static/js/map/overlays.js`, `filter`), which
+  MapLibre rejects ("layers.sites-halo.filter[1]: string expected, number found"), so the halos
+  under dived sites may stay drawn. `["boolean", false]` is a valid always-false filter.
 
 ## Next
 
