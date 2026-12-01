@@ -465,6 +465,88 @@ def test_course_is_linked_from_the_sheet(client, day):
     assert f'href="/courses/{cid}"' not in page(client, f"/dives/{day['first']}")
 
 
+# ---------------------------------------------------------------- trips on the logbook list
+
+
+def make_trip(client, **body):
+    r = client.post("/api/trips", json=body)
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["id"]
+
+
+def row_tag(body, dive_id):
+    return re.search(rf'<tr[^>]*data-id="{dive_id}"[^>]*>', body).group(0)
+
+
+def trip_headers(body):
+    return re.findall(r'<tr class="trip-row"[^>]*>.*?</tr>', body, re.DOTALL)
+
+
+def test_logbook_groups_a_trip_s_dives_under_one_header(client, day):
+    tid = make_trip(client, name="Bonaire 2025", dive_ids=[day["first"], day["second"]])
+    body = page(client, "/logbook")
+    headers = trip_headers(body)
+    assert len(headers) == 1
+    assert f'href="/trips/{tid}"' in headers[0] and "Bonaire 2025" in headers[0]
+    assert "1 Mar 2025" in headers[0] and "2 dives" in headers[0]
+    # newest first: the later dive (no trip), then the header, then the trip's two dives
+    pos = body.index
+    assert (
+        pos(f'data-id="{day["later"]}"') < pos('class="trip-row"')
+        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+    )
+    assert "data-trip-run" in row_tag(body, day["first"])
+    assert "data-trip-run" in row_tag(body, day["second"])
+    assert "data-trip-run" not in row_tag(body, day["later"])
+    assert "bonaire 2025" in row_tag(body, day["first"]).lower()  # the filter finds a trip's dives
+
+
+def test_logbook_trip_interrupted_by_another_dive_gets_two_headers(client, day):
+    make_trip(client, name="Curaçao", dive_ids=[day["first"], day["later"]])
+    headers = trip_headers(page(client, "/logbook"))
+    assert len(headers) == 2
+    for h in headers:
+        assert "1 of 2 dives" in h and "1 – 8 Mar 2025" in h  # the whole trip's dates
+
+
+def test_logbook_nests_a_course_inside_its_trip(client, day):
+    make_trip(client, name="Bonaire 2025", dive_ids=[day["first"], day["second"], day["later"]])
+    make_course(client, name="Advanced Open Water Diver", dive_ids=[day["first"], day["second"]])
+    body = page(client, "/logbook")
+    headers = trip_headers(body)
+    assert len(headers) == 1 and "3 dives" in headers[0]
+    assert body.count('<tr class="course-row"') == 1
+    pos = body.index
+    assert (
+        pos('class="trip-row"') < pos(f'data-id="{day["later"]}"') < pos('class="course-row"')
+        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+    )
+    course_header = re.search(r'<tr class="course-row"[^>]*>', body).group(0)
+    assert "data-trip-run" in course_header
+    first = row_tag(body, day["first"])
+    assert 'class="in-course"' in first and "data-trip-run" in first
+
+
+def test_logbook_course_split_by_a_trip_gets_a_header_on_each_side(client, day):
+    make_trip(client, name="Bonaire 2025", dive_ids=[day["later"]])
+    make_course(client, name="Open Water Diver", dive_ids=[day["second"], day["later"]])
+    body = page(client, "/logbook")
+    assert len(trip_headers(body)) == 1
+    assert body.count('<tr class="course-row"') == 2
+    assert body.count("1 of 2 dives") == 2
+
+
+def test_logbook_offers_add_to_trip(client, day):
+    tid = make_trip(client, name="Curaçao", dive_ids=[day["first"]])
+    empty = make_trip(client, name="Bonaire 2026")  # no dives yet, so newest
+    body = page(client, "/logbook")
+    assert 'id="batch-trip-open"' in body and 'id="trip-form"' in body
+    assert json_script(body, "trip-data") == [
+        {"id": empty, "name": "Bonaire 2026", "dive_ids": []},
+        {"id": tid, "name": "Curaçao", "dive_ids": [day["first"]]},
+    ]
+
+
 # ---------------------------------------------------------------- dive titles
 
 
