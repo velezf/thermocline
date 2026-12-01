@@ -24,8 +24,10 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `flask backup [--dest DIR]` | Backs up now to `BACKUP_DIR` (or `DIR`). Prints `backed up to <path>`; exit 1 if the copy fails verification. |
 | automatic | Once a day while the app serves requests (a request looks at most hourly); off when `TESTING`. Failures are logged, never shown as an error page. |
 | before every import | `flask import-shearwater` and `POST /import` back up first (label `pre-import`); a failed backup is logged and the import still runs. |
+| `GET /data` | "Your data" page (template `backup/data.html`, a logbook tab): totals, the download below, the Subsurface export, the backups in `BACKUP_DIR` newest first, and the database path to restore over. |
+| `GET /data/thermocline.sqlite3` | The whole database as a download named `thermocline-<YYYYmmdd-HHMMSS>-export.sqlite3` (`application/vnd.sqlite3`, `Cache-Control: no-store`), verified like any backup and made in a temporary folder, never in `BACKUP_DIR` (ADR 0034). A copy that fails verification → `500` text, no file. |
 
-Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import>.sqlite3`, each a verified SQLite
+Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import|export>.sqlite3`, each a verified SQLite
 copy (integrity check and per-table row counts); the newest `BACKUP_KEEP` (14) are kept.
 `BACKUP_DIR` is a `backups` folder next to the database unless `THERMOCLINE_BACKUP_DIR` is set.
 To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
@@ -122,7 +124,7 @@ dev server must run threaded (Flask's default) for SSE.
 
 | Route / command | Shape |
 |---|---|
-| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the logbook page. |
+| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the logbook and Data pages. |
 | `flask export-subsurface PATH` | Writes the same file to `PATH`; prints `exported N dives to PATH`. |
 
 Contents: every site (gps, notes; kind and wishlist in `description`), trip (`location` = name,
