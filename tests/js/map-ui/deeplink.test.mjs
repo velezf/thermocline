@@ -37,5 +37,6 @@ test("windyOverlay follows what is on: wind particles, then currents, then sea t
   assert.equal(d.windyOverlay(["currents_arrows", "sst"]), "currents");
   assert.equal(d.windyOverlay(["current_particles"]), "currents");
   assert.equal(d.windyOverlay(["sst_anomaly"]), "sst");
+  assert.equal(d.windyOverlay(["sst_model"]), "sst");
   assert.equal(d.windyOverlay([]), null);
 });

@@ -66,3 +66,9 @@ test("legendLabels shows temperatures in °F for imperial units; a change in tem
   assert.deepEqual(L.legendLabels(sst, "metric"), { min: "0", max: "32 °C" });
   assert.deepEqual(L.legendLabels({ unit: "mg/m³", min: 0.01, max: 20, colors: [] }, "imperial"), { min: "0.01", max: "20 mg/m³" });
 });
+
+test("layerStamp: hourly layers show their hour, daily ones their date", () => {
+  assert.equal(L.layerStamp({ date: "2026-12-01", valid: "2026-12-01T22:00:00Z" }), "1 Dec 22:00 UTC");
+  assert.equal(L.layerStamp({ date: "2026-11-29", valid: null }), "2026-11-29");
+  assert.equal(L.layerStamp({ date: null }), null);
+});

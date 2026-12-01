@@ -245,11 +245,12 @@ def copernicus(app):
     return opener
 
 
-def test_current_slot_is_the_6_hour_model_step():
+def test_current_slot_is_this_hour_from_the_hourly_model():
     from thermocline.ocean.particles import CURRENTS, slot
 
+    assert CURRENTS.dataset == "cmems_mod_glo_phy_anfc_0.083deg_PT1H-m"
     assert slot(CURRENTS, datetime(2026, 12, 1, 21, 59, tzinfo=UTC)) == datetime(
-        2026, 12, 1, 18, tzinfo=UTC
+        2026, 12, 1, 21, tzinfo=UTC
     )
 
 
@@ -259,7 +260,8 @@ def test_currents_ask_copernicus_for_the_view_rounded_out_to_whole_degrees(clien
     assert body["time"] == "2026-12-01T18:00:00Z" and (body["width"], body["height"]) == (5, 3)
     field, bbox, when, user, password = copernicus.calls[0]
     assert (field, bbox) == ("currents", (-82.0, 19.0, -80.0, 20.0))
-    assert when.hour % 6 == 0 and (user, password) == ("diver@example.org", "not-a-real-password")
+    assert when == when.replace(minute=0, second=0, microsecond=0)  # an hourly model step
+    assert (user, password) == ("diver@example.org", "not-a-real-password")
 
 
 def test_currents_are_cached_per_step_and_area(client, copernicus):
@@ -310,7 +312,7 @@ def test_current_particles_join_the_catalogue_only_with_a_login():
     assert entry["regional"] is True and entry["url"] == "/api/particles/currents"
     assert entry["water_only"] is True  # kept to the real coastline (ADR 0046)
     assert (
-        entry["time"] == "6-hourly"
+        entry["time"] == "hourly"
         and entry["legend"]["unit"] == "m/s"
         and entry["default_on"] is False
     )
