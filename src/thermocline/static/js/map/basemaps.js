@@ -64,11 +64,13 @@ export const OCEAN_LABELS = {
 };
 
 // Under the ocean basemap: Esri World Topo shows through where ocean tiles are missing
-// (inland past ~z10, now a 404 rather than a placeholder), so a quarry or crater has a map.
-// Loads only from `minzoom`, where those gaps begin.
+// (inland, and offshore outside US coasts, from tile z11; now a 404 rather than a placeholder),
+// so a quarry, a crater or the sea off Grand Cayman has a map. `minzoom` is a map zoom: the
+// 256-pixel tiles are asked for one zoom deeper, so map zoom 10 is where the z11 gaps begin.
+// Mirrored as LAND_FALLBACK_MINZOOM in thermocline.web (the logbook mini map).
 export const OCEAN_LAND = {
   tiles: ["https://services.arcgisonline.com/arcgis/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false"],
-  minzoom: 11,
+  minzoom: 10,
   maxzoom: 19,
   attribution: "Sources: Esri, HERE, Garmin, Intermap, USGS, NPS, © OpenStreetMap contributors, and the GIS User Community",
 };
