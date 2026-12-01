@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0043 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0044 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -65,6 +65,7 @@ ADR 0043).
 | Ship status pill; Find dive spots on the map (ADR 0042) | `feat/map-spots-and-ships` | `thermocline.web`, `.ais`, `.pois` |
 | World Dive Centres POI source (ADR 0043) | `feat/worlddivecentersapi` | `thermocline.pois`, `.web` |
 | Collapsible Layers sections on the map | `feat/collapsible-layer-groups` | `thermocline.web` |
+| Wind particles (GFS) and Open in Windy (ADR 0044) | `feat/windy-and-wind-particles` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -172,6 +173,13 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   for 2,000 a day (ADR 0041). Its sites carry no depth and come as `divespot`.
 - World Dive Centres' free plan is 20 requests a month and every press uses one; when they run
   out, shops stop arriving until the month resets (PRO $5 a month, ADR 0043).
+- Particles next (Frank, 2026-12-01: "wind, currents, and sea temps with a focus on as much
+  timelyness as possible"): current particles from Copernicus Marine (the account is in `.env`
+  as `COPERNICUSMARINE_SERVICE_USERNAME`/`_PASSWORD`; their toolbox takes a username and
+  password, no API key), then the most timely sea temperature (the MUR layer is 2 days behind).
+- The dive sheet's conditions take currents from NOAA `nesdisSSH1day`, whose newest day was
+  28 Sep 2026 when checked on 2026-12-01: dives after early October get no current. Move it to
+  the current particles' source once that exists (ADR 0044 evidence).
 
 ## Next
 
