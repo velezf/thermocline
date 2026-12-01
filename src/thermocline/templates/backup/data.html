@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Your data · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">
+<style>
+  .data-total { margin: 4px 0 0; color: var(--lb-faint); font-size: .9rem; }
+  .data-section { margin: 0 0 26px; max-width: 46em; }
+  .data-section h2 { font-size: 1.25rem; margin: 0 0 6px; }
+  .data-section p { margin: 0 0 10px; line-height: 1.5; }
+  .data-section a.btn, .data-section a.btn:visited { display: inline-block; text-decoration: none; color: var(--paper); }
+  .data-section a.btn-quiet, .data-section a.btn-quiet:visited { color: var(--ink); }
+  .data-note { font-size: .85rem; color: var(--lb-faint); }
+  .data-section code { font-family: var(--mono); font-size: .82em; word-break: break-all; }
+  .backups-table { max-width: 32em; }
+</style>
+{% endblock %}
+
+{% macro count(n, word) %}{{ n }} {{ word }}{{ '' if n == 1 else 's' }}{% endmacro %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('data') }}
+  <article class="sheet ledger data-sheet">
+    <header class="ledger-head">
+      <h1>Your data</h1>
+      <p class="data-total">{{ count(totals.dives, 'dive') }} · {{ count(totals.sites, 'site') }} · {{ count(totals.trips, 'trip') }} · {{ count(totals.courses, 'course') }} · {{ db_size }}</p>
+    </header>
+
+    <section class="data-section" aria-labelledby="download-h">
+      <h2 id="download-h">Download a backup</h2>
+      <p>Everything you've logged is in one SQLite file: dives and their profiles, sites and areas,
+        trips, courses, tags, titles and journals. Download a checked copy and keep it somewhere
+        other than this computer, such as iCloud Drive, a USB stick or another machine.</p>
+      <p><a class="btn" href="/data/thermocline.sqlite3">Download backup (.sqlite3)</a></p>
+      <p class="data-note">To restore one, stop Thermocline and copy the file over <code>{{ database }}</code>.</p>
+    </section>
+
+    <section class="data-section" aria-labelledby="subsurface-h">
+      <h2 id="subsurface-h">Export for Subsurface</h2>
+      <p>Your log as a Subsurface XML file, for opening it in another dive log. Subsurface has no
+        place for titles, courses or conditions, so keep the backup above as well.</p>
+      <p><a class="btn btn-quiet" href="/export/subsurface.ssrf">Export for Subsurface (.ssrf)</a></p>
+    </section>
+
+    <section class="data-section" aria-labelledby="local-h">
+      <h2 id="local-h">Backups on this computer</h2>
+      <p>Thermocline makes one a day while you use it and one before every import, and keeps the
+        newest {{ keep }} in <code>{{ backup_dir }}</code>. They guard against mistakes, not against
+        losing this computer.</p>
+      {% if backups %}
+      <table class="ledger-table backups-table">
+        <thead><tr><th>Taken</th><th>Why</th><th class="num">Size</th></tr></thead>
+        <tbody>
+          {% for b in backups %}
+          <tr class="backup-row"><td>{{ b.when }}</td><td>{{ b.kind }}</td><td class="num">{{ b.size }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty-note">No backups yet. Run <code>flask backup</code> to make one now.</p>
+      {% endif %}
+    </section>
+  </article>
+</div>
+{% endblock %}

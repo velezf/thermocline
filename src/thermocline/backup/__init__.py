@@ -3,7 +3,8 @@
 Three triggers: ``flask backup`` (manual), once a day while the app serves requests
 (automatic, off under testing), and before every import (``app.extensions["backup"]``,
 called by thermocline.importers). Backups live in ``BACKUP_DIR``: by default a ``backups``
-folder next to the database, or ``THERMOCLINE_BACKUP_DIR``.
+folder next to the database, or ``THERMOCLINE_BACKUP_DIR``. The Data page (``/data``) lists
+them and downloads a fresh verified copy (``routes``, ADR 0034).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from flask import Flask, current_app
 from flask.cli import with_appcontext
 
 from .core import BackupError, backup_due, list_backups, make_backup
+from .routes import bp
 
 __all__ = ["BackupError", "backup_due", "init_app", "list_backups", "make_backup"]
 
@@ -77,6 +79,7 @@ def init_app(app: Flask) -> None:
     app.config.setdefault("BACKUP_INTERVAL_S", DEFAULT_INTERVAL_S)
     app.config.setdefault("BACKUP_AUTO", not app.testing)
     app.extensions["backup"] = lambda label: backup_now(app, label)
+    app.register_blueprint(bp)
     app.cli.add_command(backup_command)
     if app.config["BACKUP_AUTO"]:
         _install_auto(app)
