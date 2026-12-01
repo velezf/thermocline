@@ -16,14 +16,16 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0042 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0043 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
 Dive spots: POIs were fetched on 2026-12-01 for Bonaire, Key Largo, Grand Cayman and the
 Williston springs (158 stored); TheDiveAPI is enabled (`RAPIDAPI_KEY` in `.env`, free plan,
 20 requests a day) and fills an area from **Find dive spots here**, in the Inbox and the map's
-Places group, whose toast says how many requests are left (ADRs 0041, 0042).
+Places group, whose toast says how many requests are left (ADRs 0041, 0042). The same key
+brings dive operators from World Dive Centres (one request per press; free plan 20 a month,
+ADR 0043).
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
 
@@ -61,6 +63,7 @@ Places group, whose toast says how many requests are left (ADRs 0041, 0042).
 | GPS coordinates in the Inbox search (ADR 0040) | `feat/inbox-coordinates` | `thermocline.web` |
 | Find dive spots here; TheDiveAPI POI source (ADR 0041) | `feat/find-dive-spots` | `thermocline.web`, `.pois` |
 | Ship status pill; Find dive spots on the map (ADR 0042) | `feat/map-spots-and-ships` | `thermocline.web`, `.ais`, `.pois` |
+| World Dive Centres POI source (ADR 0043) | `feat/worlddivecentersapi` | `thermocline.pois`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -166,6 +169,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   as not answering and the other sources still land. Pressing the button again later works.
 - TheDiveAPI's free plan stops at 20 requests a day (a press uses 1 to 5); PRO is $5 a month
   for 2,000 a day (ADR 0041). Its sites carry no depth and come as `divespot`.
+- World Dive Centres' free plan is 20 requests a month and every press uses one; when they run
+  out, shops stop arriving until the month resets (PRO $5 a month, ADR 0043).
 
 ## Next
 
