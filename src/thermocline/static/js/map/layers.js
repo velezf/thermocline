@@ -52,7 +52,14 @@ export function legendGradient(legend) {
   return `linear-gradient(90deg, ${parts.join(", ")})`;
 }
 
-export function legendLabels(legend) {
+// The legend's end labels. Temperatures follow the units setting (units.js): imperial shows
+// °F, and a change in temperature ("temperature_change", the SST anomaly) is only scaled.
+export function legendLabels(legend, units = "metric") {
+  if (legend?.unit === "°C" && units !== "metric") {
+    const change = legend.quantity === "temperature_change";
+    const f = (c) => String(Number((change ? (c * 9) / 5 : (c * 9) / 5 + 32).toFixed(change ? 1 : 0)));
+    return { min: f(legend.min), max: `${f(legend.max)} °F` };
+  }
   const unit = legend?.unit ? ` ${legend.unit}` : "";
   return { min: `${legend?.min ?? ""}`, max: `${legend?.max ?? ""}${unit}` };
 }

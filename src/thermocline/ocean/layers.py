@@ -68,7 +68,9 @@ LAYERS: list[dict] = [
         "start": date(2002, 6, 1),
         "latency_days": 2,
         "opacity": 0.7,
-        "legend": {"unit": "°C", "min": 0, "max": 32, "colors": SST_COLORS},
+        "legend": {
+            "unit": "°C", "quantity": "temperature", "min": 0, "max": 32, "colors": SST_COLORS,
+        },
         "default_on": True,
         "attribution": f"{GIBS_ATTRIBUTION}; GHRSST MUR L4 v4.1 (NASA JPL)",
     },
@@ -84,7 +86,13 @@ LAYERS: list[dict] = [
         "start": date(2019, 7, 23),
         "latency_days": 2,
         "opacity": 0.7,
-        "legend": {"unit": "°C", "min": -3, "max": 3, "colors": SST_ANOMALY_COLORS},
+        "legend": {
+            "unit": "°C",
+            "quantity": "temperature_change",  # shown scaled, without the +32, in °F
+            "min": -3,
+            "max": 3,
+            "colors": SST_ANOMALY_COLORS,
+        },
         "default_on": False,
         "attribution": f"{GIBS_ATTRIBUTION}; GHRSST MUR L4 v4.1 (NASA JPL)",
     },
