@@ -3,24 +3,27 @@
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 // The server's JSON -> {u, v: Float32Array (south row first, west to east), width, height,
-// lon0, lat0, dlon, dlat, global (wraps in longitude)}.
+// lon0, lat0, dlon, dlat, global (wraps in longitude)}. Byte 0 is no data (NaN): land under
+// currents; values use bytes 1..255.
 export function decodeField(p) {
   const raw = Uint8Array.from(atob(p.data), (c) => c.charCodeAt(0));
   const n = p.width * p.height;
   const u = new Float32Array(n);
   const v = new Float32Array(n);
-  const du = (p.uMax - p.uMin) / 255;
-  const dv = (p.vMax - p.vMin) / 255;
+  const du = (p.uMax - p.uMin) / 254;
+  const dv = (p.vMax - p.vMin) / 254;
   for (let i = 0; i < n; i++) {
-    u[i] = p.uMin + raw[2 * i] * du;
-    v[i] = p.vMin + raw[2 * i + 1] * dv;
+    const bu = raw[2 * i];
+    const bv = raw[2 * i + 1];
+    u[i] = bu ? p.uMin + (bu - 1) * du : NaN;
+    v[i] = bv ? p.vMin + (bv - 1) * dv : NaN;
   }
   return { u, v, width: p.width, height: p.height, lon0: p.lon0, lat0: p.lat0, dlon: p.dlon, dlat: p.dlat,
     global: p.width * p.dlon >= 359 };
 }
 
 // [u, v] at a longitude and latitude, interpolated between the four grid points around it;
-// null outside the grid.
+// null outside the grid or next to a cell without data.
 export function sampleField(f, lon, lat) {
   const y = (lat - f.lat0) / f.dlat;
   if (!(y >= 0 && y <= f.height - 1)) return null;
@@ -40,7 +43,23 @@ export function sampleField(f, lon, lat) {
     const d = arr[y1 * f.width + x1];
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
   };
-  return [at(f.u), at(f.v)];
+  const u = at(f.u);
+  const v = at(f.v);
+  return Number.isNaN(u) || Number.isNaN(v) ? null : [u, v];
+}
+
+// The area to ask a regional field for (currents): the view padded by a quarter on each side
+// and rounded out to whole degrees, as [w, s, e, n]; tooWide past MAX_REGION_DEG (the server's
+// MAX_SPAN_DEG in ocean/particles.py).
+export const MAX_REGION_DEG = 40;
+export function regionFor({ west, south, east, north }) {
+  const padX = (east - west) / 4;
+  const padY = (north - south) / 4;
+  const bbox = [
+    Math.max(-180, Math.floor(west - padX)), Math.max(-90, Math.floor(south - padY)),
+    Math.min(180, Math.ceil(east + padX)), Math.min(90, Math.ceil(north + padY)),
+  ];
+  return { bbox, tooWide: bbox[2] - bbox[0] > MAX_REGION_DEG || bbox[3] - bbox[1] > MAX_REGION_DEG };
 }
 
 // Screen <-> [lng, lat] for an unrotated Web Mercator view of `bounds` drawn at width x height.

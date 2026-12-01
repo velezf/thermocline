@@ -87,7 +87,7 @@ def test_parse_rejects_an_answer_that_is_not_the_grid():
         parse_csv('Error {\n code=404;\n message="Not Found";\n}')
 
 
-def test_encode_quantises_u_and_v_to_bytes_within_one_step():
+def test_encode_quantises_u_and_v_to_bytes_1_to_255_within_one_step():
     from thermocline.ocean.particles import encode, parse_csv
 
     grid = parse_csv(CSV)
@@ -95,14 +95,52 @@ def test_encode_quantises_u_and_v_to_bytes_within_one_step():
     assert (out["width"], out["height"]) == (3, 3)
     assert (out["lon0"], out["lat0"], out["dlon"], out["dlat"]) == (278.0, 18.0, 1.0, 1.0)
     raw = base64.b64decode(out["data"])
-    assert len(raw) == 2 * 9
-    du = (out["uMax"] - out["uMin"]) / 255
+    assert len(raw) == 2 * 9 and min(raw) >= 1  # byte 0 is kept for "no data"
+    du = (out["uMax"] - out["uMin"]) / 254
+    dv = (out["vMax"] - out["vMin"]) / 254
     for i, (u, v) in enumerate(zip(grid.u, grid.v, strict=True)):
-        assert abs(out["uMin"] + raw[2 * i] * du - u) <= du
-        assert (
-            abs(out["vMin"] + raw[2 * i + 1] * (out["vMax"] - out["vMin"]) / 255 - v)
-            <= (out["vMax"] - out["vMin"]) / 255
-        )
+        assert abs(out["uMin"] + (raw[2 * i] - 1) * du - u) <= du
+        assert abs(out["vMin"] + (raw[2 * i + 1] - 1) * dv - v) <= dv
+
+
+NAN = float("nan")
+
+
+def test_encode_marks_cells_without_data_with_byte_0():
+    from thermocline.ocean.particles import Grid, encode
+
+    grid = Grid(
+        time="t", lats=[0.0, 1.0], lons=[0.0, 1.0], u=[1.0, NAN, -1.0, 0.5], v=[0.0, NAN, 2.0, 1.0]
+    )
+    raw = base64.b64decode(encode(grid)["data"])
+    assert (raw[2], raw[3]) == (0, 0)  # the land cell
+    assert all(1 <= b <= 255 for i, b in enumerate(raw) if i not in (2, 3))
+
+
+def test_a_field_with_no_data_at_all_is_an_error():
+    from thermocline.ocean.erddap import OceanDataError
+    from thermocline.ocean.particles import Grid, encode
+
+    with pytest.raises(OceanDataError):
+        encode(Grid(time="t", lats=[0.0], lons=[0.0, 1.0], u=[NAN, NAN], v=[NAN, NAN]))
+
+
+def test_big_areas_are_thinned_to_at_most_max_cells_a_side():
+    from thermocline.ocean.particles import MAX_CELLS, Grid, thin
+
+    n = 400
+    grid = Grid(
+        time="t",
+        lats=[i / 12 for i in range(n)],
+        lons=[i / 12 for i in range(n)],
+        u=[float(i) for i in range(n * n)],
+        v=[0.0] * (n * n),
+    )
+    small = thin(grid, MAX_CELLS)
+    assert len(small.lats) <= MAX_CELLS and len(small.lons) <= MAX_CELLS
+    assert len(small.u) == len(small.lats) * len(small.lons)
+    assert small.u[1] == grid.u[2]  # every second column kept
+    assert thin(small, MAX_CELLS) == small
 
 
 # ---------------------------------------------------------------- GET /api/particles/<field>
@@ -167,3 +205,120 @@ def test_wind_particles_are_a_layer_under_wind_following_the_date():
     assert past["url"] == "/api/particles/wind?date=2025-06-18" and past["date"] == "2025-06-18"
     old = {lay["id"] for lay in build_layers(date(2010, 3, 1), today=today)}
     assert "wind_particles" not in old  # the GFS archive starts in December 2022
+
+
+# ---------------------------------------------------------------- currents (Copernicus Marine)
+
+
+def current_grid():
+    from thermocline.ocean.particles import Grid
+
+    lats, lons = [19.0, 19.5, 20.0], [-82.0, -81.5, -81.0, -80.5, -80.0]
+    u = [0.1 * i for i in range(15)]
+    u[7] = NAN  # an island cell
+    return Grid(time="2026-12-01T18:00:00Z", lats=lats, lons=lons, u=u, v=[0.05] * 15)
+
+
+class FakeOpener:
+    """Stands in for copernicusmarine.open_dataset: records each ask, answers a small grid."""
+
+    def __init__(self, fail=None):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, src, bbox, when, *, username, password):
+        self.calls.append((src.id, bbox, when, username, password))
+        if self.fail:
+            raise self.fail
+        return current_grid()
+
+
+@pytest.fixture
+def copernicus(app):
+    opener = FakeOpener()
+    app.config.update(
+        NETWORK_ENABLED=True,
+        OCEAN_CMEMS_OPEN=opener,
+        COPERNICUSMARINE_SERVICE_USERNAME="diver@example.org",
+        COPERNICUSMARINE_SERVICE_PASSWORD="not-a-real-password",
+    )
+    return opener
+
+
+def test_current_slot_is_the_6_hour_model_step():
+    from thermocline.ocean.particles import CURRENTS, slot
+
+    assert slot(CURRENTS, datetime(2026, 12, 1, 21, 59, tzinfo=UTC)) == datetime(
+        2026, 12, 1, 18, tzinfo=UTC
+    )
+
+
+def test_currents_ask_copernicus_for_the_view_rounded_out_to_whole_degrees(client, copernicus):
+    body = client.get("/api/particles/currents?bbox=-81.3,19.1,-80.9,19.6").get_json()
+    assert body["field"] == "currents" and "Copernicus" in body["source"]
+    assert body["time"] == "2026-12-01T18:00:00Z" and (body["width"], body["height"]) == (5, 3)
+    field, bbox, when, user, password = copernicus.calls[0]
+    assert (field, bbox) == ("currents", (-82.0, 19.0, -80.0, 20.0))
+    assert when.hour % 6 == 0 and (user, password) == ("diver@example.org", "not-a-real-password")
+
+
+def test_currents_are_cached_per_step_and_area(client, copernicus):
+    client.get("/api/particles/currents?bbox=-81.3,19.1,-80.9,19.6")
+    client.get("/api/particles/currents?bbox=-81.2,19.2,-80.8,19.7")  # rounds to the same area
+    assert len(copernicus.calls) == 1
+    client.get("/api/particles/currents?bbox=-70.5,12.0,-68.0,13.0")
+    assert len(copernicus.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "query", ["", "?bbox=1,2,3", "?bbox=-120,10,-60,20", "?bbox=-80,10,-79,70"]
+)
+def test_currents_need_an_area_at_most_40_degrees_across(client, copernicus, query):
+    resp = client.get(f"/api/particles/currents{query}")
+    assert resp.status_code == 400 and "error" in resp.get_json()
+    assert copernicus.calls == []
+
+
+def test_currents_need_a_copernicus_login(client, app):
+    app.config.update(NETWORK_ENABLED=True, OCEAN_CMEMS_OPEN=FakeOpener())
+    resp = client.get("/api/particles/currents?bbox=-81,19,-80,20")
+    assert resp.status_code == 409 and "Copernicus" in resp.get_json()["error"]
+
+
+def test_a_copernicus_failure_is_502_without_the_password(client, copernicus, app):
+    app.config["OCEAN_CMEMS_OPEN"] = FakeOpener(
+        fail=RuntimeError("login refused for not-a-real-password")
+    )
+    resp = client.get("/api/particles/currents?bbox=-81,19,-80,20")
+    assert resp.status_code == 502
+    assert "not-a-real-password" not in resp.get_data(as_text=True)
+
+
+def test_current_particles_join_the_catalogue_only_with_a_login():
+    from thermocline.ocean.layers import build_layers
+
+    today = date(2026, 12, 1)
+    assert "current_particles" not in {lay["id"] for lay in build_layers(None, today=today)}
+    entry = {lay["id"]: lay for lay in build_layers(None, today=today, currents=True)}[
+        "current_particles"
+    ]
+    assert (
+        entry["type"] == "particles"
+        and entry["group"] == "Currents"
+        and entry["field"] == "currents"
+    )
+    assert entry["regional"] is True and entry["url"] == "/api/particles/currents"
+    assert (
+        entry["time"] == "6-hourly"
+        and entry["legend"]["unit"] == "m/s"
+        and entry["default_on"] is False
+    )
+    past = {lay["id"]: lay for lay in build_layers(date(2025, 6, 18), today=today, currents=True)}
+    assert past["current_particles"]["url"] == "/api/particles/currents?date=2025-06-18"
+    assert "current_particles" not in {
+        lay["id"] for lay in build_layers(date(2022, 1, 1), today=today, currents=True)
+    }
+
+
+def test_the_layer_catalogue_offers_currents_when_the_login_is_set(client, copernicus):
+    ids = {lay["id"] for lay in client.get("/api/layers").get_json()}
+    assert "current_particles" in ids

@@ -19,7 +19,7 @@ def by_id(layers):
 
 PARTICLE_KEYS = {
     "id", "name", "group", "type", "field", "url", "speed", "attribution", "opacity", "time",
-    "date", "legend", "default_on",
+    "date", "legend", "default_on", "regional",
 }
 
 

@@ -47,10 +47,18 @@ def _bad_request(exc: BadRequest):
     return error(str(exc), 400)
 
 
+def copernicus_login(app) -> tuple[str, str] | None:
+    """The Copernicus Marine username and password from the config (``.env``), if both are set."""
+    user = app.config.get("COPERNICUSMARINE_SERVICE_USERNAME")
+    password = app.config.get("COPERNICUSMARINE_SERVICE_PASSWORD")
+    return (user, password) if user and password else None
+
+
 @bp.get("/api/layers")
 def layers():
     requested = parse_date(request.args.get("date"))
-    return jsonify(build_layers(requested, today=utc_today()))
+    app = current_app._get_current_object()
+    return jsonify(build_layers(requested, today=utc_today(), currents=copernicus_login(app) is not None))
 
 
 @bp.get("/api/particles/<field>")
@@ -60,14 +68,37 @@ def particle_field(field: str):
     if src is None:
         return error(f"unknown field {field!r}", 404)
     day = parse_date(request.args.get("date"))
+    bbox = None
+    if src.regional:
+        try:
+            bbox = particles.parse_region(request.args.get("bbox"))
+        except particles.RegionError as exc:
+            return error(str(exc), 400)
     if not network_enabled():
         return error("network disabled", 503)
     app = current_app._get_current_object()
+    login = copernicus_login(app) if src.kind == "cmems" else None
+    if src.kind == "cmems" and login is None:
+        return error("Copernicus Marine login not set (COPERNICUSMARINE_SERVICE_* in .env)", 409)
     when = particles.when_for(src, day, particles.utc_now())
+    if src.kind == "cmems":
+        opener = app.config.get("OCEAN_CMEMS_OPEN") or particles.open_cmems
+        user, password = login
+
+        def compute():
+            return particles.fetch_regional(src, when, bbox, opener, username=user, password=password)
+    else:
+
+        def compute():
+            return particles.fetch_field(src, when, http_session(app))
+
     try:
-        payload = app.extensions["ocean_particles"].get(src, when, http_session(app))
+        payload = app.extensions["ocean_particles"].get((src.id, when.isoformat(), bbox), compute)
     except OceanDataError as exc:
         return error(exc.reason, 502)
+    except Exception as exc:  # noqa: BLE001 - the toolbox raises its own types; report, never its secrets
+        app.logger.warning("particles %s failed: %s", field, type(exc).__name__)
+        return error(f"{src.id}: the data service failed ({type(exc).__name__})", 502)
     resp = jsonify(payload)
     resp.headers["Cache-Control"] = "private, max-age=600"
     return resp

@@ -35,6 +35,7 @@ test("windyOverlay follows what is on: wind particles, then currents, then sea t
   const d = await import(MAP + "deeplink.js");
   assert.equal(d.windyOverlay(["wind_particles", "currents", "sst"]), null);
   assert.equal(d.windyOverlay(["currents_arrows", "sst"]), "currents");
+  assert.equal(d.windyOverlay(["current_particles"]), "currents");
   assert.equal(d.windyOverlay(["sst_anomaly"]), "sst");
   assert.equal(d.windyOverlay([]), null);
 });

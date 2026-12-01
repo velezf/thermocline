@@ -24,6 +24,7 @@ export function createOcean(map, { section, list, timeBar, notes, units = "metri
     },
     onError: (layer, r) => notes.set(`particles-${layer.id}`,
       `${layer.name}: ${r.status === 503 ? "offline (network disabled)" : r.error || "unavailable"}.`),
+    onNotice: (layer, text) => notes.set(`particles-${layer.id}`, text ? `${layer.name}: ${text}` : null),
   });
 
   function apply(next) {
