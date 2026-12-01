@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0039 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0040 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -52,6 +52,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Satellite zoomed in: Clarity over current imagery (ADR 0038) | `fix/satellite-zoomed-in` | `thermocline.web` |
 | Edit a site on the sites page (ADR 0039) | `feat/sites-page-edit` | `thermocline.logbook` |
 | Hiding dived sites hides their halos (`siteFilters`) | `fix/sites-halo-filter` | `thermocline.web` |
+| GPS coordinates in the Inbox search (ADR 0040) | `feat/inbox-coordinates` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).

@@ -97,3 +97,53 @@ test("a site search result names its area", () => {
   const loose = [{ id: 2, name: "Lake Allure", lat: 39.9, lon: -76.2, kind: "quarry", area: "", country: "United States" }];
   assert.equal(s.groupSearchResults({ sites: loose, pois: null, places: null }, "lake")[0].items[0].sub, "Your site · United States");
 });
+
+// --- GPS coordinates typed or pasted into the search box: a pin right there ---
+const HOLIDAY_INN = { lat: 19.3378, lon: -81.3919 };
+
+test("parseCoordinates: decimal degrees, comma or space between, latitude first", () => {
+  for (const q of ["19.3378, -81.3919", "19.3378,-81.3919", "19.3378 -81.3919", "  19.3378 ,  -81.3919 "]) {
+    assert.deepEqual(s.parseCoordinates(q), HOLIDAY_INN, q);
+  }
+});
+
+test("parseCoordinates: hemisphere letters, before or after the number, in either order", () => {
+  for (const q of ["19.3378 N, 81.3919 W", "19.3378N 81.3919W", "N19.3378 W81.3919", "n 19.3378, w 81.3919",
+    "81.3919 W, 19.3378 N", "19.3378° N 81.3919° W"]) {
+    assert.deepEqual(s.parseCoordinates(q), HOLIDAY_INN, q);
+  }
+  assert.deepEqual(s.parseCoordinates("33.8688 S, 151.2093 E"), { lat: -33.8688, lon: 151.2093 });
+});
+
+test("parseCoordinates: degrees and decimal minutes, as GPS units and dive guides give them", () => {
+  for (const q of ["19° 20.268' N, 81° 23.514' W", "N 19° 20.268' W 81° 23.514'", "19°20.268'N 81°23.514'W",
+    "19 20.268 N 81 23.514 W"]) {
+    assert.deepEqual(s.parseCoordinates(q), HOLIDAY_INN, q);
+  }
+});
+
+test("parseCoordinates: degrees, minutes and seconds, as Google Maps copies them", () => {
+  assert.deepEqual(s.parseCoordinates(`19°20'16.1"N 81°23'30.8"W`), { lat: 19.337806, lon: -81.391889 });
+  assert.deepEqual(s.parseCoordinates("19°20′16.1″N 81°23′30.8″W"), { lat: 19.337806, lon: -81.391889 });
+});
+
+test("parseCoordinates: anything else is a name to search for", () => {
+  for (const q of ["Holiday Inn", "Wreck 17", "1000 Steps", "95, 10", "19.3378, -181", "19.3378", "1, 2, 3",
+    "19 61.5 N 81 0 W", "19.3 N, 81.4 N", "", null]) {
+    assert.equal(s.parseCoordinates(q), null, String(q));
+  }
+});
+
+test("groupSearchResults: coordinates give one result, a new-site pin at exactly that point", () => {
+  assert.deepEqual(s.groupSearchResults({ sites, pois: null, places: null }, "19.3378, -81.3919"), [
+    { key: "coords", label: "Coordinates", items: [{
+      type: "coords", name: "Drop a pin at 19.3378, -81.3919", sub: "A new site at these coordinates", ...HOLIDAY_INN,
+    }] },
+  ]);
+  assert.equal(s.coordinateItem("Holiday Inn"), null);
+});
+
+test("planSearch: coordinates are never sent to place search", () => {
+  assert.deepEqual(s.planSearch({ trigger: "enter", q: "19.3378, -81.3919", lastPlaceQuery: null }),
+    { local: true, places: false });
+});
