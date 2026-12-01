@@ -347,10 +347,26 @@ def sites_page():
         ),
         key=lambda x: (x["area"].lower(), x["country"].lower()),
     )
+    # each site's editable fields, for Edit on one selected site (ADR 0039)
+    site_data = [
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "kind": r["kind"],
+            "area": r["area"],
+            "country": r["country"],
+            "wishlist": bool(r["wishlist"]),
+            "notes": r["notes"],
+            "lat": r["lat"],
+            "lon": r["lon"],
+        }
+        for r in rows
+    ]
     return render_template(
         "logbook/sites.html",
         groups=groups,
         area_data=area_data,
+        site_data=site_data,
         missing=sum(1 for r in rows if not r["area"] or not r["country"]),
         area_near_km=round(AREA_NEAR_M / 1000),
         total=len(rows),

@@ -13,10 +13,10 @@ all 78 start in the site inbox (the export has no location text). The log can le
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
 Several dives can be moved to an existing site or edited together from the logbook; dives can
 be titled, tagged (with PADI's specialty dives offered) and grouped into trips and courses,
-which head their runs of dives on the logbook list. Sites group
-Country → Area → Site on `/sites`. The logbook's Data tab (`/data`) downloads a verified
-copy of the whole database to keep somewhere else.
-ADRs 0001–0038 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+which head their runs of dives on the logbook list. Sites group Country → Area → Site on
+`/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
+verified copy of the whole database to keep somewhere else.
+ADRs 0001–0039 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -50,6 +50,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Subsurface export only on the Data tab (ADR 0036) | `feat/logbook-no-export-button` | `thermocline.logbook` |
 | Trip headers and Add to trip on the logbook (ADR 0037) | `feat/logbook-trip-headers` | `thermocline.logbook` |
 | Satellite zoomed in: Clarity over current imagery (ADR 0038) | `fix/satellite-zoomed-in` | `thermocline.web` |
+| Edit a site on the sites page (ADR 0039) | `feat/sites-page-edit` | `thermocline.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).

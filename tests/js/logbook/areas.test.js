@@ -17,3 +17,43 @@ test("areaRequest: it needs a name and at least one site", () => {
   assert.throws(() => areaRequest({ area: "  " }, [1], AREAS), /name/i);
   assert.throws(() => areaRequest({ area: "Bonaire" }, [], AREAS), /site/i);
 });
+
+// --- Edit a selected site on the sites page ---
+import * as areas from "../../../src/thermocline/static/js/logbook/areas.js";
+
+const SITE = {
+  id: 4, name: "Salt Pier", kind: "other", area: "", country: "", wishlist: false, notes: "",
+  lat: 12.083321, lon: -68.283311,
+};
+const form = (over = {}) => ({ name: SITE.name, kind: SITE.kind, area: "", country: "", wishlist: false, notes: "", ...over });
+
+test("siteToEdit: Edit works on exactly one selected site", () => {
+  assert.equal(areas.siteToEdit([4], [SITE]), SITE);
+  assert.equal(areas.siteToEdit([], [SITE]), null);
+  assert.equal(areas.siteToEdit([4, 5], [SITE, { ...SITE, id: 5 }]), null);
+  assert.equal(areas.siteToEdit([9], [SITE]), null);
+});
+
+test("siteEditRequest: only the changed fields, and never the position", () => {
+  assert.deepEqual(areas.siteEditRequest(SITE, form(), AREAS), { ok: true, patch: {} });
+  assert.deepEqual(
+    areas.siteEditRequest(SITE, form({ name: " Salt Pier North ", kind: "shore", wishlist: true, notes: "Tugboat nearby" }), AREAS),
+    { ok: true, patch: { name: "Salt Pier North", kind: "shore", wishlist: true, notes: "Tugboat nearby" } },
+  );
+});
+
+test("siteEditRequest: a known area (any case) keeps its spelling and brings its country", () => {
+  assert.deepEqual(areas.siteEditRequest(SITE, form({ area: " bonaire " }), AREAS),
+    { ok: true, patch: { area: "Bonaire", country: "Netherlands" } });
+  // a country typed by hand wins
+  assert.deepEqual(areas.siteEditRequest(SITE, form({ area: "bonaire", country: "Caribbean Netherlands" }), AREAS),
+    { ok: true, patch: { area: "Bonaire", country: "Caribbean Netherlands" } });
+  // a new area is sent as typed
+  assert.deepEqual(areas.siteEditRequest(SITE, form({ area: "Kralendijk" }), AREAS),
+    { ok: true, patch: { area: "Kralendijk" } });
+});
+
+test("siteEditRequest: a site needs a name and one of the site kinds", () => {
+  assert.match(areas.siteEditRequest(SITE, form({ name: "  " }), AREAS).error, /name/i);
+  assert.equal(areas.siteEditRequest(SITE, form({ kind: "cave" }), AREAS).ok, false);
+});
