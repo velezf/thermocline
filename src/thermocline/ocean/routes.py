@@ -12,7 +12,16 @@ from . import particles
 from .conditions import compute_conditions
 from .erddap import OceanDataError
 from .layers import build_layers
-from .store import capture, dive_place, http_session, load_snapshot, request_delay, utc_now
+from .store import (
+    capture,
+    copernicus_currents,
+    copernicus_login,
+    dive_place,
+    http_session,
+    load_snapshot,
+    request_delay,
+    utc_now,
+)
 
 bp = Blueprint("ocean", __name__)
 
@@ -45,13 +54,6 @@ def error(message: str, status: int):
 @bp.errorhandler(BadRequest)
 def _bad_request(exc: BadRequest):
     return error(str(exc), 400)
-
-
-def copernicus_login(app) -> tuple[str, str] | None:
-    """The Copernicus Marine username and password from the config (``.env``), if both are set."""
-    user = app.config.get("COPERNICUSMARINE_SERVICE_USERNAME")
-    password = app.config.get("COPERNICUSMARINE_SERVICE_PASSWORD")
-    return (user, password) if user and password else None
 
 
 @bp.get("/api/layers")
@@ -130,7 +132,12 @@ def live_conditions():
         return error("network disabled", 503)
     app = current_app._get_current_object()
     cond = compute_conditions(
-        lat, lon, day, session=http_session(app), delay=request_delay(app)
+        lat,
+        lon,
+        day,
+        session=http_session(app),
+        delay=request_delay(app),
+        copernicus_currents=copernicus_currents(app),
     )
     return jsonify({"dive_id": None, "captured_at": utc_now(), **cond})
 

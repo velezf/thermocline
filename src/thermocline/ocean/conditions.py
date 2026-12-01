@@ -1,4 +1,5 @@
-"""Ocean conditions at a point and date, from NOAA CoastWatch ERDDAP and local astronomy.
+"""Ocean conditions at a point and date, from NOAA CoastWatch ERDDAP, Copernicus Marine
+(currents, ADR 0048) and local astronomy.
 
 Each value has an ordered list of datasets; the first that answers wins, so gap-filled
 or long-running products come first and near-real-time or composite products fill in.
@@ -14,8 +15,9 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 
+from . import particles
 from .bleaching import baa_to_alert
 from .erddap import GridSource, OceanDataError, PointResult, point_value
 from .moon import moon_phase
@@ -87,13 +89,22 @@ WAVES = [
     ),
 ]
 CURRENTS = [
-    # Absolute geostrophic velocity from altimetry, 0.25 degree, daily.
+    # Absolute geostrophic velocity from altimetry, 0.25 degree, daily. Used for dives before
+    # the Copernicus model (particles.CURRENTS.start), without a login, or when it fails.
     GridSource("nesdisSSH1day", ("ugos", "vgos"), PFEG, 0.25, date(2017, 2, 13), cells=1, days=3),
 ]
 CRW_DHW = [GridSource("noaacrwdhwDaily", ("degree_heating_week",), CW, 0.05, date(1985, 3, 25))]
 CRW_BAA = [GridSource("noaacrwbaa7dDaily", ("bleaching_alert_area",), CW, 0.05, date(1985, 3, 31))]
 CRW_HOTSPOT = [GridSource("noaacrwhotspotDaily", ("hotspot",), CW, 0.05, date(1985, 1, 1))]
 
+# Copernicus Marine's surface currents, the ones the map's particles use (ADR 0045, 0048).
+COPERNICUS_NEAR_DEG = 0.2  # how far from the site to look for a model water cell
+COPERNICUS_CURRENT_NOTE = (
+    "modelled surface current (Copernicus Marine global analysis and forecast, 1/12 degree) "
+    "at the nearest model water cell, at the model step nearest the dive's start; the "
+    "start's wall-clock time has no zone and is taken as nautical time (UTC offset = "
+    "longitude / 15, rounded)"
+)
 CURRENT_NOTE = (
     "absolute geostrophic velocity from satellite altimetry: no wind-driven or tidal "
     "part, 0.25 degree grid, unreliable within a few degrees of the equator"
@@ -121,6 +132,60 @@ class PoliteSession:
 def current_from_uv(u: float, v: float) -> tuple[float, float]:
     """Speed (m/s) and the direction the water flows TOWARD (degrees true)."""
     return math.hypot(u, v), math.degrees(math.atan2(u, v)) % 360.0
+
+
+def dive_hour(when: datetime | None, day: date, lon: float, step_hours: int) -> datetime:
+    """The model step nearest the dive's start, in UTC. A naive ``when`` is wall-clock time,
+    taken as nautical time (UTC offset = longitude / 15, rounded); without one, noon UTC."""
+    if when is None:
+        utc = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+    elif when.tzinfo is None:
+        utc = when.replace(tzinfo=UTC) - timedelta(hours=round(lon / 15))
+    else:
+        utc = when.astimezone(UTC)
+    step = step_hours * 3600
+    return datetime.fromtimestamp(math.floor(utc.timestamp() / step + 0.5) * step, UTC)
+
+
+def nearest_water(grid: particles.Grid, lat: float, lon: float):
+    """``(lat, lon, u, v)`` of the grid's water cell nearest the point, or None (all land)."""
+    scale = math.cos(math.radians(lat))
+    best = None
+    for r, cell_lat in enumerate(grid.lats):
+        for c, cell_lon in enumerate(grid.lons):
+            k = r * len(grid.lons) + c
+            u, v = grid.u[k], grid.v[k]
+            if math.isnan(u) or math.isnan(v):
+                continue
+            d = (cell_lat - lat) ** 2 + ((cell_lon - lon) * scale) ** 2
+            if best is None or d < best[0]:
+                best = (d, cell_lat, cell_lon, u, v)
+    return None if best is None else best[1:]
+
+
+def _copernicus_current(read, lat: float, lon: float, day: date, when: datetime | None):
+    """``((u, v), source)`` from the Copernicus model, or ``(None, attempt)`` saying why not."""
+    src = particles.CURRENTS
+    hour = dive_hour(when, day, lon, src.step_hours)
+    near = COPERNICUS_NEAR_DEG
+    try:
+        grid = read((lon - near, lat - near, lon + near, lat + near), hour)
+    except OceanDataError as exc:
+        return None, {"dataset": src.dataset, "reason": exc.reason, "url": None}
+    cell = nearest_water(grid, lat, lon)
+    if cell is None:
+        reason = f"no model water within {near} degrees of the site"
+        return None, {"dataset": src.dataset, "reason": reason, "url": None}
+    cell_lat, cell_lon, u, v = cell
+    return (u, v), {
+        "dataset": src.dataset,
+        "date_used": hour.date().isoformat(),
+        "time_used": grid.time,
+        "url": None,
+        "lat": round(cell_lat, 4),
+        "lon": round(cell_lon, 4),
+        "note": COPERNICUS_CURRENT_NOTE,
+    }
 
 
 def _first_answer(
@@ -181,11 +246,14 @@ def compute_conditions(
     sleep: Callable[[float], None] | None = None,
     delay: float = 0.0,
     today: date | None = None,
+    copernicus_currents: Callable[[tuple, datetime], particles.Grid] | None = None,
 ) -> dict:
     """The ``conditions_snapshot`` measurements for (lat, lon) on ``day`` plus ``sources``.
 
     ``when`` (naive = UTC) sets the instant for the moon; default noon UTC on ``day``.
-    Requests are sequential with ``delay`` seconds between them.
+    Requests are sequential with ``delay`` seconds between them. ``copernicus_currents``
+    reads the Copernicus surface currents for an area ``(w, s, e, n)`` and hour; with it,
+    currents come from the model from ``particles.CURRENTS.start``, else from NOAA.
     """
     polite = PoliteSession(session, delay, sleep or time.sleep)
     out: dict = {}
@@ -204,14 +272,25 @@ def compute_conditions(
         out[field] = _single(result, src, field)
         sources[field] = source
 
-    result, _src, source = fetch(CURRENTS)
-    if result is None:
-        out["current_speed_ms"] = out["current_dir_deg"] = None
-    else:
-        speed, toward = current_from_uv(result.values["ugos"], result.values["vgos"])
+    model, attempt = None, None
+    if copernicus_currents is not None and day >= particles.CURRENTS.start:
+        model, attempt = _copernicus_current(copernicus_currents, lat, lon, day, when)
+    if model is not None:
+        speed, toward = current_from_uv(*model)
         out["current_speed_ms"] = round(speed, 3)
         out["current_dir_deg"] = round(toward, 1)
-        source["note"] = CURRENT_NOTE
+        source = attempt
+    else:
+        result, _src, source = fetch(CURRENTS)
+        if result is None:
+            out["current_speed_ms"] = out["current_dir_deg"] = None
+        else:
+            speed, toward = current_from_uv(result.values["ugos"], result.values["vgos"])
+            out["current_speed_ms"] = round(speed, 3)
+            out["current_dir_deg"] = round(toward, 1)
+            source["note"] = CURRENT_NOTE
+        if attempt is not None:
+            source["tried"] = [attempt, *source.get("tried", [])]
     sources["current_speed_ms"] = source
     sources["current_dir_deg"] = dict(source)
 
