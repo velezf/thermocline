@@ -1,4 +1,5 @@
 // Ocean overlay layers (GET /api/layers, docs/api.md `Layer`) -> MapLibre sources/layers.
+import { convert } from "../units.js";
 
 const DEFAULT_OPACITY = 0.8;
 
@@ -52,9 +53,19 @@ export function legendGradient(legend) {
   return `linear-gradient(90deg, ${parts.join(", ")})`;
 }
 
+const num = (x, digits) => String(Number(x.toFixed(digits)));
+
 // The legend's end labels. Temperatures follow the units setting (units.js): imperial shows
 // °F, and a change in temperature ("temperature_change", the SST anomaly) is only scaled.
+// Current speeds are always knots, as on the dive sheet; wind speeds are knots for imperial.
 export function legendLabels(legend, units = "metric") {
+  const knots = legend?.unit === "m/s"
+    && (legend.quantity === "current_speed" || (legend.quantity === "wind_speed" && units !== "metric"));
+  if (knots) {
+    const kn = convert.speed; // units.js: m/s to knots
+    const digits = kn(legend.max) < 10 ? 1 : 0;
+    return { min: num(kn(legend.min), digits), max: `${num(kn(legend.max), digits)} kn` };
+  }
   if (legend?.unit === "°C" && units !== "metric") {
     const change = legend.quantity === "temperature_change";
     const f = (c) => String(Number((change ? (c * 9) / 5 : (c * 9) / 5 + 32).toFixed(change ? 1 : 0)));
