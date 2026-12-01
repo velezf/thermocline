@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS poi (
     depth_m     REAL,
     description TEXT NOT NULL DEFAULT '',
     url         TEXT,
-    source      TEXT NOT NULL,     -- osm | noaa | wikidata | thediveapi
+    source      TEXT NOT NULL,     -- osm | noaa | wikidata | thediveapi | divecentres
     source_ref  TEXT NOT NULL,     -- id within the source
     fetched_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     UNIQUE (source, source_ref)

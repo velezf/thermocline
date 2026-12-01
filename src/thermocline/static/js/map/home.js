@@ -3,7 +3,7 @@ import { getUnits, fmt } from "../units.js";
 import { api } from "./api.js";
 import { dayOf, formatDay, formatTime } from "./dates.js";
 import { parseDeepLink } from "./deeplink.js";
-import { coords, diveStats, diveTitle, POI_KINDS, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
+import { coords, diveStats, diveTitle, POI_KINDS, poiCanBeASite, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
 import { geojsonBbox, padBbox } from "./geo.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, savedView, saveViewOnMove, WORLD_VIEW } from "./mapcore.js";
 import { createOcean } from "./ocean.js";
@@ -14,6 +14,7 @@ import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
 import { createNotes, createToast, el, storage, store } from "./ui.js";
 import { wireFindSpots } from "./findspots.js";
+import { hiddenKindsNote } from "./placing.js";
 import { escapeHtml } from "./util.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -125,7 +126,7 @@ function setupPlaces() {
   // Look up named dive spots in this view (OpenStreetMap, NOAA, Wikidata, TheDiveAPI), ADR 0041.
   const find = el("button", { type: "button", class: "chip find-spots-inline",
     title: "Look up dive spots, wrecks and dive shops in this view (at most 4° across) and keep them" }, "Find dive spots here");
-  wireFindSpots(find, { map, toast, after: () => pois.reload() });
+  wireFindSpots(find, { map, toast, after: () => pois.reload(), hiddenNote: () => hiddenKindsNote(pois.kinds) });
   body.replaceChildren(
     find,
     el("div", { class: "kind-toggles" }, Object.entries(POI_KINDS).map(([kind, meta]) =>
@@ -173,7 +174,7 @@ function poiPopup(feature) {
       p.depth_m != null ? [el("dt", {}, "Depth"), el("dd", {}, fmt.depth(p.depth_m, units))] : null,
       el("dt", {}, "Where"), el("dd", {}, coords(lat, lon))),
     desc ? el("p", { class: "pop-desc" }, desc) : null,
-    el("div", { class: "pop-actions" }, btn,
+    el("div", { class: "pop-actions" }, poiCanBeASite(p.kind) ? btn : null,
       p.url ? el("a", { href: p.url, target: "_blank", rel: "noopener", class: "pop-link" }, `Source: ${p.source}`)
         : el("span", { class: "pop-link muted" }, `Source: ${p.source ?? "unknown"}`)),
     err)).addTo(map);

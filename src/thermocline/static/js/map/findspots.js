@@ -5,7 +5,9 @@ import { api } from "./api.js";
 import { boundsToBbox } from "./geo.js";
 import { findSpotsRequest, findSpotsSummary, findSpotsTone } from "./placing.js";
 
-export function wireFindSpots(button, { map, toast, after }) {
+// `hiddenNote()` (optional) names kinds the page has switched off, so the toast can say why
+// some of what was found isn't drawn.
+export function wireFindSpots(button, { map, toast, after, hiddenNote }) {
   const label = button.textContent;
   button.addEventListener("click", async () => {
     let req;
@@ -25,7 +27,10 @@ export function wireFindSpots(button, { map, toast, after }) {
         { tone: "error", ms: 6000 });
       return;
     }
-    toast(findSpotsSummary(r.data), { tone: findSpotsTone(r.data), ms: 10000 });
+    const hidden = hiddenNote?.() ?? null;
+    const tone = findSpotsTone(r.data);
+    toast(hidden ? `${findSpotsSummary(r.data)} ${hidden}` : findSpotsSummary(r.data),
+      { tone: hidden && tone === "ok" ? "warn" : tone, ms: 10000 });
     await after?.();
   });
 }

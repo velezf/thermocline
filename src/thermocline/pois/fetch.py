@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from flask import current_app
 
-from . import noaa, osm, store, thediveapi, wikidata
+from . import divecentres, noaa, osm, store, thediveapi, wikidata
 from .bbox import BboxError, parse_bbox
 from .http import SourceError, make_session
 from .store import Bbox
@@ -17,9 +17,10 @@ SOURCES = {
     "noaa": noaa.fetch,
     "wikidata": wikidata.fetch,
     "thediveapi": thediveapi.fetch,
+    "divecentres": divecentres.fetch,
 }
 # Sources that need a key, and the config setting that holds it.
-NEEDS_KEY = {"thediveapi": "RAPIDAPI_KEY"}
+NEEDS_KEY = {"thediveapi": "RAPIDAPI_KEY", "divecentres": "RAPIDAPI_KEY"}
 
 
 def available_sources() -> list[str]:
@@ -67,7 +68,7 @@ def run(
     """Fetch each source independently; one failure never stops the others.
 
     Returns ``(fetched counts, errors, notes)`` keyed by source name; ``notes`` holds what a
-    source reported beyond its records (TheDiveAPI: requests left, a capped area).
+    source reported beyond its records (the RapidAPI sources: requests left, a capped area).
     """
     if not current_app.config.get("NETWORK_ENABLED"):
         raise NetworkDisabled("network disabled")
