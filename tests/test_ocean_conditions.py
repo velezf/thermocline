@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from test_ocean_erddap import FakeSession
 
+from thermocline.ocean import particles
 from thermocline.ocean.conditions import compute_conditions, current_from_uv
+from thermocline.ocean.erddap import FetchError
 
 LAT, LON = 25.0, -80.3
 DAY = date(2025, 6, 15)
@@ -276,3 +278,102 @@ def test_values_are_rounded_to_their_precision():
     cond, _ = compute()
     for field, places in (("sst_c", 3), ("chlorophyll_mg_m3", 4), ("kd490_per_m", 4)):
         assert cond[field] == round(cond[field], places)
+
+
+# --- currents from Copernicus Marine (ADR 0048) -----------------------------------------
+
+NAN = float("nan")
+DIVE_START = datetime(2025, 6, 15, 13, 20)  # wall clock; longitude -80.3 is nautical UTC-5
+
+
+def grid(u, v, lats=(24.95, 25.0333, 25.1167), lons=(-80.3833, -80.3, -80.2167)):
+    return particles.Grid(time="2025-06-15T18:00:00Z", lats=list(lats), lons=list(lons), u=u, v=v)
+
+
+class FakeCopernicus:
+    def __init__(self, answer):
+        self.answer, self.calls = answer, []
+
+    def __call__(self, bbox, when):
+        self.calls.append((bbox, when))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+def compute_with(reader, day=DAY, when=DIVE_START, routes=None):
+    session = FakeSession(ALL_ROUTES if routes is None else routes)
+    cond = compute_conditions(
+        LAT, LON, day, when=when, session=session, sleep=lambda s: None, copernicus_currents=reader
+    )
+    return cond, session
+
+
+def test_currents_come_from_copernicus_at_the_dive_hour_and_nearest_water():
+    # 3 x 3 cells; the nearest (25.0333, -80.3) is land, so the next nearest water cell answers
+    u = [0.0] * 9
+    v = [0.0] * 9
+    u[4] = v[4] = NAN  # the centre cell is land
+    u[1], v[1] = 0.3, 0.4  # (24.95, -80.3): 0.05 degrees south, the nearest water
+    u[3], v[3] = 1.0, 1.0  # (25.0333, -80.3833): 0.075 degrees west
+    reader = FakeCopernicus(grid(u, v))
+    cond, session = compute_with(reader)
+    assert cond["current_speed_ms"] == pytest.approx(0.5)
+    assert cond["current_dir_deg"] == pytest.approx(36.9, abs=0.1)
+    src = cond["sources"]["current_speed_ms"]
+    assert src["dataset"] == particles.CURRENTS.dataset
+    assert src["time_used"] == "2025-06-15T18:00:00Z" and src["date_used"] == "2025-06-15"
+    assert (src["lat"], src["lon"]) == (24.95, -80.3)
+    assert "Copernicus" in src["note"] and "nautical" in src["note"]
+    assert cond["sources"]["current_dir_deg"] == src
+    # asked once, around the site, at the dive's start in UTC (13:20 at UTC-5 -> 18:00)
+    (bbox, when), = reader.calls
+    w, s, e, n = bbox
+    assert w < LON < e and s < LAT < n and e - w <= 0.5 and n - s <= 0.5
+    assert when.isoformat() == "2025-06-15T18:00:00+00:00"
+    assert "nesdisSSH1day" not in session.datasets()
+
+
+def test_copernicus_failing_falls_back_to_nesdis_and_says_why():
+    cond, _ = compute_with(FakeCopernicus(FetchError("Copernicus Marine: TimeoutError")))
+    src = cond["sources"]["current_speed_ms"]
+    assert src["dataset"] == "nesdisSSH1day" and cond["current_speed_ms"] > 0
+    assert src["tried"][0]["dataset"] == particles.CURRENTS.dataset
+    assert "TimeoutError" in src["tried"][0]["reason"]
+
+
+def test_no_model_water_near_the_site_falls_back_to_nesdis():
+    cond, _ = compute_with(FakeCopernicus(grid([NAN] * 9, [NAN] * 9)))
+    src = cond["sources"]["current_speed_ms"]
+    assert src["dataset"] == "nesdisSSH1day"
+    assert "no model water" in src["tried"][0]["reason"]
+
+
+def test_dives_before_the_copernicus_model_use_nesdis():
+    reader = FakeCopernicus(grid([0.1] * 9, [0.1] * 9))
+    early = date(2021, 3, 1)
+    cond, _ = compute_with(reader, day=early, when=datetime(2021, 3, 1, 10, 0))
+    assert reader.calls == []
+    assert cond["sources"]["current_speed_ms"]["dataset"] == "nesdisSSH1day"
+
+
+def test_capture_reads_copernicus_with_the_login_in_the_config(
+    client, online, app, make_site, make_dive
+):
+    calls = []
+
+    def opener(src, bbox, when, *, username, password):
+        calls.append((src.id, when, username, password))
+        return grid([0.2] * 9, [0.0] * 9)
+
+    app.config.update(
+        OCEAN_CMEMS_OPEN=opener,
+        COPERNICUSMARINE_SERVICE_USERNAME="diver@example.org",
+        COPERNICUSMARINE_SERVICE_PASSWORD="not-a-real-password",
+    )
+    dive = make_dive(site_id=make_site(lat=LAT, lon=LON), start_local="2025-06-15T13:20:00")
+    body = client.post(f"/api/dives/{dive}/conditions").get_json()
+    assert body["current_speed_ms"] == pytest.approx(0.2)
+    assert body["sources"]["current_speed_ms"]["dataset"] == particles.CURRENTS.dataset
+    assert calls == [("currents", datetime(2025, 6, 15, 18, tzinfo=UTC), "diver@example.org", "not-a-real-password")]
+    assert "nesdisSSH1day" not in online.datasets()
