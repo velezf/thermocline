@@ -1,4 +1,10 @@
 // Ocean overlay layers (GET /api/layers, docs/api.md `Layer`) -> MapLibre sources/layers.
+import { fieldTimeLabel } from "./particles.js";
+
+// The time a layer row shows: the hour for hourly layers (Copernicus), else the date.
+export function layerStamp(layer) {
+  return layer.valid ? fieldTimeLabel(layer.valid) : layer.date ?? null;
+}
 
 const DEFAULT_OPACITY = 0.8;
 

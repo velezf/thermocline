@@ -2,7 +2,7 @@
 // layers are map sources; "particles" layers (wind) animate on the particle canvas (ADR 0044).
 import { api } from "./api.js";
 import { addDays, clampDay, daysBetween, formatDay, isoDate } from "./dates.js";
-import { anyTimed, groupLayers, layerId, layerSpec, legendGradient, legendLabels, reconcileState, sourceSpec } from "./layers.js";
+import { anyTimed, groupLayers, layerId, layerSpec, layerStamp, legendGradient, legendLabels, reconcileState, sourceSpec } from "./layers.js";
 import { rasterAnchor } from "./layerorder.js";
 import { createParticles } from "./particlelayer.js";
 import { fieldTimeLabel } from "./particles.js";
@@ -78,7 +78,7 @@ export function createOcean(map, { section, list, timeBar, notes, units = "metri
             el("span", { class: "name" }, layer.name),
             layer.type === "particles"
               ? el("span", { class: "stamp", dataset: { stamp: layer.id } }, times[layer.id] ? fieldTimeLabel(times[layer.id]) : layer.date)
-              : layer.date && layer.time ? el("span", { class: "stamp" }, layer.date) : null),
+              : layer.date && layer.time ? el("span", { class: "stamp" }, layerStamp(layer)) : null),
           opacity,
           legend ? el("div", { class: "legend" },
             el("span", { class: "ramp", style: `background:${legend}` }),

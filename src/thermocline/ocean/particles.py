@@ -7,8 +7,8 @@ has a value: the latest run's forecast for now, as Windy shows. It is fetched at
 (stride 2), 360 x 181 cells in one CSV request (~3.5 MB, ~10 s), and kept for the slot.
 
 ``currents``: the E.U. Copernicus Marine Service's global ocean analysis and forecast
-(``cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i``, surface ``uo``/``vo``), 1/12 degree every 6
-hours and 10 days ahead, through the ``copernicusmarine`` toolbox with the account in ``.env``
+(``cmems_mod_glo_phy_anfc_0.083deg_PT1H-m``, surface ``uo``/``vo``), 1/12 degree, hourly
+means stamped on the hour, 10 days ahead (ADR 0047), through the ``copernicusmarine`` toolbox with the account in ``.env``
 (ADR 0045). Its grid is too fine for the whole globe, so it is asked for the area in view,
 rounded out to whole degrees and at most ``MAX_SPAN_DEG`` across, thinned to ``MAX_CELLS``
 a side, and kept per step and area.
@@ -67,16 +67,16 @@ WIND = FieldSource(
 CURRENTS = FieldSource(
     id="currents",
     server="",
-    dataset="cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i",
+    dataset="cmems_mod_glo_phy_anfc_0.083deg_PT1H-m",
     u="uo",
     v="vo",
-    step_hours=6,
+    step_hours=1,
     stride=1,
     resolution=1 / 12,
     start=date(2022, 6, 1),
     units="m/s",
     source="Copernicus Marine global ocean analysis and forecast, surface currents "
-    "(cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i)",
+    "(cmems_mod_glo_phy_anfc_0.083deg_PT1H-m)",
     kind="cmems",
     regional=True,
 )
@@ -331,7 +331,7 @@ def particle_layers(requested: date | None, *, today: date, currents: bool = Fal
                 "speed": 6,  # pixels per animation frame per m/s
                 "attribution": "E.U. Copernicus Marine Service",
                 "opacity": 0.85,
-                "time": "6-hourly",
+                "time": "hourly",
                 "date": day.isoformat(),
                 "legend": {
                     "unit": "m/s",
