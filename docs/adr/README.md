@@ -51,3 +51,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0042](0042-ship-status-pill-and-find-spots-on-the-map.md) | The map shows whether ship tracking works, and finds dive spots with TheDiveAPI's budget in view | accepted |
 | [0043](0043-world-dive-centres-as-a-fifth-poi-source.md) | World Dive Centres is a fifth POI source, one request per press | accepted |
 | [0044](0044-wind-particles-and-open-in-windy.md) | Wind particles from NOAA GFS on our own map, and an Open in Windy link | accepted |
+| [0045](0045-current-particles-from-copernicus-marine.md) | Current particles from Copernicus Marine through its toolbox | accepted |
