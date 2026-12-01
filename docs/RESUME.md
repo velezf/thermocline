@@ -15,7 +15,7 @@ Several dives can be moved to an existing site or edited together from the logbo
 be titled, tagged (with PADI's specialty dives offered) and grouped into courses. Sites group
 Country → Area → Site on `/sites`. The logbook's Data tab (`/data`) downloads a verified
 copy of the whole database to keep somewhere else.
-ADRs 0001–0035 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0036 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -46,6 +46,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Site areas (ADR 0033) | `feat/site-areas` | `thermocline.api`, `.logbook`, `.web` |
 | Data tab and backup download (ADR 0034) | `feat/data-export` | `thermocline.backup`, `.logbook` |
 | Streets basemap, OpenStreetMap (ADR 0035) | `feat/streets-basemap` | `thermocline.web` |
+| Subsurface export only on the Data tab (ADR 0036) | `feat/logbook-no-export-button` | `thermocline.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -62,7 +63,8 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
 - A conditions snapshot belongs to a place: moving a dive to another site (ADR 0021),
   moving its site more than 1 km or deleting the site (ADR 0024) drops it.
 - Backups (ADR 0022) and the Subsurface export (ADR 0023) are the two ways out of the app; the
-  Data tab offers both, the backup as a download made in a temp folder (ADR 0034).
+  Data tab offers both, the backup as a download made in a temp folder (ADR 0034); the logbook
+  header has no export button (ADR 0036).
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
   Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
   reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028); Streets is
@@ -139,7 +141,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - On the Ocean basemap, inland US areas (e.g. Lake Allure, Quarryville PA) draw pale and
   low-detail: Esri serves real tiles there, so the World Topo fill (ADR 0026) never shows. The
   Streets basemap (ADR 0035) is the way round it on the map and Inbox; the logbook mini map
-  still uses Ocean. Open: should Ocean hand off to OSM past z13 (ADR 0035, alternatives)?
+  still uses Ocean. Ocean does not hand off to OSM past z13: Frank, 2026-12-01, no further
+  action (ADR 0035, alternatives).
 
 ## Next
 

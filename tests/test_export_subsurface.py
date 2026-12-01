@@ -208,7 +208,9 @@ def test_cli_writes_the_file(runner, make_dive, tmp_path):
     assert len(ET.parse(out).getroot().findall("dives/dive")) == 2
 
 
-def test_logbook_links_to_the_export(client, make_dive):
+def test_logbook_leaves_the_export_to_the_data_tab(client, make_dive):
     make_dive()
     body = client.get("/logbook").get_data(as_text=True)
-    assert 'href="/export/subsurface.ssrf"' in body
+    assert 'href="/export/subsurface.ssrf"' not in body
+    assert 'href="/data"' in body
+    assert 'href="/export/subsurface.ssrf"' in client.get("/data").get_data(as_text=True)
