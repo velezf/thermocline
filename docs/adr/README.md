@@ -53,3 +53,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0044](0044-wind-particles-and-open-in-windy.md) | Wind particles from NOAA GFS on our own map, and an Open in Windy link | accepted |
 | [0045](0045-current-particles-from-copernicus-marine.md) | Current particles from Copernicus Marine through its toolbox | accepted |
 | [0046](0046-current-particles-stay-on-water.md) | Current particles stay on OpenStreetMap's water, and reach the model's coast | accepted |
+| [0047](0047-hourly-copernicus-ocean-model.md) | The Copernicus layers use the hourly model and show the current hour | accepted |

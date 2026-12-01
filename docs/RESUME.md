@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0046 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0047 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -70,6 +70,7 @@ ADR 0043).
 | Current particles from Copernicus Marine (ADR 0045) | `feat/current-particles` | `thermocline.ocean`, `.web` |
 | Current particles stay on water (ADR 0046) | `fix/particles-to-the-coast` | `thermocline.ocean`, `.web` |
 | No black band on the Ocean map near zoom 10 (World Topo from map zoom 10) | `fix/ocean-black-band` | `thermocline.web`, `.logbook` |
+| Hourly Copernicus layers and model sea temperature (ADR 0047) | `feat/hourly-ocean-model` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -178,11 +179,11 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   for 2,000 a day (ADR 0041). Its sites carry no depth and come as `divespot`.
 - World Dive Centres' free plan is 20 requests a month and every press uses one; when they run
   out, shops stop arriving until the month resets (PRO $5 a month, ADR 0043).
-- Sea temperature next (Frank, 2026-12-01: "wind, currents, and sea temps with a focus on as
-  much timelyness as possible"): wind (ADR 0044) and current particles (ADR 0045, Copernicus
-  login in `.env` as `COPERNICUSMARINE_SERVICE_USERNAME`/`_PASSWORD`) are done; the MUR sea
-  temperature layer is 2 days behind. Candidates: NOAA GOES-East hourly (gaps under cloud,
-  Americas) or the Copernicus model's surface temperature (6-hourly, gap-free).
+- Timely ocean layers (Frank, 2026-12-01: "wind, currents, and sea temps with a focus on as
+  much timelyness as possible"): wind (ADR 0044, 3-hourly) and the Copernicus layers (login
+  in `.env` as `COPERNICUSMARINE_SERVICE_USERNAME`/`_PASSWORD`, ADR 0045) are done. The
+  Copernicus model's sea temperature, current rasters and current particles show the current
+  UTC hour (ADR 0047). MUR stays as the observed sea temperature, about 2 days behind.
 - The dive sheet's conditions take currents from NOAA `nesdisSSH1day`, whose newest day was
   28 Sep 2026 when checked on 2026-12-01: dives after early October get no current. Move it to
   the Copernicus currents (ADR 0045), which the app can now read.
