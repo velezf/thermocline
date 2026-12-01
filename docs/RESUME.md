@@ -66,6 +66,7 @@ ADR 0043).
 | World Dive Centres POI source (ADR 0043) | `feat/worlddivecentersapi` | `thermocline.pois`, `.web` |
 | Collapsible Layers sections on the map | `feat/collapsible-layer-groups` | `thermocline.web` |
 | Wind particles (GFS) and Open in Windy (ADR 0044) | `feat/windy-and-wind-particles` | `thermocline.ocean`, `.web` |
+| Ocean temperature legends in °F for imperial units | `feat/fahrenheit-legends` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
