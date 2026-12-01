@@ -124,7 +124,7 @@ dev server must run threaded (Flask's default) for SSE.
 
 | Route / command | Shape |
 |---|---|
-| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the logbook and Data pages. |
+| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the Data page. |
 | `flask export-subsurface PATH` | Writes the same file to `PATH`; prints `exported N dives to PATH`. |
 
 Contents: every site (gps, notes; kind and wishlist in `description`), trip (`location` = name,
