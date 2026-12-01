@@ -50,6 +50,8 @@ class FakeSession:
         if host == "encdirect.noaa.gov":
             parts = urlsplit(url).path.split("/")
             return response(200, load(NOAA_PAGES[(parts[-4], parts[-2])]))
+        if host == "world-scuba-diving-sites-api.p.rapidapi.com":
+            return response(200, load("thediveapi_cayman.json"))
         raise AssertionError(f"unexpected host {host}")
 
 
@@ -179,6 +181,39 @@ def test_large_bbox_allowed_without_osm(client, online):
         "/api/pois/fetch", json={"bbox": [-82.0, 24.0, -77.0, 26.0], "sources": ["wikidata"]}
     )
     assert resp.status_code == 200
+
+
+# ---------------------------------------------------------------- TheDiveAPI (needs RAPIDAPI_KEY)
+
+
+def test_thediveapi_joins_the_default_sources_only_with_a_key(app, client, online, conn):
+    resp = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO})
+    assert set(resp.get_json()["fetched"]) == {"osm", "noaa", "wikidata"}
+
+    app.config["RAPIDAPI_KEY"] = "test-key-not-real"
+    resp = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO})
+
+    assert resp.status_code == 200
+    assert resp.get_json()["fetched"]["thediveapi"] == 4
+    assert count(conn, "thediveapi") == 4
+    feats = client.get("/api/pois?q=holiday").get_json()["features"]
+    assert [f["properties"]["name"] for f in feats] == ["Holiday Inn Drop-Off"]
+    assert feats[0]["properties"]["source"] == "thediveapi"
+
+
+def test_thediveapi_asked_for_without_a_key_is_400(client, online):
+    resp = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]})
+    assert resp.status_code == 400
+    assert "RAPIDAPI_KEY" in resp.get_json()["error"]
+    assert online.calls == []
+
+
+def test_rapidapi_key_comes_from_the_environment(monkeypatch, tmp_path):
+    from thermocline import create_app
+
+    monkeypatch.setenv("RAPIDAPI_KEY", "from-env")
+    app = create_app({"TESTING": True, "DATABASE": str(tmp_path / "t.sqlite3")})
+    assert app.config["RAPIDAPI_KEY"] == "from-env"
 
 
 # ---------------------------------------------------------------- flask fetch-pois

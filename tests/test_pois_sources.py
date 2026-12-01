@@ -296,3 +296,99 @@ def test_wikidata_timeout_is_a_source_error():
     with pytest.raises(SourceError, match="500"):
         wikidata.fetch(KEY_LARGO, session)
 
+
+
+# ---------------------------------------------------------------- TheDiveAPI (RapidAPI)
+# thediveapi_cayman.json is trimmed from a live response (2026-12-01, Grand Cayman bbox).
+
+GRAND_CAYMAN = (-81.45, 19.25, -81.05, 19.40)
+TEST_KEY = "test-key-not-real"
+
+
+def tda_site(i, lat=19.3, lon=-81.3):
+    return {"id": f"site-{i}", "name": f"Site {i}", "latitude": lat, "longitude": lon,
+            "region": "North America, Cayman Islands, Grand Cayman",
+            "location": "Grand Cayman, Cayman Islands", "ocean": "Caribbean Sea",
+            "description": "…", "description_updated_at": None}
+
+
+def test_thediveapi_parse_unescapes_names_and_keeps_the_place():
+    from thermocline.pois import thediveapi
+
+    records = thediveapi.parse(load("thediveapi_cayman.json"))
+
+    by_name = {r["name"]: r for r in records}
+    assert set(by_name) == {"Holiday Inn Drop-Off", "Ron's Wall", "Uss Kittiwake", "Eden Rock N&s"}
+    holiday = by_name["Holiday Inn Drop-Off"]
+    assert holiday["kind"] == "divespot" and holiday["source"] == "thediveapi"
+    assert holiday["source_ref"] == "0b393c2f-7710-4980-b4a5-352ed8347538"  # the API's id
+    assert round(holiday["lat"], 4) == 19.3355 and round(holiday["lon"], 4) == -81.3917
+    assert holiday["description"] == "Grand Cayman, Cayman Islands"
+    assert holiday["depth_m"] is None and holiday["url"] is None
+
+
+def test_thediveapi_fetch_asks_the_bbox_endpoint_with_the_rapidapi_headers():
+    from thermocline.pois import thediveapi
+
+    session = FakeSession(lambda m, u, kw: response(200, load("thediveapi_cayman.json")))
+
+    records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+
+    assert len(records) == 4
+    assert len(session.calls) == 1  # under the 200 cap: one request
+    method, url, kw = session.calls[0]
+    assert (method, url) == ("GET", "https://world-scuba-diving-sites-api.p.rapidapi.com/divesites/gps")
+    assert kw["params"] == {"southWestLat": 19.25, "southWestLng": -81.45,
+                            "northEastLat": 19.40, "northEastLng": -81.05}
+    assert kw["headers"]["X-RapidAPI-Key"] == TEST_KEY
+    assert kw["headers"]["X-RapidAPI-Host"] == "world-scuba-diving-sites-api.p.rapidapi.com"
+    assert kw["headers"]["User-Agent"] == USER_AGENT
+
+
+def test_thediveapi_full_answer_is_split_into_quarters_within_a_request_budget():
+    from thermocline.pois import thediveapi
+
+    def route(m, u, kw):
+        p = kw["params"]
+        if p["northEastLat"] - p["southWestLat"] > 0.1:  # the whole box: a full, capped page
+            return response(200, {"success": True, "data": [tda_site(i) for i in range(200)]})
+        # each quarter: two sites of its own, plus one already seen (merged by id)
+        tag = f'{p["southWestLat"]:.3f},{p["southWestLng"]:.3f}'
+        return response(200, {"success": True, "data": [tda_site(f"{tag}-a"), tda_site(f"{tag}-b"), tda_site(0)]})
+
+    session = FakeSession(route)
+    records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+
+    assert len(session.calls) == 5  # the box, then its four quarters
+    assert len(records) == 200 + 8  # duplicates by id kept once
+    quarters = [c[2]["params"] for c in session.calls[1:]]
+    assert {(q["southWestLat"], q["southWestLng"]) for q in quarters} == {
+        (19.25, -81.45), (19.25, -81.25), (19.325, -81.45), (19.325, -81.25)}
+    assert len(session.calls) <= thediveapi.MAX_REQUESTS
+
+
+def test_thediveapi_needs_a_key_and_asks_nothing_without_one():
+    from thermocline.pois import thediveapi
+
+    session = FakeSession(lambda m, u, kw: response(200, {"success": True, "data": []}))
+    with pytest.raises(SourceError, match="RAPIDAPI_KEY"):
+        thediveapi.fetch(GRAND_CAYMAN, session, key=None)
+    assert session.calls == []
+
+
+@pytest.mark.parametrize(
+    "status, body, match",
+    [
+        (403, {"message": "You are not subscribed to this API."}, "403"),
+        (429, {"message": "You have exceeded the DAILY quota for Requests on your current plan, BASIC."}, "429"),
+        (200, {"success": False, "error": "Invalid query parameter."}, "Invalid query"),
+        (200, {"success": True, "data": "nope"}, "unexpected"),
+    ],
+)
+def test_thediveapi_failures_are_source_errors_that_never_show_the_key(status, body, match):
+    from thermocline.pois import thediveapi
+
+    session = FakeSession(lambda m, u, kw: response(status, body))
+    with pytest.raises(SourceError, match=match) as err:
+        thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+    assert TEST_KEY not in str(err.value)

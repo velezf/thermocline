@@ -151,3 +151,25 @@ test("parseFocusList: ?dives=a,b or ?dive=a, positive integers only, de-duplicat
   assert.deepEqual(p.parseFocusList("?dive=5"), [5]);
   for (const q of ["", "?dives=", "?dives=1,x", "?dives=0", "?dives=-2,3", "?dive=abc"]) assert.deepEqual(p.parseFocusList(q), [], q);
 });
+
+// --- "Find dive spots here": fetch POIs for the picker's view (POST /api/pois/fetch, ADR 0041) ---
+test("findSpotsRequest: the view, rounded, when it is at most 4 degrees each way", () => {
+  assert.deepEqual(p.findSpotsRequest([-81.4512345, 19.2512345, -81.0512345, 19.4012345]),
+    { bbox: [-81.45123, 19.25123, -81.05123, 19.40123] });
+  assert.deepEqual(p.findSpotsRequest([-82, 24, -78, 28]), { bbox: [-82, 24, -78, 28] });
+});
+
+test("findSpotsRequest: a wider view asks to zoom in (OpenStreetMap takes at most 4 degrees)", () => {
+  assert.throws(() => p.findSpotsRequest([-83, 24, -78, 27]), /zoom in/i);
+  assert.throws(() => p.findSpotsRequest([-180, -60, 180, 60]), /zoom in/i);
+});
+
+test("findSpotsSummary: what each source found, biggest first, and which did not answer", () => {
+  assert.equal(
+    p.findSpotsSummary({ fetched: { osm: 9, noaa: 0, wikidata: 1, thediveapi: 200 }, errors: {} }),
+    "Found 210 dive spots, wrecks and shops here: TheDiveAPI 200, OpenStreetMap 9, Wikidata 1.");
+  assert.equal(
+    p.findSpotsSummary({ fetched: { osm: 9 }, errors: { noaa: "timeout", thediveapi: "HTTP 429" } }),
+    "Found 9 dive spots, wrecks and shops here: OpenStreetMap 9. NOAA charts and TheDiveAPI did not answer.");
+  assert.equal(p.findSpotsSummary({ fetched: { osm: 0, noaa: 0 } }), "No dive spots found here.");
+});
