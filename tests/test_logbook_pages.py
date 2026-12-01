@@ -623,6 +623,27 @@ def test_sites_page_offers_no_fill_when_every_site_has_a_place(client, make_site
     assert 'id="fill-areas"' not in page(client, "/sites")
 
 
+def test_sites_page_offers_edit_for_a_selected_site(client, areas, conn):
+    conn.execute(
+        "UPDATE site SET kind = 'reef', wishlist = 1, notes = ? WHERE id = ?",
+        ("Mooring 21", areas["kl"]),
+    )
+    conn.commit()
+    body = page(client, "/sites")
+    bar = re.search(r'<form class="batch-bar[^"]*" id="area-bar".*?</form>', body, re.DOTALL).group(0)
+    assert 'id="site-edit-open"' in bar and ">Edit</button>" in bar
+    assert 'id="site-form"' in body
+    sites = {s["id"]: s for s in json_script(body, "site-data")}
+    assert len(sites) == 4
+    assert sites[areas["kl"]] == {
+        "id": areas["kl"], "name": "Molasses Reef", "kind": "reef", "area": "Key Largo",
+        "country": "United States", "wishlist": True, "notes": "Mooring 21",
+        "lat": 25.01, "lon": -80.38,
+    }
+    loose = sites[areas["loose"]]
+    assert loose["area"] == "" and loose["kind"] == "other" and loose["wishlist"] is False
+
+
 def test_subnav_links_sites(client, day):
     for url in ("/logbook", "/trips", "/courses", "/sites"):
         assert 'href="/sites"' in page(client, url), url
