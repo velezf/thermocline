@@ -15,7 +15,7 @@ import { themeColors } from "./theme.js";
 import { createNotes, createToast, el, storage, store } from "./ui.js";
 import { wireFindSpots } from "./findspots.js";
 import { hiddenKindsNote } from "./placing.js";
-import { escapeHtml } from "./util.js";
+import { escapeHtml, toggleKey } from "./util.js";
 
 const $ = (sel) => document.querySelector(sel);
 const units = await getUnits();
@@ -29,6 +29,7 @@ const map = createMap($("#map"), view ?? WORLD_VIEW, { units });
 saveViewOnMove(map, "view.home");
 mountBasemapChoice(map, $("#basemap-choice"));
 setupPanelToggle();
+setupGroupToggles();
 
 onReady(map, () => {
   addIcons(map, t);
@@ -96,6 +97,26 @@ function setupPanelToggle() {
   };
   set(storage("layerPanelOpen", window.innerWidth > 700));
   btn.addEventListener("click", () => set(panel.classList.contains("collapsed")));
+}
+
+// Each section of the layer panel collapses from its heading; closed ones are remembered.
+function setupGroupToggles() {
+  let closed = storage("layerGroupsCollapsed", []);
+  for (const sec of document.querySelectorAll(".layer-group")) {
+    const name = sec.dataset.group;
+    const btn = sec.querySelector(".group-toggle");
+    const show = () => {
+      const open = !closed.includes(name);
+      sec.classList.toggle("collapsed", !open);
+      btn.setAttribute("aria-expanded", String(open));
+    };
+    btn.addEventListener("click", () => {
+      closed = toggleKey(closed, name);
+      store("layerGroupsCollapsed", closed);
+      show();
+    });
+    show();
+  }
 }
 
 // --- Places: wrecks, dive spots, dive shops ---

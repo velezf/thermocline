@@ -53,3 +53,9 @@ export function escapeHtml(value) {
   if (value == null) return "";
   return String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 }
+
+// A copy of `list` with `key` added if it was missing, removed if it was there.
+export function toggleKey(list, key) {
+  const items = [...(list ?? [])];
+  return items.includes(key) ? items.filter((k) => k !== key) : [...items, key];
+}
