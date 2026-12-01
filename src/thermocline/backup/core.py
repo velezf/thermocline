@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 GLOB = "thermocline-*.sqlite3"
-NAME_RE = re.compile(r"^thermocline-(\d{8}-\d{6})-[a-z-]+(?:-\d+)?\.sqlite3$")
+NAME_RE = re.compile(r"^thermocline-(\d{8}-\d{6})-([a-z-]+)(?:-\d+)?\.sqlite3$")
 
 
 class BackupError(Exception):
@@ -40,6 +40,15 @@ def list_backups(dest_dir: str | Path) -> list[Path]:
 
 def _taken_at(path: Path) -> datetime:
     return datetime.strptime(NAME_RE.match(path.name).group(1), "%Y%m%d-%H%M%S")
+
+
+def describe(path: Path) -> dict:
+    """``{"taken_at", "label", "size"}`` of a backup file, read from its name and size."""
+    return {
+        "taken_at": _taken_at(path),
+        "label": NAME_RE.match(path.name).group(2),
+        "size": path.stat().st_size,
+    }
 
 
 def backup_due(dest_dir: str | Path, interval_s: float, now: datetime) -> bool:

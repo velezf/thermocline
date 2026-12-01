@@ -2,7 +2,7 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-11-30)
+## Status (2026-12-01)
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
@@ -13,8 +13,9 @@ all 78 start in the site inbox (the export has no location text). The log can le
 (Subsurface XML export) and backs itself up (daily while in use, before imports).
 Several dives can be moved to an existing site or edited together from the logbook; dives can
 be titled, tagged (with PADI's specialty dives offered) and grouped into courses. Sites group
-Country → Area → Site on `/sites`.
-ADRs 0001–0033 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+Country → Area → Site on `/sites`. The logbook's Data tab (`/data`) downloads a verified
+copy of the whole database to keep somewhere else.
+ADRs 0001–0034 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -43,6 +44,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Batch edit in the logbook (ADR 0029) | `feat/batch-edit` | `thermocline.logbook`, `.api` |
 | Courses, PADI tags, dive titles (ADRs 0030–0032) | `feat/courses-and-tags` | `thermocline.logbook`, `.api`, `.db` |
 | Site areas (ADR 0033) | `feat/site-areas` | `thermocline.api`, `.logbook`, `.web` |
+| Data tab and backup download (ADR 0034) | `feat/data-export` | `thermocline.backup`, `.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -58,7 +60,8 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   flag); the full provenance stays in `sources_json` and the API.
 - A conditions snapshot belongs to a place: moving a dive to another site (ADR 0021),
   moving its site more than 1 km or deleting the site (ADR 0024) drops it.
-- Backups (ADR 0022) and the Subsurface export (ADR 0023) are the two ways out of the app.
+- Backups (ADR 0022) and the Subsurface export (ADR 0023) are the two ways out of the app; the
+  Data tab offers both, the backup as a download made in a temp folder (ADR 0034).
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
   Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
   reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028).
@@ -125,7 +128,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - Photos table exists; no UI yet.
 - Dive titles and courses are not in the Subsurface export (no field for them); site area and
   country are not either (Subsurface's site taxonomy mapping is unverified, ADR 0033).
-- The top bar links Trips but not Courses or Sites (they are in the logbook's sub-navigation).
+- The top bar keeps its five links by Frank's choice; Courses, Sites and Data are logbook tabs
+  (ADR 0034).
 - In a worktree the libdc-marked tests skip (21) unless `THERMOCLINE_LIBDC` points at the main
   checkout's `vendor/libdc-install/lib/libdivecomputer.dylib` (`vendor/` is gitignored).
 - Batch edit cannot clear a field on several dives (blank means keep, ADR 0029), and covers
@@ -139,6 +143,7 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
    Change site (the 18 May 2024 class is placed at Lake Allure); on `/sites`, **Fill in
    missing areas**, then name the offshore Key Largo reefs' area once; then
    `flask capture-conditions --missing` and `flask fetch-pois --bbox w,s,e,n`.
-2. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
+2. Frank downloads a backup from **Logbook → Data** after a curation session and keeps it off
+   this Mac. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.
 4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.

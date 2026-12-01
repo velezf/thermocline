@@ -546,6 +546,11 @@ def test_subnav_links_sites(client, day):
         assert 'href="/sites"' in page(client, url), url
 
 
+def test_subnav_links_data(client, day):
+    for url in ("/logbook", "/trips", "/courses", "/sites"):
+        assert 'href="/data"' in page(client, url), url
+
+
 def test_dive_sheet_shows_the_site_s_area_and_country(client, areas, conn):
     dive = conn.execute("SELECT id FROM dive WHERE site_id = ?", (areas["kl"],)).fetchone()[0]
     body = page(client, f"/dives/{dive}")
