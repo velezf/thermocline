@@ -18,6 +18,8 @@ def app(tmp_path):
             "NETWORK_ENABLED": False,
             "AISSTREAM_API_KEY": None,
             "RAPIDAPI_KEY": None,
+            "COPERNICUSMARINE_SERVICE_USERNAME": None,
+            "COPERNICUSMARINE_SERVICE_PASSWORD": None,
             "LIBDC_PATH": os.environ.get("THERMOCLINE_LIBDC") or None,
         }
     )

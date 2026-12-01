@@ -7,7 +7,8 @@ const P = await import(MAP + "particles.js").catch(() => ({}));
 // A 3 x 2 field: u = column index, v = row index (south row first), as the server encodes it.
 function payload({ width = 3, height = 2, lon0 = 0, lat0 = 10, dlon = 1, dlat = 1 } = {}) {
   const bytes = [];
-  for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) bytes.push(Math.round((c / (width - 1)) * 255), Math.round((r / (height - 1)) * 255));
+  // values use bytes 1..255; byte 0 is "no data" (land under currents)
+  for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) bytes.push(1 + Math.round((c / (width - 1)) * 254), 1 + Math.round((r / (height - 1)) * 254));
   return { width, height, lon0, lat0, dlon, dlat, uMin: 0, uMax: width - 1, vMin: 0, vMax: height - 1,
     data: Buffer.from(bytes).toString("base64") };
 }
@@ -66,4 +67,25 @@ test("fieldTimeLabel says when a field is valid, in UTC", () => {
   assert.equal(P.fieldTimeLabel("2026-12-01T21:00:00Z"), "1 Dec 21:00 UTC");
   assert.equal(P.fieldTimeLabel("2025-06-18T12:00:00Z"), "18 Jun 12:00 UTC");
   assert.equal(P.fieldTimeLabel(null), "");
+});
+
+
+test("decodeField reads byte 0 as no data, and sampleField near it gives nothing", () => {
+  const p = payload();
+  const raw = Buffer.from(p.data, "base64");
+  raw[2] = 0; raw[3] = 0; // the cell at column 1, row 0 is land
+  const f = P.decodeField({ ...p, data: raw.toString("base64") });
+  assert.ok(Number.isNaN(f.u[1]) && Number.isNaN(f.v[1]));
+  assert.equal(P.sampleField(f, 0.5, 10.5), null); // a corner is land
+  assert.ok(P.sampleField(f, 1.5, 10.5) === null); // so is this one's
+  const sea = P.decodeField(payload());
+  assert.ok(P.sampleField(sea, 0.5, 10.5) !== null);
+});
+
+test("regionFor asks for the view padded and rounded out to whole degrees, or says it is too wide", () => {
+  assert.deepEqual(P.regionFor({ west: -81.4, south: 19.2, east: -80.9, north: 19.5 }),
+    { bbox: [-82, 19, -80, 20], tooWide: false });
+  assert.equal(P.regionFor({ west: -100, south: 10, east: -60, north: 30 }).tooWide, true);
+  const north = P.regionFor({ west: 0, south: 85, east: 2, north: 89.9 });
+  assert.ok(north.bbox[3] <= 90 && north.bbox[1] >= -90);
 });
