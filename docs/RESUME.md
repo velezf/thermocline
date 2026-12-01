@@ -15,7 +15,7 @@ Several dives can be moved to an existing site or edited together from the logbo
 be titled, tagged (with PADI's specialty dives offered) and grouped into courses. Sites group
 Country → Area → Site on `/sites`. The logbook's Data tab (`/data`) downloads a verified
 copy of the whole database to keep somewhere else.
-ADRs 0001–0034 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0035 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
@@ -45,6 +45,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Courses, PADI tags, dive titles (ADRs 0030–0032) | `feat/courses-and-tags` | `thermocline.logbook`, `.api`, `.db` |
 | Site areas (ADR 0033) | `feat/site-areas` | `thermocline.api`, `.logbook`, `.web` |
 | Data tab and backup download (ADR 0034) | `feat/data-export` | `thermocline.backup`, `.logbook` |
+| Streets basemap, OpenStreetMap (ADR 0035) | `feat/streets-basemap` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -64,7 +65,8 @@ Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stre
   Data tab offers both, the backup as a download made in a temp folder (ADR 0034).
 - Basemaps are one layer table (`basemapLayers` in `static/js/map/basemaps.js`): Ocean with World
   Topo filling inland gaps (ADR 0026); GEBCO handing off to NOAA charts from z11 (ADR 0027);
-  reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028).
+  reef zones above the ocean rasters and below POIs/sites (`layerorder.js`, ADR 0028); Streets is
+  OpenStreetMap on its own, for inland sites (ADR 0035).
 - The site picker lists your sites ranked for the dives being placed: used that day, that
   trip (`TRIP_DAYS`), recently, then the rest (`siteSuggestions` in
   `static/js/map/placing.js`); one click places all selected dives. `/inbox?dives=` opens it
@@ -135,7 +137,9 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - Batch edit cannot clear a field on several dives (blank means keep, ADR 0029), and covers
   neither the journal, rating, visibility, pressures nor the trip.
 - On the Ocean basemap, inland US areas (e.g. Lake Allure, Quarryville PA) draw pale and
-  low-detail: Esri serves real tiles there, so the World Topo fill (ADR 0026) never shows.
+  low-detail: Esri serves real tiles there, so the World Topo fill (ADR 0026) never shows. The
+  Streets basemap (ADR 0035) is the way round it on the map and Inbox; the logbook mini map
+  still uses Ocean. Open: should Ocean hand off to OSM past z13 (ADR 0035, alternatives)?
 
 ## Next
 
