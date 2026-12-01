@@ -51,6 +51,7 @@ Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Veri
 | Trip headers and Add to trip on the logbook (ADR 0037) | `feat/logbook-trip-headers` | `thermocline.logbook` |
 | Satellite zoomed in: Clarity over current imagery (ADR 0038) | `fix/satellite-zoomed-in` | `thermocline.web` |
 | Edit a site on the sites page (ADR 0039) | `feat/sites-page-edit` | `thermocline.logbook` |
+| Hiding dived sites hides their halos (`siteFilters`) | `fix/sites-halo-filter` | `thermocline.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -152,10 +153,6 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   action (ADR 0035, alternatives).
 - Offshore (Key Largo reefs) Esri has no imagery finer than about z16 in either release, so
   Satellite is pixelated past map zoom ~16 there (ADR 0038).
-- Bug, found 2026-12-01 and not fixed: hiding your dived sites calls
-  `map.setFilter("sites-halo", ["==", 1, 0])` (`static/js/map/overlays.js`, `filter`), which
-  MapLibre rejects ("layers.sites-halo.filter[1]: string expected, number found"), so the halos
-  under dived sites may stay drawn. `["boolean", false]` is a valid always-false filter.
 
 ## Next
 
