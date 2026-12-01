@@ -6,7 +6,11 @@
 //   OpenStreetMap (tile.openstreetmap.org), z0-19: roads, towns, springs and quarries, for
 //     finding an inland site (ADR 0035). OSMF tile policy: light use, attribution linking the
 //     copyright page, no prefetching.
-//   Esri World Imagery: satellite, handy for spotting reefs when dropping a pin.
+//   Esri World Imagery: satellite, handy for spotting reefs when dropping a pin. blankTile=false:
+//     past its imagery (Bonaire stops at z18) a 404, so the last real tile is stretched, not a
+//     grey "Map data not yet available". From zoom 11 Esri's Clarity release lies over it: the
+//     current release is flat water over the Key Largo reef tract past z12, Clarity is not
+//     (ADR 0038).
 //   GEBCO: WMS GetMap in EPSG:3857 (wms.gebco.net/mapserv, layer GEBCO_LATEST), a ~450 m grid:
 //     zoomed in (from GEBCO_HANDOFF_ZOOM) the GEBCO choice shows NOAA charts in US waters over
 //     the Ocean map and World Topo (ADR 0027).
@@ -30,7 +34,7 @@ export const BASEMAPS = {
   },
   satellite: {
     label: "Satellite",
-    tiles: ["https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+    tiles: ["https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false"],
     maxzoom: 19,
     attribution: "Powered by Esri · Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
   },
@@ -41,6 +45,16 @@ export const BASEMAPS = {
     maxzoom: 10,
     attribution: "Imagery reproduced from the GEBCO Grid, GEBCO Compilation Group",
   },
+};
+
+// Over current satellite imagery from `minzoom`: Esri's Clarity release (older, sharper; it
+// redirects to Esri Wayback where it has no tiles of its own). Fetched through the gap
+// protocol, so where it has no tile at a zoom the current imagery underneath shows.
+export const SATELLITE_CLARITY = {
+  tiles: ["https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false"],
+  minzoom: 11,
+  maxzoom: 18,
+  attribution: "Esri World Imagery (Clarity): Esri, Vantor, Earthstar Geographics, IGN, and the GIS User Community",
 };
 
 export const OCEAN_LABELS = {
@@ -125,6 +139,8 @@ function basemapLayers({ units } = {}) {
     { id: "base-gebco-ocean", source: "base-ocean", minzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
     { id: "base-streets", source: "base-streets", def: raster(BASEMAPS.streets), on: ["streets"] },
     { id: "base-satellite", source: "base-satellite", def: raster(BASEMAPS.satellite), on: ["satellite"] },
+    { id: "base-satellite-clarity", source: "base-satellite-clarity", def: gapRaster(SATELLITE_CLARITY),
+      minzoom: SATELLITE_CLARITY.minzoom, on: ["satellite"] },
     { id: "base-gebco", source: "base-gebco", def: raster(BASEMAPS.gebco), maxzoom: GEBCO_HANDOFF_ZOOM, on: ["gebco"] },
     { id: "base-gebco-chart", source: "base-gebco-chart", def: raster({ ...NOAA_CHART, tiles: chartTiles(units) }),
       minzoom: NOAA_CHART.minzoom, on: ["gebco"] },

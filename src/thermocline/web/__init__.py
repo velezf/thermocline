@@ -27,7 +27,12 @@ ESRI_OCEAN_BASE_TILES = f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{
 ESRI_OCEAN_REFERENCE_TILES = (
     f"{_ESRI}/Ocean/World_Ocean_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
 )
-ESRI_WORLD_IMAGERY_TILES = f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}"
+ESRI_WORLD_IMAGERY_TILES = f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+# Over current imagery from z11 on the satellite basemap: the reefs current imagery lacks (ADR 0038).
+ESRI_WORLD_IMAGERY_CLARITY_TILES = (
+    "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/"
+    f"{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+)
 # Under the ocean basemap, shown where its tiles are missing (inland past ~z10); from z11.
 ESRI_WORLD_TOPO_TILES = f"{_ESRI}/World_Topo_Map/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
 ESRI_WORLD_TOPO_ATTRIBUTION = (
