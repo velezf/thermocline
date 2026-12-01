@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0047 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0048 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -72,6 +72,7 @@ ADR 0043).
 | No black band on the Ocean map near zoom 10 (World Topo from map zoom 10) | `fix/ocean-black-band` | `thermocline.web`, `.logbook` |
 | Particle legends in knots (currents always, wind for imperial) | `feat/knots-legends` | `thermocline.ocean`, `.web` |
 | Hourly Copernicus layers and model sea temperature (ADR 0047) | `feat/hourly-ocean-model` | `thermocline.ocean`, `.web` |
+| Dive-sheet currents from Copernicus at the dive's hour (ADR 0048) | `feat/dive-currents-copernicus` | `thermocline.ocean` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -151,7 +152,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - ADRs 0014–0018 are accepted but still describe states that later work resolved.
 - Chlorophyll legend is log-scaled in the colour ramp but the contract has no
   `legend.scale`; Copernicus layers have no legend (`legend_url` proposal in ocean notes).
-- Currents come from altimetry: null for roughly the last two months and before 2017-02.
+- Dive currents come from the Copernicus model from June 2022 with a login (ADR 0048); before
+  that, or without one, from altimetry (null before 2017-02).
 - `dive.trip_id` has two writers (`PATCH /api/dives/<id>` and the trips API); fine today.
 - `NETWORK_ENABLED` defaults differ per package when the key is missing (always set by
   `create_app`, so no effect).
@@ -185,9 +187,6 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   in `.env` as `COPERNICUSMARINE_SERVICE_USERNAME`/`_PASSWORD`, ADR 0045) are done. The
   Copernicus model's sea temperature, current rasters and current particles show the current
   UTC hour (ADR 0047). MUR stays as the observed sea temperature, about 2 days behind.
-- The dive sheet's conditions take currents from NOAA `nesdisSSH1day`, whose newest day was
-  28 Sep 2026 when checked on 2026-12-01: dives after early October get no current. Move it to
-  the Copernicus currents (ADR 0045), which the app can now read.
 
 ## Next
 

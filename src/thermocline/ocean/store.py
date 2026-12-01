@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 import requests
 from flask import Flask
 
+from . import particles
 from .conditions import compute_conditions
 
 MEASUREMENTS = (
@@ -30,6 +31,28 @@ def http_session(app: Flask):
         session.headers["User-Agent"] = USER_AGENT
         app.extensions["ocean_session"] = session
     return session
+
+
+def copernicus_login(app: Flask) -> tuple[str, str] | None:
+    """The Copernicus Marine username and password from the config (``.env``), if both are set."""
+    user = app.config.get("COPERNICUSMARINE_SERVICE_USERNAME")
+    password = app.config.get("COPERNICUSMARINE_SERVICE_PASSWORD")
+    return (user, password) if user and password else None
+
+
+def copernicus_currents(app: Flask):
+    """Reads the Copernicus surface currents (the particles' field) for an area and hour with
+    the login in the config; None without one. ``OCEAN_CMEMS_OPEN`` replaces the toolbox."""
+    login = copernicus_login(app)
+    if login is None:
+        return None
+    opener = app.config.get("OCEAN_CMEMS_OPEN") or particles.open_cmems
+    user, password = login
+
+    def read(bbox, when):
+        return opener(particles.CURRENTS, bbox, when, username=user, password=password)
+
+    return read
 
 
 def request_delay(app: Flask) -> float:
@@ -94,5 +117,6 @@ def capture(app: Flask, conn: sqlite3.Connection, place: sqlite3.Row) -> dict:
     cond = compute_conditions(
         place["lat"], place["lon"], day,
         when=when, session=http_session(app), delay=request_delay(app),
+        copernicus_currents=copernicus_currents(app),
     )
     return save_snapshot(conn, place["id"], cond)
