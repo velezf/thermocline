@@ -335,6 +335,7 @@ def particle_layers(requested: date | None, *, today: date, currents: bool = Fal
                 "date": day.isoformat(),
                 "legend": {
                     "unit": "m/s",
+                    "quantity": "current_speed",  # shown in knots, as on the dive sheet
                     "min": 0,
                     "max": 2,
                     "colors": ["#e6f1fa", "#7fd4e8", "#3fd0c9", "#f6b94a", "#ff6b6b"],
@@ -362,6 +363,7 @@ def particle_layers(requested: date | None, *, today: date, currents: bool = Fal
             "date": day.isoformat(),
             "legend": {
                 "unit": "m/s",
+                "quantity": "wind_speed",  # knots for imperial units
                 "min": 0,
                 "max": 20,
                 "colors": ["#e6f1fa", "#7fd4e8", "#3fd0c9", "#f6b94a", "#ff6b6b"],

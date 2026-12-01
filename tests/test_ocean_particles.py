@@ -324,3 +324,12 @@ def test_current_particles_join_the_catalogue_only_with_a_login():
 def test_the_layer_catalogue_offers_currents_when_the_login_is_set(client, copernicus):
     ids = {lay["id"] for lay in client.get("/api/layers").get_json()}
     assert "current_particles" in ids
+
+
+def test_particle_legends_say_which_speed_they_show():
+    # the page shows currents in knots always and wind in knots for imperial units
+    from thermocline.ocean.layers import build_layers
+
+    layers = {lay["id"]: lay for lay in build_layers(None, today=date(2026, 12, 1), currents=True)}
+    assert layers["current_particles"]["legend"]["quantity"] == "current_speed"
+    assert layers["wind_particles"]["legend"]["quantity"] == "wind_speed"

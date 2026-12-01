@@ -66,3 +66,12 @@ test("legendLabels shows temperatures in °F for imperial units; a change in tem
   assert.deepEqual(L.legendLabels(sst, "metric"), { min: "0", max: "32 °C" });
   assert.deepEqual(L.legendLabels({ unit: "mg/m³", min: 0.01, max: 20, colors: [] }, "imperial"), { min: "0.01", max: "20 mg/m³" });
 });
+
+test("legendLabels: current speeds are always knots (as on the dive sheet); wind is knots for imperial", () => {
+  const current = { unit: "m/s", quantity: "current_speed", min: 0, max: 2, colors: [] };
+  const wind = { unit: "m/s", quantity: "wind_speed", min: 0, max: 20, colors: [] };
+  assert.deepEqual(L.legendLabels(current, "imperial"), { min: "0", max: "3.9 kn" });
+  assert.deepEqual(L.legendLabels(current, "metric"), { min: "0", max: "3.9 kn" });
+  assert.deepEqual(L.legendLabels(wind, "imperial"), { min: "0", max: "39 kn" });
+  assert.deepEqual(L.legendLabels(wind, "metric"), { min: "0", max: "20 m/s" });
+});

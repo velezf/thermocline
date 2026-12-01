@@ -70,6 +70,7 @@ ADR 0043).
 | Current particles from Copernicus Marine (ADR 0045) | `feat/current-particles` | `thermocline.ocean`, `.web` |
 | Current particles stay on water (ADR 0046) | `fix/particles-to-the-coast` | `thermocline.ocean`, `.web` |
 | No black band on the Ocean map near zoom 10 (World Topo from map zoom 10) | `fix/ocean-black-band` | `thermocline.web`, `.logbook` |
+| Particle legends in knots (currents always, wind for imperial) | `feat/knots-legends` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
