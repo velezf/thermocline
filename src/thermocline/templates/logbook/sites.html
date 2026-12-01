@@ -27,8 +27,25 @@
       <span class="batch-count" id="area-count"></span>
       <input name="area" list="area-names" placeholder="Area, e.g. Key Largo" aria-label="Area" autocomplete="off" required>
       <button type="submit" class="btn">Set area</button>
+      <button type="button" class="btn" id="site-edit-open" title="Edit the selected site">Edit</button>
       <button type="button" class="btn btn-quiet" id="area-clear">Clear</button>
       <span class="batch-status" id="area-status" role="status"></span>
+    </form>
+    <form class="batch-form site-form no-print" id="site-form" hidden>
+      <p class="batch-note"><span id="site-form-title"></span> To move it, use <a id="site-form-map" href="/">the map</a>.</p>
+      <div class="batch-grid">
+        <label class="wide">Name <input name="name" type="text" autocomplete="off" required></label>
+        <label>Kind <select name="kind" id="site-kind"></select></label>
+        <label>Area <input name="area" type="text" list="area-names" autocomplete="off"></label>
+        <label>Country <input name="country" type="text" autocomplete="off"></label>
+        <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
+        <label class="wide check"><input name="wishlist" type="checkbox"> On my wishlist</label>
+      </div>
+      <p class="batch-status" id="site-status" role="status"></p>
+      <div class="batch-actions">
+        <button type="submit" class="btn" id="site-save">Save</button>
+        <button type="button" class="btn btn-quiet" id="site-cancel">Cancel</button>
+      </div>
     </form>
     <datalist id="area-names">{% for a in area_data %}<option value="{{ a.area }}"></option>{% endfor %}</datalist>
 
@@ -64,6 +81,7 @@
   <p class="toast no-print" id="toast" role="status" hidden></p>
 </div>
 <script type="application/json" id="area-data">{{ area_data|tojson }}</script>
+<script type="application/json" id="site-data">{{ site_data|tojson }}</script>
 {% endblock %}
 
 {% block scripts %}

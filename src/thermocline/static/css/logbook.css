@@ -405,6 +405,10 @@
 .batch-grid label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; letter-spacing: .03em; color: var(--lb-faint); }
 .batch-grid label.wide { grid-column: span 3; }
 .batch-grid input { font: inherit; font-size: .95rem; padding: 5px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); }
+/* the sites page's Edit form (ADR 0039) */
+.site-form select, .site-form textarea { font: inherit; font-size: .95rem; padding: 5px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); }
+.site-form textarea { resize: vertical; }
+.site-form label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: .9rem; }
 .batch-status { min-height: 1.2em; margin: 8px 0 4px; font-size: .85rem; }
 .batch-actions { display: flex; gap: 8px; }
 

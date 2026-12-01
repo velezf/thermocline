@@ -1,9 +1,10 @@
 // The sites page (/sites): sites grouped Country > Area > Site (ADR 0033). Select sites
-// (shift-click for a range) and Set area; click an area's name to rename it for all its
-// sites; Fill in missing areas (POST /api/sites/fill-areas).
+// (shift-click for a range) and Set area, or Edit one of them (ADR 0039); click an area's
+// name to rename it for all its sites; Fill in missing areas (POST /api/sites/fill-areas).
 import { getUnits } from "../units.js";
 import { api, applyUnits, editInPlace, readJson, toast } from "./common.js";
-import { areaRequest } from "./areas.js";
+import { areaRequest, siteEditRequest, siteToEdit } from "./areas.js";
+import { SITE_KINDS } from "../map/format.js";
 import { rangeSelect } from "./list.js";
 
 const units = await getUnits();
@@ -11,6 +12,7 @@ applyUnits(document, units);
 
 const $ = (id) => document.getElementById(id);
 const areas = readJson("area-data") ?? [];
+const sites = readJson("site-data") ?? [];
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // --- select sites, then Set area
@@ -28,6 +30,13 @@ function render() {
   if (!bar) return;
   bar.hidden = picked.size === 0;
   $("area-count").textContent = `${plural(picked.size, "site")} selected`;
+  const one = siteToEdit([...picked], sites);
+  const editBtn = $("site-edit-open");
+  editBtn.disabled = !one;
+  editBtn.title = one ? `Edit ${one.name}` : "Select one site to edit it";
+  // the form follows the selection: it closes once its site is no longer the only one picked
+  const form = $("site-form");
+  if (!form.hidden && (!one || String(one.id) !== form.dataset.id)) form.hidden = true;
 }
 
 for (const b of boxes) {
@@ -56,6 +65,49 @@ if (bar) {
     try {
       const r = await api("POST", "/api/sites/area", body);
       status.textContent = `${plural(r.updated, "site")} now in ${body.area}.`;
+      setTimeout(() => location.reload(), 400);
+    } catch (err) {
+      status.textContent = `Not saved: ${err.message}`;
+    }
+  });
+}
+
+// --- Edit one selected site: name, kind, area, country, notes, wishlist (PATCH /api/sites/<id>)
+const siteForm = $("site-form");
+if (siteForm) {
+  const f = siteForm.elements;
+  $("site-kind").replaceChildren(...SITE_KINDS.map((k) => Object.assign(document.createElement("option"), { value: k, textContent: k })));
+  $("site-edit-open").addEventListener("click", () => {
+    const site = siteToEdit([...picked], sites);
+    if (!site) return;
+    siteForm.dataset.id = String(site.id);
+    $("site-form-title").textContent = `Editing ${site.name}.`;
+    $("site-form-map").href = `/?site=${site.id}&lat=${site.lat}&lon=${site.lon}`;
+    f.name.value = site.name;
+    f.kind.value = site.kind;
+    f.area.value = site.area;
+    f.country.value = site.country;
+    f.notes.value = site.notes;
+    f.wishlist.checked = site.wishlist;
+    $("site-status").textContent = "";
+    siteForm.hidden = false;
+    f.name.focus();
+  });
+  $("site-cancel").addEventListener("click", () => { siteForm.hidden = true; });
+  siteForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const status = $("site-status");
+    const site = sites.find((s) => String(s.id) === siteForm.dataset.id);
+    const c = siteEditRequest(site, {
+      name: f.name.value, kind: f.kind.value, area: f.area.value, country: f.country.value,
+      notes: f.notes.value, wishlist: f.wishlist.checked,
+    }, areas);
+    if (!c.ok) { status.textContent = c.error; return; }
+    if (!Object.keys(c.patch).length) { siteForm.hidden = true; return; }
+    status.textContent = "Saving…";
+    try {
+      await api("PATCH", `/api/sites/${site.id}`, c.patch);
+      status.textContent = "Saved.";
       setTimeout(() => location.reload(), 400);
     } catch (err) {
       status.textContent = `Not saved: ${err.message}`;
