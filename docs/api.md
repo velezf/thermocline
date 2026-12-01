@@ -72,6 +72,9 @@ sheet's Change site / Place this dive and the logbook's "needs a site").
 `/logbook` once they are placed (the logbook's batch Change site). In every mode the picker lists
 existing sites to use, ranked: used by another dive that same day, within the trip window
 (3 days), most recently dived, then the rest (`siteSuggestions` in `static/js/map/placing.js`).
+GPS coordinates typed in the picker's search box (decimal degrees, degrees and minutes, or
+degrees, minutes and seconds) drop a new-site pin at exactly that point and are never sent to
+place search (`parseCoordinates` in `static/js/map/search.js`, ADR 0040).
 
 ## Ocean layers and conditions — owner `thermocline.ocean`
 

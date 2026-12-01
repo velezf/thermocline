@@ -46,3 +46,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0037](0037-logbook-groups-trips-like-courses.md) | The logbook groups a trip's dives under a header, with its courses inside | accepted |
 | [0038](0038-satellite-clarity-over-current-imagery.md) | Satellite lays Esri's Clarity imagery over current imagery; missing tiles are 404s | accepted |
 | [0039](0039-edit-a-site-on-the-sites-page.md) | Edit a site from the sites page, one site at a time | accepted |
+| [0040](0040-inbox-search-takes-gps-coordinates.md) | The Inbox search takes GPS coordinates and drops a new-site pin there | accepted |
