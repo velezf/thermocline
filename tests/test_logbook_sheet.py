@@ -250,14 +250,14 @@ def test_tag_counts_ties_by_name_and_a_dive_counts_once():
     assert sheet.tag_counts([]) == []
 
 
-def test_course_runs_groups_consecutive_dives_of_one_course():
+def test_group_runs_groups_consecutive_dives_of_one_trip_or_course():
     order = [10, 9, 8, 7, 6, 5]
     course_of = {9: 1, 8: 1, 6: 1, 5: 2}
-    assert sheet.course_runs(order, course_of) == [
+    assert sheet.group_runs(order, course_of) == [
         (None, [10]), (1, [9, 8]), (None, [7]), (1, [6]), (2, [5]),
     ]
-    assert sheet.course_runs([], {}) == []
-    assert sheet.course_runs([3, 2], {}) == [(None, [3, 2])]
+    assert sheet.group_runs([], {}) == []
+    assert sheet.group_runs([3, 2], {}) == [(None, [3, 2])]
 
 
 # ---------------------------------------------------------------- site areas

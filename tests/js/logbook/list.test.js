@@ -51,3 +51,21 @@ test("rangeSelect: shift-click selects everything between the anchor and the row
 test("batchSiteHref opens the picker on exactly the selected dives", () => {
   assert.equal(batchSiteHref([37, 33]), "/inbox?dives=37,33");
 });
+
+// --- Add to trip on the logbook list ---
+import * as list from "../../../src/thermocline/static/js/logbook/list.js";
+
+test("tripRequest: adding to an existing trip keeps its dives and adds the selected ones", () => {
+  const trips = [{ id: 3, name: "Bonaire 2025", dive_ids: [10, 11] }];
+  assert.deepEqual(list.tripRequest({ trip: "3" }, [12, 11], trips), {
+    method: "PATCH", url: "/api/trips/3", body: { dive_ids: [10, 11, 12] },
+  });
+});
+
+test("tripRequest: a new trip is made with the selected dives; it needs a name", () => {
+  assert.deepEqual(list.tripRequest({ trip: "new", name: " Bonaire 2025 " }, [12, 11], []), {
+    method: "POST", url: "/api/trips", body: { name: "Bonaire 2025", dive_ids: [12, 11] },
+  });
+  assert.throws(() => list.tripRequest({ trip: "new", name: "  " }, [1], []), /name/i);
+  assert.throws(() => list.tripRequest({ trip: "99" }, [1], []), /trip/i);
+});

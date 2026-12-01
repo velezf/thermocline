@@ -263,19 +263,19 @@ def tag_counts(tags_per_dive) -> list[dict]:
 # ---------------------------------------------------------------- courses
 
 
-def course_runs(order, course_of: dict) -> list[tuple]:
-    """Split dive ids (in list order) into runs: ``[(course_id or None, [dive ids])]``.
+def group_runs(order, group_of: dict) -> list[tuple]:
+    """Split dive ids (in list order) into runs: ``[(group id or None, [dive ids])]``.
 
-    Consecutive dives of one course form a run (one header on the logbook list); dives in
-    no course are runs of ``None``.
+    ``group_of`` maps a dive id to its trip or course. Consecutive dives of one group form a
+    run (one header on the logbook list); dives in no group are runs of ``None``.
     """
     runs: list[tuple] = []
     for dive_id in order:
-        course = course_of.get(dive_id)
-        if runs and runs[-1][0] == course:
+        group = group_of.get(dive_id)
+        if runs and runs[-1][0] == group:
             runs[-1][1].append(dive_id)
         else:
-            runs.append((course, [dive_id]))
+            runs.append((group, [dive_id]))
     return runs
 
 

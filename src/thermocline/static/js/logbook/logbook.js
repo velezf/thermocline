@@ -1,9 +1,9 @@
 // The logbook list (/logbook): units, the filter box and tag filter, totals over the
-// visible rows, course header rows, and batch actions on selected dives.
+// visible rows, trip and course header rows, and batch actions on selected dives.
 import { getUnits, unitLabel } from "../units.js";
 import { api, applyUnits, readJson } from "./common.js";
 import { display, normalizeTags } from "./edit.js";
-import { batchChanges, batchSiteHref, courseRequest, hm, rangeSelect, rowVisible, totals } from "./list.js";
+import { batchChanges, batchSiteHref, courseRequest, hm, rangeSelect, rowVisible, totals, tripRequest } from "./list.js";
 import { COURSES } from "./padi.js";
 import { tagSuggestions } from "./tags.js";
 
@@ -16,6 +16,7 @@ const count = document.getElementById("filter-count");
 const tagBox = document.getElementById("tag-filter");
 const yourTags = readJson("tag-data") ?? [];
 const courses = readJson("course-data") ?? [];
+const trips = readJson("trip-data") ?? [];
 
 // A chip for a tag suggestion; `title` explains a PADI specialty.
 function suggestionChip({ tag, kind, course }, onPick) {
@@ -33,12 +34,14 @@ if (table) {
     tr,
     id: tr.dataset.id,
     run: tr.dataset.run ?? null,
+    tripRun: tr.dataset.tripRun ?? null,
     search: tr.dataset.search,
     tags: tr.dataset.tags,
     duration_s: tr.dataset.duration === "" ? null : Number(tr.dataset.duration),
     max_depth_m: tr.dataset.depth === "" ? null : Number(tr.dataset.depth),
   }));
   const courseRows = [...table.tBodies[0].querySelectorAll("tr.course-row")];
+  const tripRows = [...table.tBodies[0].querySelectorAll("tr.trip-row")];
   const out = (name) => document.querySelector(`[data-total="${name}"]`);
   let tag = new URL(location.href).searchParams.get("tag") ?? "";
 
@@ -62,8 +65,10 @@ if (table) {
       r.tr.hidden = !show;
       return show;
     });
-    // a course header shows while any of its dives does
-    for (const cr of courseRows) cr.hidden = !rows.some((r) => r.run === cr.dataset.run && !r.tr.hidden);
+    // a trip or course header shows while any of its dives does
+    const anyShown = (key, value) => rows.some((r) => r[key] === value && !r.tr.hidden);
+    for (const h of courseRows) h.hidden = !anyShown("run", h.dataset.run);
+    for (const h of tripRows) h.hidden = !anyShown("tripRun", h.dataset.tripRun);
     renderTagFilter();
     batch?.dropHidden();
     const t = totals(visible);
@@ -105,7 +110,8 @@ if (table) {
 }
 
 // Batch edit: pick rows (shift-click for a range), then Change site (the picker on exactly
-// those dives) or Edit details (POST /api/dives/edit-bulk; blank fields keep each dive's).
+// those dives), Edit details (POST /api/dives/edit-bulk; blank fields keep each dive's), Add
+// to trip or Add to course. One form is open at a time.
 function setupBatch(rows) {
   const $ = (id) => document.getElementById(id);
   const bar = $("batch-bar");
@@ -126,7 +132,7 @@ function setupBatch(rows) {
     const n = picked.size;
     const ids = shown().filter((id) => picked.has(id));
     bar.hidden = n === 0;
-    if (!n) { form.hidden = true; $("course-form").hidden = true; }
+    if (!n) for (const f of forms) f.hidden = true;
     $("batch-count").textContent = `${n} dive${n === 1 ? "" : "s"} selected`;
     $("batch-site").href = batchSiteHref(ids);
     $("batch-save").textContent = `Save to ${n} dive${n === 1 ? "" : "s"}`;
@@ -149,7 +155,8 @@ function setupBatch(rows) {
     render();
   });
   $("batch-clear").addEventListener("click", () => { picked.clear(); render(); });
-  const courseForm = $("course-form");
+  const forms = [form, $("trip-form"), $("course-form")];
+  const openOnly = (f) => { for (const x of forms) x.hidden = x !== f; };
   const tagsInput = form.elements.tags;
   const suggestBox = $("batch-tag-suggestions");
   function renderSuggestions() {
@@ -162,14 +169,22 @@ function setupBatch(rows) {
   }
   tagsInput.addEventListener("input", renderSuggestions);
   $("batch-edit-open").addEventListener("click", () => {
-    form.hidden = false;
-    courseForm.hidden = true;
+    openOnly(form);
     status.textContent = "";
     renderSuggestions();
     form.querySelector("input").focus();
   });
   $("batch-cancel").addEventListener("click", () => { form.hidden = true; form.reset(); });
-  setupCourseForm(courseForm, () => [...picked], () => { form.hidden = true; });
+  const selected = () => [...picked];
+  $("course-names").replaceChildren(...COURSES.map((name) => Object.assign(document.createElement("option"), { value: name })));
+  setupGroupForm({
+    kind: "course", groups: courses, newFields: ".new-course", selected, openOnly, request: courseRequest,
+    label: (c) => `${c.name}${c.agency ? ` (${c.agency})` : ""}`,
+  });
+  setupGroupForm({
+    kind: "trip", groups: trips, newFields: ".new-trip-name", selected, openOnly, request: tripRequest,
+    label: (tr) => tr.name,
+  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     let changes;
@@ -202,45 +217,46 @@ function setupBatch(rows) {
   };
 }
 
-// Add to course: an existing course gains the selected dives, or a new one is made with
-// them (POST/PATCH /api/courses). Grouping never merges dives (ADR 0030).
-function setupCourseForm(form, selected, onOpen) {
+// Add to trip / Add to course: an existing trip or course gains the selected dives, or a new
+// one is made with them (POST/PATCH /api/trips, /api/courses). Grouping never merges dives
+// (ADRs 0030, 0037). Element ids follow `kind`: batch-<kind>-open, <kind>-form, -choice, ...
+function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, label }) {
   const $ = (id) => document.getElementById(id);
-  const choice = $("course-choice");
-  const status = $("course-status");
-  $("course-names").replaceChildren(...COURSES.map((name) => Object.assign(document.createElement("option"), { value: name })));
+  const form = $(`${kind}-form`);
+  const choice = $(`${kind}-choice`);
+  const status = $(`${kind}-status`);
+  const dives = (n) => `${n} dive${n === 1 ? "" : "s"}`;
   choice.replaceChildren(
-    ...courses.map((c) => Object.assign(document.createElement("option"), {
-      value: String(c.id), textContent: `${c.name}${c.agency ? ` (${c.agency})` : ""} · ${c.dive_ids.length} dive${c.dive_ids.length === 1 ? "" : "s"}`,
+    ...groups.map((g) => Object.assign(document.createElement("option"), {
+      value: String(g.id), textContent: `${label(g)} · ${dives(g.dive_ids.length)}`,
     })),
-    Object.assign(document.createElement("option"), { value: "new", textContent: "New course…" }),
+    Object.assign(document.createElement("option"), { value: "new", textContent: `New ${kind}…` }),
   );
-  choice.value = courses.length ? String(courses[0].id) : "new";
+  choice.value = groups.length ? String(groups[0].id) : "new";
   const showNew = () => {
-    for (const el of form.querySelectorAll(".new-course")) el.hidden = choice.value !== "new";
+    for (const el of form.querySelectorAll(newFields)) el.hidden = choice.value !== "new";
   };
   choice.addEventListener("change", showNew);
-  $("batch-course-open").addEventListener("click", () => {
-    onOpen();
-    form.hidden = false;
+  $(`batch-${kind}-open`).addEventListener("click", () => {
+    openOnly(form);
     status.textContent = "";
     showNew();
     (choice.value === "new" ? form.elements.name : choice).focus();
   });
-  $("course-cancel").addEventListener("click", () => { form.hidden = true; });
+  $(`${kind}-cancel`).addEventListener("click", () => { form.hidden = true; });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     let req;
     try {
-      req = courseRequest(Object.fromEntries(new FormData(form)), selected(), courses);
+      req = request(Object.fromEntries(new FormData(form)), selected(), groups);
     } catch (err) {
       status.textContent = err.message;
       return;
     }
     status.textContent = "Saving…";
     try {
-      const course = await api(req.method, req.url, req.body);
-      status.textContent = `${course.name}: ${course.dive_ids.length} dive${course.dive_ids.length === 1 ? "" : "s"}.`;
+      const g = await api(req.method, req.url, req.body);
+      status.textContent = `${g.name}: ${dives(g.dive_ids.length)}.`;
       setTimeout(() => location.reload(), 500);
     } catch (err) {
       status.textContent = `Could not save: ${err.message}`;
