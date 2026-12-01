@@ -6,8 +6,16 @@
 has a value: the latest run's forecast for now, as Windy shows. It is fetched at 1 degree
 (stride 2), 360 x 181 cells in one CSV request (~3.5 MB, ~10 s), and kept for the slot.
 
+``currents``: the E.U. Copernicus Marine Service's global ocean analysis and forecast
+(``cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i``, surface ``uo``/``vo``), 1/12 degree every 6
+hours and 10 days ahead, through the ``copernicusmarine`` toolbox with the account in ``.env``
+(ADR 0045). Its grid is too fine for the whole globe, so it is asked for the area in view,
+rounded out to whole degrees and at most ``MAX_SPAN_DEG`` across, thinned to ``MAX_CELLS``
+a side, and kept per step and area.
+
 A grid goes to the browser as JSON: its corner and spacing, the u and v ranges, and the
 values quantised to one byte each (u, v interleaved, south row first, west to east), base64.
+Byte 0 means no data (land under the currents); values use 1 to 255.
 """
 
 from __future__ import annotations
@@ -39,6 +47,8 @@ class FieldSource:
     start: date  # first day with data
     units: str
     source: str  # shown to the person
+    kind: str = "erddap"  # "erddap" (CSV over HTTP) or "cmems" (the copernicusmarine toolbox)
+    regional: bool = False  # asked for the area in view rather than the whole globe
 
 
 WIND = FieldSource(
@@ -54,8 +64,30 @@ WIND = FieldSource(
     units="m/s",
     source="NOAA GFS 10 m wind (PacIOOS ERDDAP, ncep_global)",
 )
-FIELDS = {WIND.id: WIND}
+CURRENTS = FieldSource(
+    id="currents",
+    server="",
+    dataset="cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i",
+    u="uo",
+    v="vo",
+    step_hours=6,
+    stride=1,
+    resolution=1 / 12,
+    start=date(2022, 6, 1),
+    units="m/s",
+    source="Copernicus Marine global ocean analysis and forecast, surface currents "
+    "(cmems_mod_glo_phy-cur_anfc_0.083deg_PT6H-i)",
+    kind="cmems",
+    regional=True,
+)
+FIELDS = {WIND.id: WIND, CURRENTS.id: CURRENTS}
 TIMEOUT_S = 90
+MAX_CELLS = 360  # grid cells a side sent to the browser
+MAX_SPAN_DEG = 40  # the widest area a regional field is asked for
+
+
+class RegionError(ValueError):
+    """The ``bbox`` for a regional field is missing or unusable."""
 
 
 @dataclass
@@ -90,8 +122,7 @@ def grid_url(src: FieldSource, when: datetime) -> str:
 
 
 def _num(text: str) -> float:
-    value = float(text)
-    return 0.0 if math.isnan(value) else value
+    return float(text)  # "NaN" stays NaN: no data
 
 
 def parse_csv(text: str) -> Grid:
@@ -110,16 +141,53 @@ def parse_csv(text: str) -> Grid:
     u, v = [], []
     for lat in lats:
         for lon in lons:
-            cu, cv = cells.get((lat, lon), (0.0, 0.0))
+            cu, cv = cells.get((lat, lon), (math.nan, math.nan))
             u.append(cu)
             v.append(cv)
     return Grid(time=when, lats=lats, lons=lons, u=u, v=v)
 
 
 def _quantise(values: list[float]) -> tuple[float, float, list[int]]:
-    low, high = min(values), max(values)
+    """Values to bytes 1..255 between their min and max; no data (NaN) to 0."""
+    valid = [x for x in values if not math.isnan(x)]
+    if not valid:
+        raise OceanDataError("no data in this area")
+    low, high = min(valid), max(valid)
     span = (high - low) or 1.0
-    return low, high, [round((x - low) / span * 255) for x in values]
+    return low, high, [0 if math.isnan(x) else 1 + round((x - low) / span * 254) for x in values]
+
+
+def thin(grid: Grid, max_cells: int) -> Grid:
+    """Every n-th row and column, so neither side is longer than ``max_cells``."""
+    n = math.ceil(max(len(grid.lats), len(grid.lons)) / max_cells)
+    if n <= 1:
+        return grid
+    rows = range(0, len(grid.lats), n)
+    cols = range(0, len(grid.lons), n)
+    width = len(grid.lons)
+    pick = [r * width + c for r in rows for c in cols]
+    return Grid(
+        time=grid.time,
+        lats=[grid.lats[r] for r in rows],
+        lons=[grid.lons[c] for c in cols],
+        u=[grid.u[i] for i in pick],
+        v=[grid.v[i] for i in pick],
+    )
+
+
+def parse_region(raw: str | None) -> tuple[float, float, float, float]:
+    """``w,s,e,n`` -> the area rounded out to whole degrees; ``RegionError`` if unusable."""
+    try:
+        w, s, e, n = (float(x) for x in (raw or "").split(","))
+    except ValueError:
+        raise RegionError("bbox must be w,s,e,n") from None
+    if not all(map(math.isfinite, (w, s, e, n))) or not (
+        -180 <= w < e <= 180 and -90 <= s < n <= 90
+    ):
+        raise RegionError("bbox must be w,s,e,n within -180..180 and -90..90")
+    if e - w > MAX_SPAN_DEG or n - s > MAX_SPAN_DEG:
+        raise RegionError(f"zoom in: the area can be at most {MAX_SPAN_DEG} degrees across")
+    return float(math.floor(w)), float(math.floor(s)), float(math.ceil(e)), float(math.ceil(n))
 
 
 def _spacing(xs: list[float]) -> float:
@@ -145,6 +213,47 @@ def encode(grid: Grid) -> dict:
     }
 
 
+def open_cmems(src: FieldSource, bbox, when: datetime, *, username: str, password: str) -> Grid:
+    """The surface u/v grid from Copernicus Marine for an area and step (needs the network)."""
+    import copernicusmarine
+    import numpy as np
+
+    w, s, e, n = bbox
+    stamp = when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    try:
+        ds = copernicusmarine.open_dataset(
+            dataset_id=src.dataset,
+            variables=[src.u, src.v],
+            minimum_longitude=w,
+            maximum_longitude=e,
+            minimum_latitude=s,
+            maximum_latitude=n,
+            minimum_depth=0,
+            maximum_depth=1,
+            start_datetime=stamp,
+            end_datetime=stamp,
+            username=username,
+            password=password,
+        )
+        u = ds[src.u].isel(time=0, depth=0).values
+        v = ds[src.v].isel(time=0, depth=0).values
+        lats = [float(x) for x in ds["latitude"].values]
+        lons = [float(x) for x in ds["longitude"].values]
+        valid = np.datetime_as_string(ds["time"].values[0], unit="s") + "Z"
+    except Exception as exc:  # the toolbox raises its own types; never echo the password
+        message = str(exc).replace(password, "***") if password else str(exc)
+        raise FetchError(f"Copernicus Marine: {type(exc).__name__}: {message[:200]}") from exc
+    if lats and lats[0] > lats[-1]:  # south row first
+        lats, u, v = lats[::-1], u[::-1], v[::-1]
+    return Grid(
+        time=valid,
+        lats=lats,
+        lons=lons,
+        u=[float(x) for x in u.ravel()],
+        v=[float(x) for x in v.ravel()],
+    )
+
+
 def fetch_field(src: FieldSource, when: datetime, session) -> dict:
     url = grid_url(src, when)
     try:
@@ -163,33 +272,79 @@ def fetch_field(src: FieldSource, when: datetime, session) -> dict:
     }
 
 
+def fetch_regional(src: FieldSource, when: datetime, bbox, opener, *, username, password) -> dict:
+    grid = thin(opener(src, bbox, when, username=username, password=password), MAX_CELLS)
+    return {
+        "field": src.id,
+        "time": grid.time,
+        "source": src.source,
+        "units": src.units,
+        **encode(grid),
+    }
+
+
 class FieldCache:
-    """The latest fields, one per (field, time); a lock keeps two browsers from fetching twice."""
+    """The latest fields, one per (field, time, area); a lock per key keeps two browsers from
+    fetching the same field twice without making wind wait for currents."""
 
-    def __init__(self, keep: int = 8):
+    def __init__(self, keep: int = 24):
         self.keep = keep
-        self._items: dict[tuple[str, str], dict] = {}
-        self._lock = threading.Lock()
+        self._items: dict[tuple, dict] = {}
+        self._locks: dict[tuple, threading.Lock] = {}
+        self._guard = threading.Lock()
 
-    def get(self, src: FieldSource, when: datetime, session) -> dict:
-        key = (src.id, when.isoformat())
-        with self._lock:
+    def get(self, key: tuple, compute) -> dict:
+        with self._guard:
             if key in self._items:
                 return self._items[key]
-            payload = fetch_field(src, when, session)
-            self._items[key] = payload
-            while len(self._items) > self.keep:
-                self._items.pop(next(iter(self._items)))
+            lock = self._locks.setdefault(key, threading.Lock())
+        with lock:
+            with self._guard:
+                if key in self._items:
+                    return self._items[key]
+            payload = compute()
+            with self._guard:
+                self._items[key] = payload
+                self._locks.pop(key, None)
+                while len(self._items) > self.keep:
+                    self._items.pop(next(iter(self._items)))
             return payload
 
 
-def particle_layers(requested: date | None, *, today: date) -> list[dict]:
-    """The particle entries of ``GET /api/layers`` (docs/api.md) for a date."""
+def particle_layers(requested: date | None, *, today: date, currents: bool = False) -> list[dict]:
+    """The particle entries of ``GET /api/layers`` (docs/api.md) for a date; ``currents`` when
+    a Copernicus Marine login is set."""
     day = requested if requested is not None and requested < today else today
+    when = "" if day == today else f"?date={day.isoformat()}"
+    out = []
+    if currents and day >= CURRENTS.start:
+        out.append(
+            {
+                "id": "current_particles",
+                "name": "Current particles (Copernicus)",
+                "group": "Currents",
+                "type": "particles",
+                "field": "currents",
+                "url": "/api/particles/currents" + when,
+                "regional": True,
+                "speed": 6,  # pixels per animation frame per m/s
+                "attribution": "E.U. Copernicus Marine Service",
+                "opacity": 0.85,
+                "time": "6-hourly",
+                "date": day.isoformat(),
+                "legend": {
+                    "unit": "m/s",
+                    "min": 0,
+                    "max": 2,
+                    "colors": ["#e6f1fa", "#7fd4e8", "#3fd0c9", "#f6b94a", "#ff6b6b"],
+                },
+                "default_on": False,
+            }
+        )
     if day < WIND.start:
-        return []
-    url = "/api/particles/wind" + ("" if day == today else f"?date={day.isoformat()}")
-    return [
+        return out
+    url = "/api/particles/wind" + when
+    return out + [
         {
             "id": "wind_particles",
             "name": "Wind (GFS, 10 m)",
@@ -197,6 +352,7 @@ def particle_layers(requested: date | None, *, today: date) -> list[dict]:
             "type": "particles",
             "field": "wind",
             "url": url,
+            "regional": False,
             "speed": 0.35,  # pixels per animation frame per m/s
             "attribution": "NOAA GFS via PacIOOS",
             "opacity": 0.85,

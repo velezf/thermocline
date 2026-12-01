@@ -1,20 +1,21 @@
 // The particle layer: a canvas above the map (below markers and popups) that animates gridded
-// surface vectors from GET /api/particles/<field> (wind now; currents later), each particle
-// leaving a fading trail coloured by speed (ADR 0044). The maths is in particles.js.
+// surface vectors from GET /api/particles/<field> (wind, global; currents, for the area in
+// view), each particle leaving a fading trail coloured by speed (ADRs 0044, 0045). The maths is
+// in particles.js.
 import { api } from "./api.js";
-import { decodeField, particleCount, sampleField, speedColor, step, viewTransform } from "./particles.js";
+import { decodeField, particleCount, regionFor, sampleField, speedColor, step, viewTransform } from "./particles.js";
 
 const MAX_AGE = 100; // frames before a particle is reborn somewhere else
 const FADE = 0.95; // the share of the last frame's trails kept each frame
 const HALO = "rgba(5, 13, 24, 0.55)"; // a dark edge under each streak, so it shows on light maps too
 const REFRESH_MS = 30 * 60 * 1000; // ask again for "now" fields (the server caches per model step)
 
-export function createParticles(map, { onLoaded, onError } = {}) {
+export function createParticles(map, { onLoaded, onError, onNotice } = {}) {
   const canvas = document.createElement("canvas");
   canvas.className = "particles-canvas";
   map.getCanvasContainer().insertBefore(canvas, map.getCanvas().nextSibling);
   const ctx = canvas.getContext("2d");
-  const active = new Map(); // layer id -> {layer, url, field, opacity, particles}
+  const active = new Map(); // layer id -> {layer, requested, region, field, opacity, particles}
   let size = { w: 0, h: 0 };
   let view = null;
   let moving = false;
@@ -98,41 +99,67 @@ export function createParticles(map, { onLoaded, onError } = {}) {
     requestAnimationFrame(tick);
   }
 
+  const viewBox = () => {
+    const b = map.getBounds();
+    return { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+  };
+  const covers = (bbox, v) => bbox && v.west >= bbox[0] && v.south >= bbox[1] && v.east <= bbox[2] && v.north <= bbox[3];
+
   async function fetchField(a) {
-    const url = a.url;
+    const url = a.requested;
     const r = await api.get(url);
-    if (active.get(a.layer.id) !== a || a.url !== url) return; // switched off or moved on meanwhile
+    if (active.get(a.layer.id) !== a || a.requested !== url) return; // switched off or moved on meanwhile
     if (!r.ok || !r.data?.data) { onError?.(a.layer, r); return; }
     a.field = decodeField(r.data);
+    onNotice?.(a.layer, null);
     onLoaded?.(a.layer, r.data);
   }
 
+  // Ask for the field this layer needs now: the whole field, or (regional) the area in view.
+  function sync(a, { force = false } = {}) {
+    let url = a.layer.url;
+    if (a.layer.regional) {
+      const v = viewBox();
+      if (!force && a.field && covers(a.region, v)) return;
+      const { bbox, tooWide } = regionFor(v);
+      if (tooWide) { a.field = null; a.region = null; a.requested = null; onNotice?.(a.layer, "zoom in to see them"); return; }
+      a.region = bbox;
+      url = `${url}${url.includes("?") ? "&" : "?"}bbox=${bbox.join(",")}`;
+      if (!a.field || url !== a.requested) onNotice?.(a.layer, "loading…");
+    }
+    if (!force && url === a.requested) return;
+    a.requested = url;
+    fetchField(a);
+  }
+
   map.on("movestart", () => { moving = true; clear(); });
-  map.on("moveend", () => { moving = false; reseed(); });
+  map.on("moveend", () => {
+    moving = false;
+    reseed();
+    for (const a of active.values()) if (a.layer.regional) sync(a);
+  });
   map.on("resize", resize);
   resize();
   setInterval(() => {
-    for (const a of active.values()) if (!a.url.includes("date=")) fetchField(a);
+    for (const a of active.values()) if (a.requested && !a.layer.url.includes("date=")) sync(a, { force: true });
   }, REFRESH_MS);
 
   return {
     // Show or hide a particle layer from GET /api/layers with its {on, opacity} state.
     update(layer, state) {
-      if (!state?.on) { active.delete(layer.id); return; }
+      if (!state?.on) { active.delete(layer.id); onNotice?.(layer, null); return; }
       let a = active.get(layer.id);
       if (!a) {
-        a = { layer, url: null, field: null, opacity: state.opacity, particles: [] };
+        a = { layer, requested: null, region: null, field: null, opacity: state.opacity, particles: [] };
         active.set(layer.id, a);
         reseed();
         start();
       }
+      const moved = a.layer.url !== layer.url; // another date on the time bar
       a.layer = layer;
       a.opacity = state.opacity;
-      if (a.url !== layer.url) {
-        a.url = layer.url;
-        a.field = null;
-        fetchField(a);
-      }
+      if (moved) { a.field = null; a.region = null; }
+      sync(a);
     },
     remove(id) { active.delete(id); },
   };

@@ -58,6 +58,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         AISSTREAM_API_KEY=os.environ.get("AISSTREAM_API_KEY") or None,
         # TheDiveAPI's dive sites through RapidAPI (POI source "thediveapi", ADR 0041).
         RAPIDAPI_KEY=os.environ.get("RAPIDAPI_KEY") or None,
+        # Copernicus Marine account for current particles (ADR 0045); the toolbox's own names.
+        COPERNICUSMARINE_SERVICE_USERNAME=os.environ.get("COPERNICUSMARINE_SERVICE_USERNAME")
+        or None,
+        COPERNICUSMARINE_SERVICE_PASSWORD=os.environ.get("COPERNICUSMARINE_SERVICE_PASSWORD")
+        or None,
         # Network calls to ocean/POI/AIS services; tests turn this off.
         NETWORK_ENABLED=True,
     )
