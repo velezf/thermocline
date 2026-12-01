@@ -1,8 +1,11 @@
-// "Ocean" layer group (GET /api/layers?date=) and the time bar that drives its date.
+// "Ocean" layer group (GET /api/layers?date=) and the time bar that drives its date. Raster
+// layers are map sources; "particles" layers (wind) animate on the particle canvas (ADR 0044).
 import { api } from "./api.js";
 import { addDays, clampDay, daysBetween, formatDay, isoDate } from "./dates.js";
 import { anyTimed, groupLayers, layerId, layerSpec, legendGradient, legendLabels, reconcileState, sourceSpec } from "./layers.js";
 import { rasterAnchor } from "./layerorder.js";
+import { createParticles } from "./particlelayer.js";
+import { fieldTimeLabel } from "./particles.js";
 import { el, storage, store } from "./ui.js";
 import { debounce } from "./util.js";
 
@@ -11,17 +14,29 @@ export function createOcean(map, { section, list, timeBar, notes }) {
   let layers = [];
   let date = null; // null = latest available
   let onDate = null;
+  const times = {}; // particle layer id -> the valid time of the field on show
+  const particles = createParticles(map, {
+    onLoaded: (layer, field) => {
+      times[layer.id] = field.time;
+      const stamp = list.querySelector(`[data-stamp="${layer.id}"]`);
+      if (stamp) stamp.textContent = fieldTimeLabel(field.time);
+      notes.set(`particles-${layer.id}`, null);
+    },
+    onError: (layer, r) => notes.set(`particles-${layer.id}`,
+      `${layer.name}: ${r.status === 503 ? "offline (network disabled)" : r.error || "unavailable"}.`),
+  });
 
   function apply(next) {
     const keep = new Set(next.map((l) => l.id));
     for (const old of layers) {
-      if (!keep.has(old.id)) {
-        if (map.getLayer(layerId(old.id))) map.removeLayer(layerId(old.id));
-        if (map.getSource(layerId(old.id))) map.removeSource(layerId(old.id));
-      }
+      if (keep.has(old.id)) continue;
+      if (old.type === "particles") { particles.remove(old.id); continue; }
+      if (map.getLayer(layerId(old.id))) map.removeLayer(layerId(old.id));
+      if (map.getSource(layerId(old.id))) map.removeSource(layerId(old.id));
     }
     state = reconcileState(state, next);
     for (const layer of next) {
+      if (layer.type === "particles") { particles.update(layer, state[layer.id]); continue; }
       const id = layerId(layer.id);
       const src = map.getSource(id);
       if (src && typeof src.setTiles === "function") src.setTiles(layer.tiles);
@@ -35,6 +50,8 @@ export function createOcean(map, { section, list, timeBar, notes }) {
   function setLayerState(id, patch) {
     state[id] = { ...state[id], ...patch };
     store("ocean", state);
+    const layer = layers.find((l) => l.id === id);
+    if (layer?.type === "particles") { particles.update(layer, state[id]); return; }
     const lid = layerId(id);
     if (!map.getLayer(lid)) return;
     map.setLayoutProperty(lid, "visibility", state[id].on ? "visible" : "none");
@@ -58,7 +75,9 @@ export function createOcean(map, { section, list, timeBar, notes }) {
               opacity.disabled = !e.target.checked;
             } }),
             el("span", { class: "name" }, layer.name),
-            layer.date && layer.time ? el("span", { class: "stamp" }, layer.date) : null),
+            layer.type === "particles"
+              ? el("span", { class: "stamp", dataset: { stamp: layer.id } }, times[layer.id] ? fieldTimeLabel(times[layer.id]) : layer.date)
+              : layer.date && layer.time ? el("span", { class: "stamp" }, layer.date) : null),
           opacity,
           legend ? el("div", { class: "legend" },
             el("span", { class: "ramp", style: `background:${legend}` }),
@@ -139,5 +158,7 @@ export function createOcean(map, { section, list, timeBar, notes }) {
       syncTimeBar();
     },
     onDateChange(fn) { onDate = fn; },
+    // The ids of the layers that are on (for Open in Windy).
+    onIds: () => layers.filter((l) => state[l.id]?.on).map((l) => l.id),
   };
 }

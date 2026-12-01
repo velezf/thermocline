@@ -183,6 +183,8 @@ def layer_date(spec: dict, requested: date | None, today: date) -> date | None:
 
 def build_layers(requested: date | None, *, today: date) -> list[dict]:
     """``[Layer]`` (docs/api.md) for a date, leaving out layers with no data then."""
+    from .particles import particle_layers  # the animated fields (ADR 0044)
+
     out = []
     for spec in LAYERS:
         day = layer_date(spec, requested, today)
@@ -206,4 +208,4 @@ def build_layers(requested: date | None, *, today: date) -> list[dict]:
                 "default_on": spec["default_on"],
             }
         )
-    return out
+    return out + particle_layers(requested, today=today)

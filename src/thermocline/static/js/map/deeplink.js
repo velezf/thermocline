@@ -15,3 +15,24 @@ export function parseDeepLink(search) {
   if (siteId == null && center == null) return null;
   return { siteId, center, zoom: DEEP_LINK_ZOOM };
 }
+
+// --- Open in Windy: https://www.windy.com/?[overlay,]lat,lon,zoom (checked live 2026-12-01:
+// no overlay is wind, "currents" and "sst" open those). Windy's zoom is one more than MapLibre's
+// for the same scale.
+const wrapLon = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
+
+export function windyUrl({ lat, lon, zoom }, overlay = null) {
+  const z = Math.max(3, Math.min(17, Math.round(zoom + 1)));
+  const at = `${lat.toFixed(3)},${wrapLon(lon).toFixed(3)},${z}`;
+  return `https://www.windy.com/?${overlay ? `${overlay},` : ""}${at}`;
+}
+
+// The Windy overlay for the layers that are on: wind particles show Windy's wind (its
+// default), else currents, else sea temperature.
+export function windyOverlay(onIds) {
+  const on = new Set(onIds);
+  if (on.has("wind_particles")) return null;
+  if (on.has("currents") || on.has("currents_arrows")) return "currents";
+  if (on.has("sst") || on.has("sst_anomaly")) return "sst";
+  return null;
+}

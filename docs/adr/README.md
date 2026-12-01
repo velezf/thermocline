@@ -50,3 +50,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0041](0041-find-dive-spots-and-thediveapi.md) | "Find dive spots here" in the Inbox, with TheDiveAPI as a keyed fourth POI source | accepted |
 | [0042](0042-ship-status-pill-and-find-spots-on-the-map.md) | The map shows whether ship tracking works, and finds dive spots with TheDiveAPI's budget in view | accepted |
 | [0043](0043-world-dive-centres-as-a-fifth-poi-source.md) | World Dive Centres is a fifth POI source, one request per press | accepted |
+| [0044](0044-wind-particles-and-open-in-windy.md) | Wind particles from NOAA GFS on our own map, and an Open in Windy link | accepted |

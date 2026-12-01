@@ -2,7 +2,7 @@
 import { getUnits, fmt } from "../units.js";
 import { api } from "./api.js";
 import { dayOf, formatDay, formatTime } from "./dates.js";
-import { parseDeepLink } from "./deeplink.js";
+import { parseDeepLink, windyOverlay, windyUrl } from "./deeplink.js";
 import { coords, diveStats, diveTitle, POI_KINDS, poiCanBeASite, poiKindLabel, poiKindToSiteKind, SITE_KINDS } from "./format.js";
 import { geojsonBbox, padBbox } from "./geo.js";
 import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, savedView, saveViewOnMove, WORLD_VIEW } from "./mapcore.js";
@@ -56,8 +56,22 @@ onReady(map, () => {
   });
   pois.load();
   loadBadge();
+  setupWindyLink(ocean);
   window.thermocline = { map, sites, pois, ocean, panel }; // handy from the console
 });
+
+// --- Open in Windy: the same place and zoom on windy.com, with its matching layer ---
+function setupWindyLink(ocean) {
+  const windy = $("#open-windy");
+  const update = () => {
+    const c = map.getCenter();
+    windy.href = windyUrl({ lat: c.lat, lon: c.lng, zoom: map.getZoom() }, windyOverlay(ocean.onIds()));
+  };
+  map.on("moveend", update);
+  windy.addEventListener("click", update); // runs before the browser follows the link
+  windy.hidden = false;
+  update();
+}
 
 // --- Reef zones (Allen Coral Atlas) ---
 function setupReefs() {

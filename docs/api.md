@@ -64,7 +64,8 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 `GET /` map (the home screen; its site panel edits, moves and deletes a site, and "+ Add a site"
 drops a new one; a "Reefs" group toggles Allen Coral Atlas reef zones, ADR 0028; the Places
 group has **Find dive spots here**, and a pill at the top right shows whether ship tracking
-works, ADR 0042; each Layers section collapses from its heading, remembered per browser),
+works, ADR 0042, beside a "Windy ↗" link that opens windy.com at the same place with the matching
+layer, ADR 0044; each Layers section collapses from its heading, remembered per browser),
 `GET /inbox`
 site inbox and picker (reef zones always on). Deep link:
 `/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
@@ -83,7 +84,8 @@ place search (`parseCoordinates` in `static/js/map/search.js`, ADR 0040).
 
 | Route / command | Shape |
 |---|---|
-| `GET /api/layers?date=YYYY-MM-DD` | → `[Layer]` for that date (default: latest available). `Layer` = `{id, name, group, type: "raster", tiles: [url template], tileSize, minzoom, maxzoom, attribution, opacity, time: "daily"|"6-hourly"|null, date, legend: {unit, min, max, colors: [..]} | null, default_on}` |
+| `GET /api/layers?date=YYYY-MM-DD` | → `[Layer]` for that date (default: latest available). A raster `Layer` = `{id, name, group, type: "raster", tiles: [url template], tileSize, minzoom, maxzoom, attribution, opacity, time: "daily"|"6-hourly"|null, date, legend: {unit, min, max, colors: [..]} | null, default_on}`. A particle `Layer` = `{id, name, group, type: "particles", field, url (its field, below), speed (pixels per frame per unit), attribution, opacity, time: "3-hourly", date, legend, default_on}` (ADR 0044). |
+| `GET /api/particles/<field>?date=YYYY-MM-DD` | → `{field, time, source, units, width, height, lon0, lat0, dlon, dlat, uMin, uMax, vMin, vMax, data}`: a vector grid for the map's particles, `data` = base64 bytes (u, v interleaved, south row first, west to east, each scaled 0–255 between its min and max). `wind`: NOAA GFS 10 m wind from PacIOOS ERDDAP at 1°, the 3-hour step at or before now, or noon UTC on a past `date`; cached per step. 404 unknown field, 400 bad date, 503 network disabled, 502 `{error}` when the service fails. |
 | `GET /api/conditions?lat=&lon=&date=YYYY-MM-DD` | → `Conditions` computed now, not stored. |
 | `POST /api/dives/<id>/conditions` | Captures and stores the snapshot for the dive's site and date → `Conditions` (201), replacing any stored snapshot (calling it is the explicit re-capture). 409 if the dive has no site. |
 | `GET /api/dives/<id>/conditions` | → stored `Conditions` or 404. |
