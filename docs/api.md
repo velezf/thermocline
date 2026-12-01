@@ -64,7 +64,8 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 `GET /` map (the home screen; its site panel edits, moves and deletes a site, and "+ Add a site"
 drops a new one; a "Reefs" group toggles Allen Coral Atlas reef zones, ADR 0028; the Places
 group has **Find dive spots here**, and a pill at the top right shows whether ship tracking
-works, ADR 0042), `GET /inbox`
+works, ADR 0042; each Layers section collapses from its heading, remembered per browser),
+`GET /inbox`
 site inbox and picker (reef zones always on). Deep link:
 `/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
 `/inbox?dive=<id>` opens the picker on that dive and that day's other dives at the same site
