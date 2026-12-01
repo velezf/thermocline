@@ -9,7 +9,7 @@ import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createReefZones } from "./reefs.js";
 import { buildNewSitePayload, focusDives, interpretSiteResponse, nextSelection, orderSelection, parseFocusList,
   siteSuggestions, splitSelection, toSummary } from "./placing.js";
-import { firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
+import { coordinateItem, firstResult, groupSearchResults, isSearchable, planSearch } from "./search.js";
 import { themeColors } from "./theme.js";
 import { createToast, el } from "./ui.js";
 import { debounce } from "./util.js";
@@ -480,7 +480,10 @@ async function runSearch(trigger = "input") {
   const placesReq = plan.places
     ? api.get("/api/geocode", { q })
     : Promise.resolve(sameQuery ? lastPlaces : { ok: false, status: 0, data: null, skipped: true });
-  const [places, pois] = await Promise.all([placesReq, api.get("/api/pois", { q })]);
+  // coordinates need no lookup: their one result is a pin at that point
+  const [places, pois] = coordinateItem(q)
+    ? [{ ok: true, data: null }, { ok: false, data: null }]
+    : await Promise.all([placesReq, api.get("/api/pois", { q })]);
   if (mine !== searchSeq) return true;
   if (plan.places) { lastPlaceQuery = q; lastPlaces = places; }
   const groups = groupSearchResults({
@@ -515,6 +518,11 @@ const flat = () => lastGroups.flatMap((g) => g.items);
 function choose(item) {
   resultsNode.hidden = true;
   searchInput.blur();
+  if (item.type === "coords") {
+    map.jumpTo({ center: [item.lon, item.lat], zoom: Math.max(map.getZoom(), 16) });
+    dropPin({ lng: item.lon, lat: item.lat });
+    return;
+  }
   if (item.type === "place") {
     if (Array.isArray(item.bbox) && item.bbox.length === 4) fitBbox(map, item.bbox.map(Number), { maxZoom: 13 });
     else map.flyTo({ center: [item.lon, item.lat], zoom: 12, duration: 1600 });
@@ -535,6 +543,9 @@ searchInput.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { resultsNode.hidden = true; searchInput.blur(); return; }
   if (e.key === "Enter") {
     e.preventDefault();
+    // coordinates: straight to the pin, even before the typing search has run
+    const coords = coordinateItem(searchInput.value);
+    if (coords) { choose(coords); return; }
     // First Enter on a query searches places too; the next Enter picks the highlighted result.
     if (planSearch({ trigger: "enter", q: searchInput.value, lastPlaceQuery }).places) {
       runSearch("enter");
