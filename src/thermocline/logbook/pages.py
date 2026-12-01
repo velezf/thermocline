@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import Counter
 
 from flask import Blueprint, abort, render_template
 
@@ -145,20 +146,34 @@ def logbook():
             deepest is None or d["max_depth_m"] > deepest["max_depth_m"]
         ):
             deepest = d
-    # consecutive dives of one course sit under one header row (ADR 0030)
+    # consecutive dives of one trip sit under one header row, and within it consecutive
+    # dives of one course under another (ADRs 0030, 0037)
     course_of = course_of_dives(db)
     courses = {c["id"]: c for c in all_courses(db)}
-    course_size: dict[int, int] = {}
-    for cid in course_of.values():
-        course_size[cid] = course_size.get(cid, 0) + 1
+    course_size = Counter(course_of.values())
+    trip_of = {d["id"]: d["trip_id"] for d in dives if d["trip_id"] is not None}
+    trips = {t["id"]: t for t in all_trips(db)}
+    trip_starts: dict[int, list[str]] = {}
+    for d in dives:
+        if d["trip_id"] is not None:
+            trip_starts.setdefault(d["trip_id"], []).append(d["start_local"])
     by_id = {d["id"]: d for d in dives}
     runs = [
         {
-            "course": courses[cid] if cid is not None else None,
-            "size": course_size.get(cid, 0),
-            "dives": [by_id[i] for i in ids],
+            "trip": trips[tid] if tid is not None else None,
+            "size": len(trip_starts.get(tid, [])),
+            "shown": len(trip_ids),
+            "range": sheet.date_range(trip_starts.get(tid, [])),
+            "courses": [
+                {
+                    "course": courses[cid] if cid is not None else None,
+                    "size": course_size.get(cid, 0),
+                    "dives": [by_id[i] for i in ids],
+                }
+                for cid, ids in sheet.group_runs(trip_ids, course_of)
+            ],
         }
-        for cid, ids in sheet.course_runs([d["id"] for d in dives], course_of)
+        for tid, trip_ids in sheet.group_runs([d["id"] for d in dives], trip_of)
     ]
     course_data = [
         {
@@ -169,6 +184,14 @@ def logbook():
         }
         for c in courses.values()
     ]
+    trip_data = [
+        {
+            "id": t["id"],
+            "name": t["name"],
+            "dive_ids": [d["id"] for d in reversed(dives) if d["trip_id"] == t["id"]],
+        }
+        for t in trips.values()
+    ]
     return render_template(
         "logbook/logbook.html",
         dives=dives,
@@ -176,6 +199,7 @@ def logbook():
         course_of=course_of,
         courses=courses,
         course_data=course_data,
+        trip_data=trip_data,
         your_tags=your_tags(db),
         total_s=sum(d["duration_s"] or 0 for d in dives),
         deepest=deepest,

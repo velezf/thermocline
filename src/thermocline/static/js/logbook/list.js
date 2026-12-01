@@ -86,3 +86,20 @@ export function courseRequest(form, picked, courses) {
     body: { dive_ids: [...new Set([...course.dive_ids, ...picked])] },
   };
 }
+
+// The trip form ({trip: id | "new", name}) + selected dive ids -> the request (docs/api.md,
+// /api/trips). An existing trip keeps its dives and gains the selected ones (writing
+// membership moves them off any other trip); a new one needs a name.
+export function tripRequest(form, picked, trips) {
+  if (form.trip === "new") {
+    const name = String(form.name ?? "").trim();
+    if (!name) throw new Error("Name the trip.");
+    return { method: "POST", url: "/api/trips", body: { name, dive_ids: [...picked] } };
+  }
+  const trip = trips.find((t) => String(t.id) === String(form.trip));
+  if (!trip) throw new Error("Choose a trip.");
+  return {
+    method: "PATCH", url: `/api/trips/${trip.id}`,
+    body: { dive_ids: [...new Set([...trip.dive_ids, ...picked])] },
+  };
+}

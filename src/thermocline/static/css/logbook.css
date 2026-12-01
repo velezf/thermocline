@@ -443,6 +443,20 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 .course-agency { font: 700 .62rem var(--font) !important; letter-spacing: .12em; text-transform: uppercase; color: var(--lb-faint); }
 .course-count { float: right; font: .8rem var(--font); color: var(--lb-faint); }
 .ledger-table tr.in-course td:first-child { box-shadow: inset 3px 0 0 var(--shallow); }
+
+/* trips: header rows on the logbook list, around any course headers inside them (ADR 0037) */
+.ledger-table tr.trip-row { cursor: default; }
+.ledger-table tr.trip-row:hover { background: none; }
+.ledger-table tr.trip-row td {
+  padding: 18px 8px 5px; border-bottom: 2px solid var(--ink);
+  font: 700 1.1rem var(--lb-serif);
+}
+.trip-row a { text-decoration: none; }
+.trip-dates { margin-left: 8px; font: .95rem var(--lb-hand); color: var(--lb-pen); }
+.trip-count { float: right; font: .8rem var(--font); color: var(--lb-faint); }
+.ledger-table tr.course-row[data-trip-run] td { padding-left: 18px; }
+.ledger-table tr[data-trip-run] td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+.ledger-table tr.in-course[data-trip-run] td:first-child { box-shadow: inset 3px 0 0 var(--ink), inset 6px 0 0 var(--shallow); }
 .card-title { font: italic 600 .95rem var(--lb-serif); }
 .card-tags { margin-top: 2px; }
 .course-facts { display: flex; gap: 28px; margin: 6px 0 0; }

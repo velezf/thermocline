@@ -19,7 +19,7 @@
 
     {% if dives %}
     <div class="filter-row no-print">
-      <input type="search" id="logbook-filter" placeholder="Filter by site, area, buddy, tag or course" aria-label="Filter dives" autocomplete="off">
+      <input type="search" id="logbook-filter" placeholder="Filter by site, area, buddy, tag, trip or course" aria-label="Filter dives" autocomplete="off">
       <span class="tag-filter" id="tag-filter" hidden></span>
       <span class="filter-count" id="filter-count" role="status"></span>
     </div>
@@ -27,6 +27,7 @@
       <span class="batch-count" id="batch-count"></span>
       <a class="btn" id="batch-site" href="/inbox">Change site</a>
       <button type="button" class="btn" id="batch-edit-open">Edit details</button>
+      <button type="button" class="btn" id="batch-trip-open">Add to trip</button>
       <button type="button" class="btn" id="batch-course-open">Add to course</button>
       <button type="button" class="btn btn-quiet" id="batch-clear">Clear</button>
     </div>
@@ -46,6 +47,18 @@
       <div class="batch-actions">
         <button type="submit" class="btn" id="batch-save">Save to selected dives</button>
         <button type="button" class="btn btn-quiet" id="batch-cancel">Cancel</button>
+      </div>
+    </form>
+    <form class="batch-form trip-form no-print" id="trip-form" hidden>
+      <p class="batch-note">Put the selected dives on a trip. A dive is on one trip, so this moves it off any other.</p>
+      <div class="batch-grid">
+        <label class="wide">Trip <select name="trip" id="trip-choice"></select></label>
+        <label class="wide new-trip-name">Name <input name="name" type="text" autocomplete="off" placeholder="Bonaire 2025"></label>
+      </div>
+      <p class="batch-status" id="trip-status" role="status"></p>
+      <div class="batch-actions">
+        <button type="submit" class="btn" id="trip-save">Add to trip</button>
+        <button type="button" class="btn btn-quiet" id="trip-cancel">Cancel</button>
       </div>
     </form>
     <form class="batch-form course-form no-print" id="course-form" hidden>
@@ -68,19 +81,28 @@
         <tr><th class="pick-col no-print"><input type="checkbox" id="pick-all" aria-label="Select all shown dives"></th><th class="num">No.</th><th>Date</th><th>Site</th><th>Tags</th><th class="num">Max depth</th><th class="num">Time</th><th class="num">Temp</th><th>Rating</th></tr>
       </thead>
       <tbody>
-        {% for run in runs %}
+        {% for trip_run in runs %}
+        {% set t = trip_run.trip %}
+        {% set trip_no = loop.index %}
+        {% if t %}
+        <tr class="trip-row" data-trip-run="{{ trip_no }}"><td colspan="9">
+          <a href="/trips/{{ t.id }}">{{ t.name }}</a> <span class="trip-dates">{{ trip_run.range }}</span>
+          <span class="trip-count">{% if trip_run.shown < trip_run.size %}{{ trip_run.shown }} of {% endif %}{{ trip_run.size }} dive{{ '' if trip_run.size == 1 else 's' }}</span>
+        </td></tr>
+        {% endif %}
+        {% for run in trip_run.courses %}
         {% set c = run.course %}
-        {% set run_no = loop.index %}
+        {% set run_no = trip_no ~ '-' ~ loop.index %}
         {% if c %}
-        <tr class="course-row" data-run="{{ run_no }}"><td colspan="9">
+        <tr class="course-row" data-run="{{ run_no }}"{% if t %} data-trip-run="{{ trip_no }}"{% endif %}><td colspan="9">
           <a href="/courses/{{ c.id }}">{{ c.name }}</a>{% if c.agency %} <small class="course-agency">{{ c.agency }}</small>{% endif %}
           <span class="course-count">{% if run.dives|length < run.size %}{{ run.dives|length }} of {% endif %}{{ run.size }} dive{{ '' if run.size == 1 else 's' }}</span>
         </td></tr>
         {% endif %}
         {% for d in run.dives %}
         {% set tags = sheet.tag_list(d.tags) %}
-        <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
-            data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, c.name if c else none]|select|join(' | ') }}">
+        <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
+            data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, t.name if t else none, c.name if c else none]|select|join(' | ') }}">
           <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select dive {{ d.dive_number if d.dive_number is not none else d.id }}" data-id="{{ d.id }}"></td>
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
@@ -93,6 +115,7 @@
         </tr>
         {% endfor %}
         {% endfor %}
+        {% endfor %}
       </tbody>
     </table>
     {% else %}
@@ -103,6 +126,7 @@
 {% if dives %}
 <script type="application/json" id="tag-data">{{ your_tags|tojson }}</script>
 <script type="application/json" id="course-data">{{ course_data|tojson }}</script>
+<script type="application/json" id="trip-data">{{ trip_data|tojson }}</script>
 {% endif %}
 {% endblock %}
 
