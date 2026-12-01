@@ -193,3 +193,29 @@ test("findSpotsTone: ok, a warning for trouble or few requests left, an error wh
   assert.equal(p.findSpotsTone({ fetched: { thediveapi: 5 }, notes: { thediveapi: { remaining: 9, capped: true } } }), "warn");
   assert.equal(p.findSpotsTone({ fetched: {}, errors: { osm: "busy" } }), "error");
 });
+
+test("findSpotsSummary: World Dive Centres counts its shops and its monthly requests", () => {
+  assert.equal(
+    p.findSpotsSummary({ fetched: { thediveapi: 7, divecentres: 32 },
+      notes: { thediveapi: { remaining: 14, limit: 20, capped: false, period: "day" },
+        divecentres: { remaining: 18, limit: 20, capped: false, period: "month" } } }),
+    "Found 39 dive spots, wrecks and shops here: World Dive Centres 32, TheDiveAPI 7. TheDiveAPI: 14 of 20 free requests left today. World Dive Centres: 18 of 20 free requests left this month.");
+  assert.equal(
+    p.findSpotsSummary({ fetched: { divecentres: 200 }, notes: { divecentres: { remaining: 9, limit: 20, capped: true, period: "month" } } }),
+    "Found 200 dive spots, wrecks and shops here: World Dive Centres 200. World Dive Centres has more shops here than one press brings: zoom in and press again for the rest. World Dive Centres: 9 of 20 free requests left this month.");
+  assert.equal(
+    p.findSpotsSummary({ fetched: { osm: 4 }, errors: { divecentres: "divecentres: free requests are used up (HTTP 429)" } }),
+    "Found 4 dive spots, wrecks and shops here: OpenStreetMap 4. World Dive Centres' free requests for this month are used up; the others still ran.");
+  assert.equal(p.findSpotsTone({ fetched: { divecentres: 3 }, notes: { divecentres: { remaining: 2, limit: 20 } } }), "warn");
+});
+
+// Seen live: a press in the Keys stored 26 dive spots, but Places had Dive spots and Wrecks
+// switched off, so none were drawn and the toast didn't say why.
+test("hiddenKindsNote: says which fetched kinds are switched off under Places", () => {
+  assert.equal(p.hiddenKindsNote(["divespot", "wreck", "dive_shop"]), null);
+  assert.equal(p.hiddenKindsNote(["divespot", "wreck", "dive_shop", "obstruction"]), null);
+  assert.equal(p.hiddenKindsNote(["dive_shop", "obstruction"]),
+    "Dive spots and Wrecks are switched off under Places, so some of these aren't drawn.");
+  assert.equal(p.hiddenKindsNote(["divespot", "wreck"]),
+    "Dive shops are switched off under Places, so some of these aren't drawn.");
+});

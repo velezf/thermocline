@@ -54,6 +54,11 @@ class FakeSession:
             resp = response(200, load("thediveapi_cayman.json"))
             resp.headers.update({"x-ratelimit-requests-remaining": "19", "x-ratelimit-requests-limit": "20"})
             return resp
+        if host == "world-dive-centres-api.p.rapidapi.com":
+            resp = response(200, load("divecentres_cayman.json"))
+            resp.headers.update({"x-ratelimit-requests-remaining": "18", "x-ratelimit-requests-limit": "20",
+                                 "x-ratelimit-requests-reset": "2678157"})
+            return resp
         raise AssertionError(f"unexpected host {host}")
 
 
@@ -197,7 +202,10 @@ def test_thediveapi_joins_the_default_sources_only_with_a_key(app, client, onlin
 
     assert resp.status_code == 200
     assert resp.get_json()["fetched"]["thediveapi"] == 4
+    assert resp.get_json()["fetched"]["divecentres"] == 3  # the same key; Sunset House once
     assert count(conn, "thediveapi") == 4
+    shops = client.get("/api/pois?q=foster").get_json()["features"]
+    assert [(f["properties"]["kind"], f["properties"]["source"]) for f in shops] == [("dive_shop", "divecentres")]
     feats = client.get("/api/pois?q=holiday").get_json()["features"]
     assert [f["properties"]["name"] for f in feats] == ["Holiday Inn Drop-Off"]
     assert feats[0]["properties"]["source"] == "thediveapi"
@@ -208,12 +216,13 @@ def test_fetch_passes_on_what_a_source_noted(app, client, online):
     body = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]}).get_json()
     assert body == {
         "fetched": {"thediveapi": 4},
-        "notes": {"thediveapi": {"remaining": 19, "limit": 20, "capped": False}},
+        "notes": {"thediveapi": {"remaining": 19, "limit": 20, "capped": False, "period": None}},
     }
 
 
-def test_thediveapi_asked_for_without_a_key_is_400(client, online):
-    resp = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]})
+@pytest.mark.parametrize("source", ["thediveapi", "divecentres"])
+def test_rapidapi_sources_asked_for_without_a_key_are_400(client, online, source):
+    resp = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": [source]})
     assert resp.status_code == 400
     assert "RAPIDAPI_KEY" in resp.get_json()["error"]
     assert online.calls == []

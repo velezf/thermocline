@@ -1,0 +1,41 @@
+{
+  "success": true,
+  "data": [
+    {
+      "id": "66d49a68-27df-4e6f-bbb3-6ce472416eff",
+      "number": 801155,
+      "name": "CAYMAN AGGRESSOR V",
+      "location": "George Town, Cayman Islands",
+      "type": "SSI Dive Resort",
+      "latitude": 19.2838337881,
+      "longitude": -81.3727713567
+    },
+    {
+      "id": "ce4f244c-9c5d-4be8-a5a6-cda7bcb6a4ca",
+      "number": 261,
+      "name": "Sunset House",
+      "location": "Grand Cayman, Cayman Islands",
+      "type": "Padi Dive Resort",
+      "latitude": 19.2860714,
+      "longitude": -81.390484
+    },
+    {
+      "id": "e3dddc5f-d737-4752-85aa-4507f1658c3e",
+      "number": 2902,
+      "name": "Sunset House",
+      "location": "George Town, Cayman Islands",
+      "type": "Padi Dive Resort",
+      "latitude": 19.2860714,
+      "longitude": -81.390484
+    },
+    {
+      "id": "1f1a687b-eb8b-4477-a030-d086dfec939a",
+      "number": 2882,
+      "name": "Don Foster's Dive Cayman, Ltd.",
+      "location": "Georgetown, Grand Cayman, Cayman Islands",
+      "type": "PADI 5 Star Dive Resort",
+      "latitude": 19.2899195677683,
+      "longitude": -81.3877487182617
+    }
+  ]
+}
