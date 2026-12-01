@@ -70,16 +70,27 @@ test("fieldTimeLabel says when a field is valid, in UTC", () => {
 });
 
 
-test("decodeField reads byte 0 as no data, and sampleField near it gives nothing", () => {
+test("decodeField reads byte 0 as no data", () => {
   const p = payload();
   const raw = Buffer.from(p.data, "base64");
   raw[2] = 0; raw[3] = 0; // the cell at column 1, row 0 is land
   const f = P.decodeField({ ...p, data: raw.toString("base64") });
   assert.ok(Number.isNaN(f.u[1]) && Number.isNaN(f.v[1]));
-  assert.equal(P.sampleField(f, 0.5, 10.5), null); // a corner is land
-  assert.ok(P.sampleField(f, 1.5, 10.5) === null); // so is this one's
-  const sea = P.decodeField(payload());
-  assert.ok(P.sampleField(sea, 0.5, 10.5) !== null);
+});
+
+// Frank, 2026-12-01: "do the wave particles not plot around land?" They died within a grid
+// cell (~9 km) of any land cell; near the coast they now blend the corners that are water.
+test("sampleField next to land blends the water corners; only all-land is no current", () => {
+  // 2 x 2 grid: u = 1 everywhere, except the north-east corner is land
+  const bytes = [255, 128, 255, 128, 255, 128, 0, 0];
+  const f = P.decodeField({ width: 2, height: 2, lon0: 0, lat0: 0, dlon: 1, dlat: 1, uMin: 0, uMax: 1, vMin: -1, vMax: 1,
+    data: Buffer.from(bytes).toString("base64") });
+  const near = P.sampleField(f, 0.9, 0.9); // right beside the land corner
+  assert.ok(near !== null);
+  assert.ok(Math.abs(near[0] - 1) < 1e-6 && Math.abs(near[1]) < 0.01); // the water corners' current
+  const allLand = P.decodeField({ width: 2, height: 2, lon0: 0, lat0: 0, dlon: 1, dlat: 1, uMin: 0, uMax: 1, vMin: -1, vMax: 1,
+    data: Buffer.from([0, 0, 0, 0, 0, 0, 0, 0]).toString("base64") });
+  assert.equal(P.sampleField(allLand, 0.5, 0.5), null);
 });
 
 test("regionFor asks for the view padded and rounded out to whole degrees, or says it is too wide", () => {

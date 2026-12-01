@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0045 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0046 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -68,6 +68,7 @@ ADR 0043).
 | Wind particles (GFS) and Open in Windy (ADR 0044) | `feat/windy-and-wind-particles` | `thermocline.ocean`, `.web` |
 | Ocean temperature legends in °F for imperial units | `feat/fahrenheit-legends` | `thermocline.ocean`, `.web` |
 | Current particles from Copernicus Marine (ADR 0045) | `feat/current-particles` | `thermocline.ocean`, `.web` |
+| Current particles stay on water (ADR 0046) | `fix/particles-to-the-coast` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).

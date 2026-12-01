@@ -4,6 +4,7 @@
 // in particles.js.
 import { api } from "./api.js";
 import { decodeField, particleCount, regionFor, sampleField, speedColor, step, viewTransform } from "./particles.js";
+import { createWaterMask } from "./watermask.js";
 
 const MAX_AGE = 100; // frames before a particle is reborn somewhere else
 const FADE = 0.95; // the share of the last frame's trails kept each frame
@@ -21,7 +22,15 @@ export function createParticles(map, { onLoaded, onError, onNotice } = {}) {
   let moving = false;
   let running = false;
 
-  const spawn = (p) => Object.assign(p, { x: Math.random() * size.w, y: Math.random() * size.h, age: Math.floor(Math.random() * MAX_AGE) });
+  const water = createWaterMask(map);
+  // A new place for a particle; for water-only fields (currents) a few tries at a water pixel.
+  const spawn = (p, waterOnly = false) => {
+    for (let i = 0; i < 6; i++) {
+      Object.assign(p, { x: Math.random() * size.w, y: Math.random() * size.h, age: Math.floor(Math.random() * MAX_AGE) });
+      if (!waterOnly || water.isWater(p.x, p.y)) return p;
+    }
+    return Object.assign(p, { age: MAX_AGE + 1 }); // try again next frame
+  };
   const clear = () => ctx.clearRect(0, 0, size.w, size.h);
 
   function resize() {
@@ -43,18 +52,22 @@ export function createParticles(map, { onLoaded, onError, onNotice } = {}) {
       : null; // a rotated or tilted view: no particles
     clear();
     const n = particleCount(size.w, size.h);
-    for (const a of active.values()) a.particles = Array.from({ length: n }, () => spawn({}));
+    for (const a of active.values()) a.particles = Array.from({ length: n }, () => spawn({}, a.layer.water_only));
   }
 
   function draw(a) {
     const byColor = new Map();
+    const waterOnly = a.layer.water_only;
+    if (waterOnly && !water.ready) return; // no particles until the coastline is known
+    const reborn = (p) => { spawn(p, waterOnly); p.age = 0; };
     for (const p of a.particles) {
-      if (p.age++ > MAX_AGE) { spawn(p); p.age = 0; continue; }
+      if (p.age++ > MAX_AGE) { reborn(p); continue; }
       const [lng, lat] = view.toLngLat(p.x, p.y);
       const uv = sampleField(a.field, lng, lat);
-      if (!uv) { spawn(p); p.age = 0; continue; }
+      if (!uv) { reborn(p); continue; }
       const [nx, ny] = step([p.x, p.y], uv, a.layer.speed);
-      if (nx < 0 || ny < 0 || nx > size.w || ny > size.h) { spawn(p); p.age = 0; continue; }
+      if (nx < 0 || ny < 0 || nx > size.w || ny > size.h) { reborn(p); continue; }
+      if (waterOnly && !water.isWater(nx, ny)) { reborn(p); continue; } // reached the shore
       const color = speedColor(Math.hypot(uv[0], uv[1]), a.layer.legend);
       if (!byColor.has(color)) byColor.set(color, []);
       byColor.get(color).push(p.x, p.y, nx, ny);
@@ -147,7 +160,13 @@ export function createParticles(map, { onLoaded, onError, onNotice } = {}) {
   return {
     // Show or hide a particle layer from GET /api/layers with its {on, opacity} state.
     update(layer, state) {
-      if (!state?.on) { active.delete(layer.id); onNotice?.(layer, null); return; }
+      if (!state?.on) {
+        active.delete(layer.id);
+        onNotice?.(layer, null);
+        if (![...active.values()].some((x) => x.layer.water_only)) water.disable();
+        return;
+      }
+      if (layer.water_only) water.enable();
       let a = active.get(layer.id);
       if (!a) {
         a = { layer, requested: null, region: null, field: null, opacity: state.opacity, particles: [] };
@@ -161,6 +180,9 @@ export function createParticles(map, { onLoaded, onError, onNotice } = {}) {
       if (moved) { a.field = null; a.region = null; }
       sync(a);
     },
-    remove(id) { active.delete(id); },
+    remove(id) {
+      active.delete(id);
+      if (![...active.values()].some((x) => x.layer.water_only)) water.disable();
+    },
   };
 }

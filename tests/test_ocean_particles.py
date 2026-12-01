@@ -199,6 +199,7 @@ def test_wind_particles_are_a_layer_under_wind_following_the_date():
         and now["date"] == "2026-12-01"
     )
     assert now["default_on"] is False and now["legend"]["unit"] == "m/s"
+    assert now["water_only"] is False  # wind blows over land too
     past = {lay["id"]: lay for lay in build_layers(date(2025, 6, 18), today=today)}[
         "wind_particles"
     ]
@@ -307,6 +308,7 @@ def test_current_particles_join_the_catalogue_only_with_a_login():
         and entry["field"] == "currents"
     )
     assert entry["regional"] is True and entry["url"] == "/api/particles/currents"
+    assert entry["water_only"] is True  # kept to the real coastline (ADR 0046)
     assert (
         entry["time"] == "6-hourly"
         and entry["legend"]["unit"] == "m/s"

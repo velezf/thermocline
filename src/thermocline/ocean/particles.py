@@ -327,6 +327,7 @@ def particle_layers(requested: date | None, *, today: date, currents: bool = Fal
                 "field": "currents",
                 "url": "/api/particles/currents" + when,
                 "regional": True,
+                "water_only": True,  # kept to OpenStreetMap's coastline in the page (ADR 0046)
                 "speed": 6,  # pixels per animation frame per m/s
                 "attribution": "E.U. Copernicus Marine Service",
                 "opacity": 0.85,
@@ -353,6 +354,7 @@ def particle_layers(requested: date | None, *, today: date, currents: bool = Fal
             "field": "wind",
             "url": url,
             "regional": False,
+            "water_only": False,
             "speed": 0.35,  # pixels per animation frame per m/s
             "attribution": "NOAA GFS via PacIOOS",
             "opacity": 0.85,
