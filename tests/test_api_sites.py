@@ -1,6 +1,11 @@
 """Site routes and dive-site assignment owned by thermocline.api (docs/api.md)."""
 
+import re
+from pathlib import Path
+
 import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # 0.001 degree of latitude is about 111 m; 0.002 about 222 m.
 BASE_LAT, BASE_LON = 25.0, -80.3
@@ -87,6 +92,30 @@ def test_create_site_rejects_bad_payloads(client, payload):
     assert r.status_code == 400
     assert "error" in r.get_json()
     assert client.get("/api/sites").get_json() == []
+
+
+def test_spring_is_a_site_kind(client, make_site):
+    r = client.post(
+        "/api/sites", json={"name": "Blue Grotto", "lat": 29.3879, "lon": -82.4857, "kind": "spring"}
+    )
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["kind"] == "spring"
+    crater = make_site(name="Homestead Crater", lat=40.5, lon=-111.4)
+    r = client.patch(f"/api/sites/{crater}", json={"kind": "spring"})
+    assert r.status_code == 200 and r.get_json()["kind"] == "spring"
+
+
+def test_site_kinds_are_the_schema_s_list_in_the_api_and_the_map():
+    from thermocline.api import sites
+
+    schema = (REPO_ROOT / "src/thermocline/schema.sql").read_text()
+    declared = re.search(r"kind\s+TEXT NOT NULL DEFAULT 'other',\s*--\s*(.+)", schema).group(1)
+    kinds = [k.strip() for k in declared.split("|")]
+    assert "spring" in kinds
+    assert set(kinds) == sites.SITE_KINDS
+    js = (REPO_ROOT / "src/thermocline/static/js/map/format.js").read_text()
+    listed = re.search(r"export const SITE_KINDS = \[(.*?)\];", js).group(1)
+    assert re.findall(r'"([a-z]+)"', listed) == kinds  # the edit forms offer them in this order
 
 
 # --- PATCH / DELETE /api/sites/<id> ----------------------------------------------------

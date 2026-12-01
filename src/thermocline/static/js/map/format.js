@@ -31,7 +31,7 @@ export function poiKindLabel(kind) {
 }
 
 // Site kinds from schema.sql `site.kind`.
-export const SITE_KINDS = ["reef", "wreck", "shore", "wall", "quarry", "other"];
+export const SITE_KINDS = ["reef", "wreck", "shore", "wall", "quarry", "spring", "other"];
 
 export function poiKindToSiteKind(kind) {
   return kind === "wreck" || kind === "obstruction" ? "wreck" : "other";

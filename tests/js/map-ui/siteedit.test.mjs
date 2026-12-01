@@ -13,6 +13,10 @@ test("siteChanges: only what changed, trimmed, wishlist as a boolean", () => {
     { ok: true, patch: { name: "Dutch Springs", kind: "quarry", wishlist: true, notes: "cold" } });
 });
 
+test("siteChanges: a spring is a site kind (Blue Grotto, Homestead Crater)", () => {
+  assert.deepEqual(e.siteChanges(SITE, form({ kind: "spring" })), { ok: true, patch: { kind: "spring" } });
+});
+
 test("siteChanges: a moved pin sends lat/lon rounded to 6 decimals; an unmoved one sends neither", () => {
   assert.deepEqual(e.siteChanges(SITE, form({ lat: 40.70000049, lon: -75.3 })).patch, { lat: 40.7, lon: -75.3 });
   assert.deepEqual(e.siteChanges(SITE, form({ lat: SITE.lat + 1e-9 })).patch, {});
