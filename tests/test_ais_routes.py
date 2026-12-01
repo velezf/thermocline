@@ -43,6 +43,9 @@ class FakeRelay:
         self.bboxes = []
         self.starts = 0
         self.connected = False
+        self.last_message_at = None
+        self.last_error = None
+        self.retry_at = None
 
     def set_bbox(self, bbox):
         self.bboxes.append(tuple(bbox))
@@ -63,6 +66,10 @@ def test_status_without_key(client):
         "connected": False,
         "vessels": 0,
         "bbox": None,
+        "state": "off",
+        "last_message_s": None,
+        "error": None,
+        "retry_in_s": None,
     }
 
 
@@ -96,6 +103,10 @@ def test_watch_sets_the_area_and_returns_status(keyed, service):
         "connected": False,
         "vessels": 0,
         "bbox": [-80.5, 24.5, -80.0, 25.0],
+        "state": "idle",  # the relay has not started (never under app.testing)
+        "last_message_s": None,
+        "error": None,
+        "retry_in_s": None,
     }
     assert keyed.get("/api/ais/status").get_json()["bbox"] == [-80.5, 24.5, -80.0, 25.0]
     assert service.relay is None  # never started under app.testing
@@ -259,3 +270,65 @@ def test_clamped_area_is_finite(keyed):
     resp = keyed.post("/api/ais/watch", json={"bbox": [-180, -90, 180, 90]})
     assert resp.status_code == 200
     assert all(math.isfinite(v) for v in resp.get_json()["bbox"])
+
+
+# -- one state for "is ship tracking working" ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "enabled, started, connected, age, retrying, state",
+    [
+        (False, False, False, None, False, "off"),
+        (True, False, False, None, False, "idle"),
+        (True, True, False, None, False, "connecting"),
+        (True, True, False, None, True, "retrying"),
+        (True, True, True, None, False, "waiting"),
+        (True, True, True, 30, False, "live"),
+        (True, True, True, 121, False, "waiting"),  # nothing for over LIVE_WINDOW_S
+    ],
+)
+def test_ship_state(enabled, started, connected, age, retrying, state):
+    from thermocline.ais.service import ship_state
+
+    got = ship_state(
+        enabled=enabled, started=started, connected=connected, age=age, retrying=retrying
+    )
+    assert got == state
+
+
+def test_status_reports_live_with_the_age_of_the_last_message(keyed, service):
+    import time
+
+    relay = FakeRelay("k", service.store)
+    relay.connected = True
+    relay.last_message_at = time.time() - 30
+    service.relay = relay
+    body = keyed.get("/api/ais/status").get_json()
+    assert body["state"] == "live" and 29 <= body["last_message_s"] <= 31
+    assert body["error"] is None and body["retry_in_s"] is None
+
+
+def test_status_reports_retrying_with_the_error_and_the_wait(keyed, service):
+    import time
+
+    relay = FakeRelay("k", service.store)
+    relay.last_error = "TimeoutError: timed out during opening handshake"
+    relay.retry_at = time.time() + 20
+    service.relay = relay
+    body = keyed.get("/api/ais/status").get_json()
+    assert body["state"] == "retrying"
+    assert body["error"] == "TimeoutError: timed out during opening handshake"
+    assert 19 <= body["retry_in_s"] <= 21
+
+
+def test_status_stays_retrying_through_the_next_attempt_after_a_failure(keyed, service):
+    # Seen live: a handshake times out after ~10 s and the pause between tries is short, so
+    # most polls land mid-attempt. Until a connection works, the last failure still shows.
+    relay = FakeRelay("k", service.store)
+    relay.last_error = "TimeoutError: timed out during opening handshake"
+    relay.retry_at = None  # trying again right now
+    service.relay = relay
+    body = keyed.get("/api/ais/status").get_json()
+    assert body["state"] == "retrying"
+    assert body["error"] == "TimeoutError: timed out during opening handshake"
+    assert body["retry_in_s"] is None

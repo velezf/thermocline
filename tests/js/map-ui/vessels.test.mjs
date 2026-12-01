@@ -64,3 +64,38 @@ test("mergeCollection seeds the store from GET /api/ais/vessels", () => {
   assert.equal(n, 2);
   assert.equal(v.mergeCollection(store, null, 0), 0);
 });
+
+// --- the ship-tracking indicator on the map (GET /api/ais/status) ---
+const st = (over = {}) => ({ enabled: true, connected: false, vessels: 0, bbox: null, state: "idle",
+  last_message_s: null, error: null, retry_in_s: null, ...over });
+const view = (status, over = {}) => v.shipStatusView(status, { on: true, zoom: 9, minZoom: 6, ...over });
+
+test("shipStatusView: live with the count and how fresh the last report is", () => {
+  assert.deepEqual(view(st({ state: "live", connected: true, vessels: 23, last_message_s: 5 })),
+    { tone: "live", label: "Ships live · 23", detail: "AISStream is sending ship positions; the last came 5 s ago." });
+});
+
+test("shipStatusView: connecting, retrying with the reason, connected but quiet", () => {
+  assert.equal(view(st({ state: "connecting" })).label, "Ships connecting…");
+  const retry = view(st({ state: "retrying", error: "TimeoutError: timed out during opening handshake", retry_in_s: 23 }));
+  assert.equal(retry.tone, "warn");
+  assert.equal(retry.label, "Ships retrying");
+  assert.equal(retry.detail, "AISStream didn't answer (TimeoutError: timed out during opening handshake). Trying again in 23 s.");
+  const quiet = view(st({ state: "waiting", connected: true }));
+  assert.equal(quiet.label, "Ships connected");
+  assert.match(quiet.detail, /no ship positions/i);
+});
+
+test("shipStatusView: zoomed out, not started, hidden, off or unreachable", () => {
+  assert.equal(view(st({ state: "live", connected: true, last_message_s: 5 }), { zoom: 4 }).label, "Ships: zoom in");
+  assert.equal(view(st({ state: "idle" })).label, "Ships starting…");
+  assert.equal(view(st(), { on: false }), null);
+  assert.deepEqual(view({ enabled: false, state: "off" }),
+    { tone: "off", label: "Ships off", detail: "Add an AISSTREAM_API_KEY to the server's .env to see live ships." });
+  assert.equal(view(null).label, "Ships unavailable");
+});
+
+test("shipStatusView: retrying while the next attempt is under way says so", () => {
+  const now = view(st({ state: "retrying", error: "TimeoutError: timed out during opening handshake", retry_in_s: null }));
+  assert.equal(now.detail, "AISStream didn't answer (TimeoutError: timed out during opening handshake). Trying again now.");
+});
