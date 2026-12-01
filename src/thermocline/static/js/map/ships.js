@@ -6,22 +6,37 @@ import { api } from "./api.js";
 import { bboxContains, bboxParam, boundsToBbox, padBbox } from "./geo.js";
 import { relativeAge } from "./dates.js";
 import { knots } from "./format.js";
-import { createVesselStore, mergeCollection, mergeVessel, parseVesselEvent, pruneVessels, vesselsToGeoJSON } from "./vessels.js";
+import { createVesselStore, mergeCollection, mergeVessel, parseVesselEvent, pruneVessels, shipStatusView,
+  vesselsToGeoJSON } from "./vessels.js";
 import { el, storage, store } from "./ui.js";
 import { debounce, escapeHtml, throttle } from "./util.js";
 
 export const SHIPS_MIN_ZOOM = 6;
 const MAX_AGE_MS = 20 * 60 * 1000;
+const STATUS_POLL_MS = 10_000;
 
-export async function createShips(map, { section, controls, notes }) {
+// The pill at the top right of the map: is ship tracking working? Click for the detail.
+function showStatus(pill, view, toast) {
+  if (!pill) return;
+  pill.hidden = !view;
+  if (!view) return;
+  pill.dataset.tone = view.tone;
+  pill.querySelector(".label").textContent = view.label;
+  pill.title = view.detail;
+  pill.onclick = () => toast?.(view.detail, { tone: view.tone === "warn" ? "warn" : "info", ms: 6000 });
+}
+
+export async function createShips(map, { section, controls, notes, pill, toast }) {
   const status = await api.get("/api/ais/status");
   if (!status.ok) {
     notes.set("ships", status.status === 503 ? "Live ships offline (network disabled)." : "Live ships unavailable.");
+    showStatus(pill, shipStatusView(null), toast);
     return null;
   }
   section.hidden = false;
   if (!status.data?.enabled) {
     controls.replaceChildren(el("p", { class: "muted small" }, "Add an AISSTREAM_API_KEY to the server's .env to see live ships."));
+    showStatus(pill, shipStatusView(status.data), toast);
     return null;
   }
 
@@ -43,11 +58,22 @@ export async function createShips(map, { section, controls, notes }) {
   let on = storage("ships", true);
   let source = null;
   let watched = status.data.bbox ?? null;
+  let last = status.data;
   const hint = el("p", { class: "muted small" });
 
   function updateHint() {
-    hint.textContent = !on ? "" : map.getZoom() < SHIPS_MIN_ZOOM
-      ? "Zoom in to see ships." : `${vessels.size} vessel${vessels.size === 1 ? "" : "s"} in view area.`;
+    const view = shipStatusView(last, { on, zoom: map.getZoom(), minZoom: SHIPS_MIN_ZOOM });
+    showStatus(pill, view, toast);
+    const count = `${vessels.size} vessel${vessels.size === 1 ? "" : "s"} in view area.`;
+    hint.textContent = !on ? "" : map.getZoom() < SHIPS_MIN_ZOOM ? "Zoom in to see ships."
+      : view && view.tone !== "live" ? `${count} ${view.detail}` : count;
+  }
+
+  async function refreshStatus() {
+    if (!on || document.visibilityState === "hidden") return;
+    const r = await api.get("/api/ais/status");
+    last = r.ok ? r.data : null;
+    updateHint();
   }
 
   function openStream() {
@@ -88,7 +114,7 @@ export async function createShips(map, { section, controls, notes }) {
     const r = await api.get("/api/ais/vessels", { bbox: bboxParam(view) });
     if (r.ok && mergeCollection(vessels, r.data, Date.now())) render();
     openStream();
-    updateHint();
+    refreshStatus();
   }
 
   function setOn(next) {
@@ -107,6 +133,8 @@ export async function createShips(map, { section, controls, notes }) {
     hint);
 
   map.on("moveend", debounce(watch, 800));
+  map.on("zoomend", updateHint);
+  setInterval(refreshStatus, STATUS_POLL_MS);
   setInterval(() => {
     if (pruneVessels(vessels, Date.now(), MAX_AGE_MS)) render();
     updateHint();

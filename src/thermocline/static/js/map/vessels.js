@@ -64,3 +64,31 @@ export function parseVesselEvent(data) {
     return null;
   }
 }
+
+// The ship-tracking indicator: GET /api/ais/status (state: off | idle | connecting |
+// retrying | waiting | live, docs/api.md) -> {tone: live | wait | warn | off, label, detail},
+// or null when the Ships layer is switched off.
+export function shipStatusView(status, { on = true, zoom = 0, minZoom = 6 } = {}) {
+  if (!status) return { tone: "off", label: "Ships unavailable", detail: "The ship relay didn't answer." };
+  if (!status.enabled) {
+    return { tone: "off", label: "Ships off", detail: "Add an AISSTREAM_API_KEY to the server's .env to see live ships." };
+  }
+  if (!on) return null;
+  if (zoom < minZoom) return { tone: "wait", label: "Ships: zoom in", detail: `Zoom in to level ${minZoom} to watch ships here.` };
+  switch (status.state) {
+    case "live":
+      return { tone: "live", label: `Ships live · ${status.vessels}`,
+        detail: `AISStream is sending ship positions; the last came ${status.last_message_s} s ago.` };
+    case "waiting":
+      return { tone: "wait", label: "Ships connected",
+        detail: "Connected to AISStream, but no ship positions in the last 2 minutes (or none in this area)." };
+    case "retrying":
+      return { tone: "warn", label: "Ships retrying",
+        detail: `AISStream didn't answer (${status.error ?? "no reason given"}). `
+          + (status.retry_in_s != null ? `Trying again in ${status.retry_in_s} s.` : "Trying again now.") };
+    case "connecting":
+      return { tone: "wait", label: "Ships connecting…", detail: "Connecting to AISStream." };
+    default:
+      return { tone: "wait", label: "Ships starting…", detail: "Starting to watch this area." };
+  }
+}

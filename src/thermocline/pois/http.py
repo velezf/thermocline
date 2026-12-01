@@ -16,7 +16,14 @@ MAX_ERROR_CHARS = 300
 
 
 class SourceError(RuntimeError):
-    """A POI source failed (HTTP error, bad response, service-reported error)."""
+    """A POI source failed (HTTP error, bad response, service-reported error).
+
+    ``status`` is the HTTP status when the service answered with an error code.
+    """
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 def make_session() -> requests.Session:
@@ -25,8 +32,13 @@ def make_session() -> requests.Session:
     return session
 
 
-def request_json(session, method: str, url: str, *, headers: dict | None = None, **kw):
-    """Send a request and decode JSON, turning every failure into ``SourceError``."""
+def request_json(
+    session, method: str, url: str, *, headers: dict | None = None, return_headers=False, **kw
+):
+    """Send a request and decode JSON, turning every failure into ``SourceError``.
+
+    With ``return_headers`` the result is ``(payload, response headers)``.
+    """
     host = urlsplit(url).netloc
     try:
         resp = session.request(
@@ -44,8 +56,9 @@ def request_json(session, method: str, url: str, *, headers: dict | None = None,
         raise SourceError(f"{host}: {type(exc).__name__}: {message}") from exc
     if resp.status_code >= 400:
         snippet = " ".join((resp.text or "").split())[:200]
-        raise SourceError(f"{host}: HTTP {resp.status_code} {snippet}".rstrip())
+        raise SourceError(f"{host}: HTTP {resp.status_code} {snippet}".rstrip(), resp.status_code)
     try:
-        return resp.json()
+        payload = resp.json()
     except ValueError as exc:
         raise SourceError(f"{host}: response was not JSON") from exc
+    return (payload, resp.headers) if return_headers else payload

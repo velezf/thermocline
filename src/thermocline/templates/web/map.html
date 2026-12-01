@@ -39,9 +39,14 @@
     </div>
   </aside>
 
-  <a id="inbox-badge" class="glass badge" href="/inbox" hidden></a>
+  <div class="map-corner">
+    <button type="button" id="ship-status" class="glass ship-status" hidden><span class="dot" aria-hidden="true"></span><span class="label"></span></button>
+    <a id="inbox-badge" class="glass badge" href="/inbox" hidden></a>
+  </div>
 
   <aside id="site-panel" class="glass side-panel" aria-label="Site details" hidden></aside>
+
+  <div id="toast" class="glass toast" role="status" aria-live="polite" hidden></div>
 
   <div id="time-bar" class="glass time-bar" hidden>
     <button type="button" class="icon-btn" data-step="-1" aria-label="Previous day">&lsaquo;</button>

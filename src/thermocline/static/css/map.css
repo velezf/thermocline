@@ -124,6 +124,19 @@ select.field { appearance: auto; }
   transition: transform .2s var(--ease), border-color .2s var(--ease);
 }
 .badge:hover { transform: translateY(-1px); border-color: var(--wish); }
+/* top right of the map: the ship-tracking pill, then the inbox badge */
+.map-corner { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 8px; align-items: center; }
+.map-corner .badge { position: static; }
+.ship-status {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--foam); cursor: pointer;
+}
+.ship-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.ship-status[data-tone="live"] .dot { background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); animation: pulse 2.4s var(--ease) infinite; }
+.ship-status[data-tone="wait"] .dot { background: var(--wish); }
+.ship-status[data-tone="warn"] { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.ship-status[data-tone="warn"] .dot { background: var(--danger); }
+.ship-status[data-tone="off"] { color: var(--muted); }
 .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wish); box-shadow: 0 0 0 4px var(--wish-soft); animation: pulse 2.4s var(--ease) infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
 
@@ -262,6 +275,7 @@ select.field { appearance: auto; }
 .result[data-type="site"] .result-name::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; }
 .pad { padding: 8px 14px; }
 .basemap-float { position: absolute; top: 12px; right: 12px; z-index: 2; }
+.find-spots-inline { margin-bottom: 8px; padding: 6px 12px; }
 .find-spots { position: absolute; top: 66px; left: 12px; z-index: 2; padding: 6px 12px; background: var(--glass); } /* after .chip, which would paint it pale */
 .picker-hint { position: absolute; left: 12px; bottom: 16px; z-index: 2; padding: 8px 12px; font-size: 12px; color: var(--muted); max-width: calc(100% - 220px); border-radius: 999px; }
 .toast {

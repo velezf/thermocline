@@ -17,6 +17,7 @@ import json
 import logging
 import random
 import threading
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -63,6 +64,7 @@ class Relay:
         debounce_s: float = 1.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         jitter: Callable[[], float] = random.random,
+        clock: Callable[[], float] = time.time,
     ):
         if not api_key:
             raise ValueError("AISSTREAM_API_KEY is required")
@@ -75,6 +77,7 @@ class Relay:
         self._connect = connect or default_connect
         self._sleep = sleep
         self._jitter = jitter
+        self._clock = clock
 
         self._lock = threading.Lock()
         self._bbox: Bbox | None = None
@@ -84,6 +87,11 @@ class Relay:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._wake: asyncio.Event | None = None
         self.connected = False
+        # For the status (service.ship_state): when a ship message last arrived, the last
+        # failure (redacted) and when the next attempt is due; all wall-clock seconds.
+        self.last_message_at: float | None = None
+        self.last_error: str | None = None
+        self.retry_at: float | None = None
 
     # -- control (any thread) --------------------------------------------------
 
@@ -168,6 +176,7 @@ class Relay:
             async with self._connect(self.url) as ws:
                 await ws.send(json.dumps(subscription_message(self._api_key, bbox)))
                 self.connected = True
+                self.last_error = None
                 log.info("ais: connected, watching bbox %s", bbox)
                 while True:
                     recv_task = recv_task or asyncio.ensure_future(ws.recv())
@@ -191,7 +200,8 @@ class Relay:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - any failure means reconnect
-            log.warning("ais: connection lost: %s", self._redact(f"{type(exc).__name__}: {exc}"))
+            self.last_error = self._redact(f"{type(exc).__name__}: {exc}")
+            log.warning("ais: connection lost: %s", self.last_error)
             return "dropped" if got_data else "failed"
         finally:
             self.connected = False
@@ -209,13 +219,15 @@ class Relay:
         if not isinstance(msg, dict):
             return
         if "error" in msg:
-            log.warning("ais: service error: %s", self._redact(str(msg["error"])))
+            self.last_error = self._redact(str(msg["error"]))
+            log.warning("ais: service error: %s", self.last_error)
             return
         if msg.get("MessageType") == "SubscriptionConfirmation":
             log.info("ais: subscription confirmed")
             return
         try:
             self.store.ingest(msg)
+            self.last_message_at = self._clock()
         except Exception:  # one bad message must never stop the relay
             log.exception("ais: failed to apply message")
 
@@ -226,6 +238,7 @@ class Relay:
     async def _backoff(self, delay: float) -> None:
         """Sleep ``delay`` seconds; only a stop request cuts it short."""
         log.info("ais: reconnecting in %.1f s", delay)
+        self.retry_at = self._clock() + delay
         sleep_task = asyncio.ensure_future(self._sleep(delay))
         try:
             while not sleep_task.done() and not self._stopping:
@@ -237,6 +250,7 @@ class Relay:
                     wake_task.cancel()
         finally:
             sleep_task.cancel()
+            self.retry_at = None
 
     def _redact(self, text: str) -> str:
         return text.replace(self._api_key, "***")

@@ -63,16 +63,18 @@ def session():
 
 def run(
     conn: sqlite3.Connection, bbox: Bbox, sources: Sequence[str], http=None
-) -> tuple[dict[str, int], dict[str, str]]:
+) -> tuple[dict[str, int], dict[str, str], dict[str, dict]]:
     """Fetch each source independently; one failure never stops the others.
 
-    Returns ``(fetched counts, errors)`` keyed by source name.
+    Returns ``(fetched counts, errors, notes)`` keyed by source name; ``notes`` holds what a
+    source reported beyond its records (TheDiveAPI: requests left, a capped area).
     """
     if not current_app.config.get("NETWORK_ENABLED"):
         raise NetworkDisabled("network disabled")
     http = http or session()
     fetched: dict[str, int] = {}
     errors: dict[str, str] = {}
+    notes: dict[str, dict] = {}
     for name in sources:
         try:
             records = SOURCES[name](bbox, http)
@@ -84,4 +86,6 @@ def run(
             errors[name] = f"{type(exc).__name__}: {exc}"
             continue
         fetched[name] = store.upsert(conn, records)
-    return fetched, errors
+        if getattr(records, "notes", None):
+            notes[name] = records.notes
+    return fetched, errors, notes

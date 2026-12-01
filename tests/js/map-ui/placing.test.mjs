@@ -173,3 +173,23 @@ test("findSpotsSummary: what each source found, biggest first, and which did not
     "Found 9 dive spots, wrecks and shops here: OpenStreetMap 9. NOAA charts and TheDiveAPI did not answer.");
   assert.equal(p.findSpotsSummary({ fetched: { osm: 0, noaa: 0 } }), "No dive spots found here.");
 });
+
+test("findSpotsSummary: TheDiveAPI's requests left, a press that was cut short, a used-up day", () => {
+  assert.equal(
+    p.findSpotsSummary({ fetched: { thediveapi: 91 }, notes: { thediveapi: { remaining: 17, limit: 20, capped: false } } }),
+    "Found 91 dive spots, wrecks and shops here: TheDiveAPI 91. TheDiveAPI: 17 of 20 free requests left today.");
+  assert.equal(
+    p.findSpotsSummary({ fetched: { thediveapi: 1000 }, notes: { thediveapi: { remaining: 12, limit: 20, capped: true } } }),
+    "Found 1000 dive spots, wrecks and shops here: TheDiveAPI 1000. TheDiveAPI has more sites here than one press brings: zoom in and press again for the rest. TheDiveAPI: 12 of 20 free requests left today.");
+  assert.equal(
+    p.findSpotsSummary({ fetched: { osm: 9 }, errors: { thediveapi: "thediveapi: today's free requests are used up (HTTP 429)" } }),
+    "Found 9 dive spots, wrecks and shops here: OpenStreetMap 9. TheDiveAPI's free requests for today are used up; the others still ran.");
+});
+
+test("findSpotsTone: ok, a warning for trouble or few requests left, an error when nothing came back", () => {
+  assert.equal(p.findSpotsTone({ fetched: { osm: 3, thediveapi: 5 }, notes: { thediveapi: { remaining: 15, limit: 20 } } }), "ok");
+  assert.equal(p.findSpotsTone({ fetched: { osm: 3 }, errors: { noaa: "timeout" } }), "warn");
+  assert.equal(p.findSpotsTone({ fetched: { thediveapi: 5 }, notes: { thediveapi: { remaining: 2, limit: 20 } } }), "warn");
+  assert.equal(p.findSpotsTone({ fetched: { thediveapi: 5 }, notes: { thediveapi: { remaining: 9, capped: true } } }), "warn");
+  assert.equal(p.findSpotsTone({ fetched: {}, errors: { osm: "busy" } }), "error");
+});

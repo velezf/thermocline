@@ -392,3 +392,40 @@ def test_thediveapi_failures_are_source_errors_that_never_show_the_key(status, b
     with pytest.raises(SourceError, match=match) as err:
         thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
     assert TEST_KEY not in str(err.value)
+
+
+QUOTA = {"x-ratelimit-requests-remaining": "17", "x-ratelimit-requests-limit": "20"}
+
+
+def with_headers(resp, headers):
+    resp.headers.update(headers)
+    return resp
+
+
+def test_thediveapi_reports_requests_left_and_that_one_press_was_enough():
+    from thermocline.pois import thediveapi
+
+    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), QUOTA))
+    records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+    assert records.notes == {"remaining": 17, "limit": 20, "capped": False}
+
+
+def test_thediveapi_says_when_the_area_had_more_than_one_press_brings():
+    from thermocline.pois import thediveapi
+
+    full = {"success": True, "data": [tda_site(i) for i in range(200)]}
+    session = FakeSession(lambda m, u, kw: with_headers(response(200, full), QUOTA))
+    records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
+    assert len(session.calls) == thediveapi.MAX_REQUESTS
+    assert records.notes["capped"] is True
+
+
+def test_thediveapi_used_up_and_refused_keys_say_so():
+    from thermocline.pois import thediveapi
+
+    quota = FakeSession(lambda m, u, kw: response(429, {"message": "You have exceeded the DAILY quota"}))
+    with pytest.raises(SourceError, match="used up"):
+        thediveapi.fetch(GRAND_CAYMAN, quota, key=TEST_KEY)
+    refused = FakeSession(lambda m, u, kw: response(403, {"message": "You are not subscribed to this API."}))
+    with pytest.raises(SourceError, match="refused"):
+        thediveapi.fetch(GRAND_CAYMAN, refused, key=TEST_KEY)

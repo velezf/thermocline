@@ -62,7 +62,9 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 ## Pages — owner `thermocline.web`
 
 `GET /` map (the home screen; its site panel edits, moves and deletes a site, and "+ Add a site"
-drops a new one; a "Reefs" group toggles Allen Coral Atlas reef zones, ADR 0028), `GET /inbox`
+drops a new one; a "Reefs" group toggles Allen Coral Atlas reef zones, ADR 0028; the Places
+group has **Find dive spots here**, and a pill at the top right shows whether ship tracking
+works, ADR 0042), `GET /inbox`
 site inbox and picker (reef zones always on). Deep link:
 `/?site=<id>&lat=<lat>&lon=<lon>` flies to the site (zoom 12) and opens its panel (used by the logbook sheet).
 `/inbox?dive=<id>` opens the picker on that dive and that day's other dives at the same site
@@ -93,14 +95,14 @@ place search (`parseCoordinates` in `static/js/map/search.js`, ADR 0040).
 | Route / command | Shape |
 |---|---|
 | `GET /api/pois?bbox=w,s,e,n&kinds=wreck,divespot,dive_shop,obstruction&q=` | → FeatureCollection; properties `{id, kind, name, depth_m, description, url, source}`. At most 2000 features. `q` (optional) filters by case-insensitive name substring; with `q`, `bbox` is optional and results are capped at 20. |
-| `POST /api/pois/fetch` | body `{"bbox": [w,s,e,n], "sources": ["osm","noaa","wikidata","thediveapi"]}` → `{"fetched": {source: n}, "errors": {source: message}}`. `sources` defaults to every source whose key is set: `thediveapi` (TheDiveAPI on RapidAPI, ADR 0041) needs `RAPIDAPI_KEY`, and asking for it without one is a 400. One failing source does not stop the others; 502 `{"error": "all sources failed", ...}` when every source fails. Upserts by `(source, source_ref)` (NOAA ENC features have no stable id: keyed by position, copies within 30 m merged). |
+| `POST /api/pois/fetch` | body `{"bbox": [w,s,e,n], "sources": ["osm","noaa","wikidata","thediveapi"]}` → `{"fetched": {source: n}, "errors": {source: message}, "notes": {source: {...}}}` (`notes` only when a source reported something: TheDiveAPI gives `{remaining, limit, capped}`, its requests left today and whether the area had more sites than one fetch brings, ADR 0042). `sources` defaults to every source whose key is set: `thediveapi` (TheDiveAPI on RapidAPI, ADR 0041) needs `RAPIDAPI_KEY`, and asking for it without one is a 400. One failing source does not stop the others; 502 `{"error": "all sources failed", ...}` when every source fails. Upserts by `(source, source_ref)` (NOAA ENC features have no stable id: keyed by position, copies within 30 m merged). |
 | `flask fetch-pois --bbox w,s,e,n [--source osm]` | Same as above from the CLI. The Inbox's **Find dive spots here** button sends the map's view (at most 4° across, ADR 0041). |
 
 ## Live ships — owner `thermocline.ais`
 
 | Route | Shape |
 |---|---|
-| `GET /api/ais/status` | → `{enabled, connected, vessels, bbox}`. `enabled` false when no `AISSTREAM_API_KEY`. |
+| `GET /api/ais/status` | → `{enabled, connected, vessels, bbox, state, last_message_s, error, retry_in_s}`. `enabled` false when no `AISSTREAM_API_KEY`. `state` is `off`, `idle` (no area watched yet), `connecting`, `retrying` (an attempt failed and nothing has connected since; `error` says why, `retry_in_s` counts down the pause), `waiting` (connected, no ship message in 120 s) or `live` (`last_message_s` = seconds since the last ship message). ADR 0042. |
 | `POST /api/ais/watch` | body `{"bbox": [w,s,e,n]}`: sets the area the relay subscribes to (one area at a time). → status |
 | `GET /api/ais/vessels?bbox=` | → FeatureCollection; properties `{mmsi, name, sog_kn, cog_deg, heading_deg, ship_type, updated}` |
 | `GET /api/ais/stream` | Server-sent events, event `vessel`, data = one Feature as above. |

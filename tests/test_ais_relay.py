@@ -296,3 +296,62 @@ def test_set_bbox_from_another_thread_while_running():
 def test_relay_requires_a_key(bad):
     with pytest.raises(ValueError):
         Relay(bad, VesselStore())
+
+
+# -- what the status reports: last ship message, last error, next retry ------------------
+
+
+def test_relay_notes_when_the_last_ship_message_arrived():
+    store = VesselStore()
+    quiet = FakeWebSocket([raw("subscription_confirmation.json")])
+    relay = make_relay(FakeConnector(quiet), store, clock=lambda: 1000.0)
+    relay.set_bbox(KEYS_BBOX)
+
+    async def confirmed_only():
+        await until(lambda: quiet.events.count("recv") >= 2)
+        assert relay.connected
+        assert relay.last_message_at is None  # a confirmation is not a ship
+
+    asyncio.run(drive(relay, confirmed_only))
+
+    busy = FakeWebSocket([raw("subscription_confirmation.json"), raw("position_report.json")])
+    relay = make_relay(FakeConnector(busy), store, clock=lambda: 1000.0)
+    relay.set_bbox(KEYS_BBOX)
+    asyncio.run(drive(relay, lambda: until(lambda: store.count() == 1)))
+    assert relay.last_message_at == 1000.0
+
+
+def test_relay_keeps_the_last_error_and_its_retry_time_until_a_connection_works():
+    ws = FakeWebSocket()
+    connector = FakeConnector(TimeoutError("timed out during opening handshake"), ws)
+    seen = []
+    holder = {}
+
+    class Recording(Sleeps):
+        async def __call__(self, delay):
+            seen.append((holder["relay"].last_error, holder["relay"].retry_at))
+            await super().__call__(delay)
+
+    relay = holder["relay"] = make_relay(connector, sleep=Recording(), clock=lambda: 500.0)
+    relay.set_bbox(KEYS_BBOX)
+    asyncio.run(drive(relay, lambda: until(lambda: ws.sent)))
+
+    assert seen == [("TimeoutError: timed out during opening handshake", 501.0)]
+    assert relay.last_error is None and relay.retry_at is None  # it connected after
+
+
+def test_relay_error_never_holds_the_key():
+    ws = FakeWebSocket()
+    seen = []
+    holder = {}
+
+    class Recording(Sleeps):
+        async def __call__(self, delay):
+            seen.append(holder["relay"].last_error)
+            await super().__call__(delay)
+
+    connector = FakeConnector(OSError(f"refused for {KEY}"), ws)
+    relay = holder["relay"] = make_relay(connector, sleep=Recording())
+    relay.set_bbox(KEYS_BBOX)
+    asyncio.run(drive(relay, lambda: until(lambda: ws.sent)))
+    assert seen and KEY not in seen[0]

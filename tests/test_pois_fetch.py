@@ -51,7 +51,9 @@ class FakeSession:
             parts = urlsplit(url).path.split("/")
             return response(200, load(NOAA_PAGES[(parts[-4], parts[-2])]))
         if host == "world-scuba-diving-sites-api.p.rapidapi.com":
-            return response(200, load("thediveapi_cayman.json"))
+            resp = response(200, load("thediveapi_cayman.json"))
+            resp.headers.update({"x-ratelimit-requests-remaining": "19", "x-ratelimit-requests-limit": "20"})
+            return resp
         raise AssertionError(f"unexpected host {host}")
 
 
@@ -199,6 +201,15 @@ def test_thediveapi_joins_the_default_sources_only_with_a_key(app, client, onlin
     feats = client.get("/api/pois?q=holiday").get_json()["features"]
     assert [f["properties"]["name"] for f in feats] == ["Holiday Inn Drop-Off"]
     assert feats[0]["properties"]["source"] == "thediveapi"
+
+
+def test_fetch_passes_on_what_a_source_noted(app, client, online):
+    app.config["RAPIDAPI_KEY"] = "test-key-not-real"
+    body = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]}).get_json()
+    assert body == {
+        "fetched": {"thediveapi": 4},
+        "notes": {"thediveapi": {"remaining": 19, "limit": 20, "capped": False}},
+    }
 
 
 def test_thediveapi_asked_for_without_a_key_is_400(client, online):

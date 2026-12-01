@@ -26,12 +26,18 @@ def fetch_pois_command(raw_bbox: str, sources: tuple[str, ...]) -> None:
     except fetch.InvalidRequest as exc:
         raise click.BadParameter(str(exc), param_hint="--bbox") from exc
     try:
-        fetched, errors = fetch.run(get_db(), bbox, names)
+        fetched, errors, notes = fetch.run(get_db(), bbox, names)
     except fetch.NetworkDisabled as exc:
         raise click.ClickException(str(exc)) from exc
     for name in names:
         if name in fetched:
-            click.echo(f"{name}: {fetched[name]}")
+            note = notes.get(name) or {}
+            extra = []
+            if note.get("remaining") is not None:
+                extra.append(f"{note['remaining']} of {note.get('limit')} requests left today")
+            if note.get("capped"):
+                extra.append("more sites than one fetch brings; use a smaller bbox for the rest")
+            click.echo(f"{name}: {fetched[name]}" + (f" ({'; '.join(extra)})" if extra else ""))
         else:
             click.echo(f"{name}: error: {errors[name]}")
     if not fetched:

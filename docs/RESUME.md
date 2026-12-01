@@ -16,11 +16,14 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0041 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
-Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live".
+ADRs 0001–0042 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
+map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
+handshake timing out), with live spells Frank saw.
 Dive spots: POIs were fetched on 2026-12-01 for Bonaire, Key Largo, Grand Cayman and the
 Williston springs (158 stored); TheDiveAPI is enabled (`RAPIDAPI_KEY` in `.env`, free plan,
-20 requests a day) and fills an area from the Inbox's **Find dive spots here** (ADR 0041).
+20 requests a day) and fills an area from **Find dive spots here**, in the Inbox and the map's
+Places group, whose toast says how many requests are left (ADRs 0041, 0042).
 
 ## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
 
@@ -57,6 +60,7 @@ Williston springs (158 stored); TheDiveAPI is enabled (`RAPIDAPI_KEY` in `.env`,
 | Hiding dived sites hides their halos (`siteFilters`) | `fix/sites-halo-filter` | `thermocline.web` |
 | GPS coordinates in the Inbox search (ADR 0040) | `feat/inbox-coordinates` | `thermocline.web` |
 | Find dive spots here; TheDiveAPI POI source (ADR 0041) | `feat/find-dive-spots` | `thermocline.web`, `.pois` |
+| Ship status pill; Find dive spots on the map (ADR 0042) | `feat/map-spots-and-ships` | `thermocline.web`, `.ais`, `.pois` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
