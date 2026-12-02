@@ -155,6 +155,12 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   `legend.scale`; Copernicus layers have no legend (`legend_url` proposal in ocean notes).
 - Dive currents come from the Copernicus model from June 2022 with a login (ADR 0048); before
   that, or without one, from altimetry (null before 2017-02).
+- Inland springs near a coast get a wave height: WaveWatch III's nearest 0.5° cell is open sea
+  (Blue Grotto and Devil's Den, 2025-04-15). Candidate: no waves where sea temperature has no
+  water.
+- `open_cmems` asks for depths 0–1 m, but the hourly product's only level is 0.494 m. The
+  toolbox logs a harmless depth warning on every request; asking for that level would silence
+  it.
 - `dive.trip_id` has two writers (`PATCH /api/dives/<id>` and the trips API); fine today.
 - `NETWORK_ENABLED` defaults differ per package when the key is missing (always set by
   `create_app`, so no effect).
@@ -192,11 +198,16 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 
 ## Next
 
-1. Frank places sites from `/inbox`, or selects a day's dives in the logbook and uses
-   Change site (the 18 May 2024 class is placed at Lake Allure); on `/sites`, **Fill in
-   missing areas**, then name the offshore Key Largo reefs' area once; then
-   `flask capture-conditions --missing`. Where a site name isn't found, **Find dive spots
-   here** in the Inbox fetches the view (ADR 0041).
+1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
+   dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
+   name the offshore Key Largo reefs' area once; then `flask capture-conditions --missing`
+   for the newly placed dives. Where a site name isn't found, **Find dive spots here** in the
+   Inbox fetches the view (ADR 0041).
+   - `capture-conditions --missing` ran on 2026-12-01 for the 61 dives with a site (backup
+     first: `instance/backups/thermocline-20261201-183357-manual.sqlite3`): 61 captured,
+     0 failed. The 51 ocean dives have all ten values, currents from the hourly Copernicus
+     model (ADR 0048). The 10 inland freshwater dives (Lake Allure, Homestead Crater, Blue
+     Grotto, Devil's Den) have no sea temperature, current, heat stress or bleaching.
 2. Frank downloads a backup from **Logbook → Data** after a curation session and keeps it off
    this Mac. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
 3. Frank decides what's next: the forecast side, manual entry, or merging dives.
