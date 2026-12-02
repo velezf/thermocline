@@ -153,3 +153,25 @@ First answers 7.5–10.4 s; cached repeat < 0.01 s; unknown site 404. Headless C
 
 - See ADR 0050 "Follow-ups" (trip grid, tides, thunderstorms, visibility, tuning,
   open-side current cell, large lakes, gusts).
+
+### Final validation (run on 726dada, the tree this notes commit only adds text to)
+
+- `THERMOCLINE_LIBDC=<repo>/vendor/libdc-install/lib/libdivecomputer.dylib uv run pytest -q`:
+  835 passed (770 on the base + 65 new); `-m libdc`: 21 passed (the library loaded, not skipped)
+- `uv run ruff check`: All checks passed!
+- `uv run ruff format --check`: 45 files would be reformatted, 122 already formatted (the 45
+  are the base commit's; all 13 changed Python files are formatted)
+- `node --test tests/js/map-ui/*.test.mjs`: 162 tests, 162 pass, 0 fail (154 + 8 new)
+- `node --test tests/js/logbook/*.test.js`: 56 tests, 56 pass, 0 fail
+- Live check: see above and ADR 0050 Evidence.
+- Every commit's staged diff passed the orchestrator's personal-identifier grep (count 0).
+
+### Cleanup
+
+- Server on 8791 stopped (`scripts/stop.sh 8791`; no listener left). Frank's 8787 untouched.
+- The DB copy, the automatic backup the app made of it, and `server.log` deleted from the
+  worktree's `instance/` (directory removed). Nothing under
+  <repo>/instance was written.
+- Worktree clean after the last commit.
+
+## Final stream state: COMPLETED
