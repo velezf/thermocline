@@ -366,6 +366,18 @@ def test_delete_a_missing_dive_is_404(client):
     assert r.status_code == 404 and "error" in r.get_json()
 
 
+def test_delete_is_refused_while_a_row_without_cascade_refers_to_the_dive(client, conn):
+    # a table added later that refers to dive(id) without ON DELETE CASCADE
+    dive = create(client)["id"]
+    conn.execute("CREATE TABLE pin (dive_id INTEGER NOT NULL REFERENCES dive(id))")
+    conn.execute("INSERT INTO pin (dive_id) VALUES (?)", (dive,))
+    conn.commit()
+    r = client.delete(f"/api/dives/{dive}")
+    assert r.status_code == 409
+    assert "refers to it" in r.get_json()["error"]
+    assert client.get(f"/api/dives/{dive}").status_code == 200
+
+
 # --- the rest of the app with a manual dive --------------------------------------------
 
 

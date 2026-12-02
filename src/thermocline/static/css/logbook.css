@@ -492,3 +492,19 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 .area-count { float: right; font: .8rem var(--font); color: var(--lb-faint); }
 .sites-table td.kind { text-transform: capitalize; color: var(--lb-faint); font-size: .85rem; }
 .wish-mark { color: color-mix(in srgb, var(--wish) 65%, var(--ink)) !important; }
+
+/* a dive entered by hand (ADR 0052): the logbook's Add dive, /dives/new, the sheet's Edit dive */
+.ledger-head .add-dive { margin-right: auto; align-self: center; }
+.ledger-head a.add-dive, .ledger-head a.add-dive:visited { color: var(--paper); text-decoration: none; }
+.dive-form fieldset { border: 0; border-top: 1px solid var(--lb-rule); margin: 0 0 14px; padding: 10px 0 0; }
+.dive-form legend { font: 700 .62rem var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--lb-faint); padding-right: 8px; }
+.dive-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
+.dive-grid label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; letter-spacing: .03em; color: var(--lb-faint); }
+.dive-grid label.wide { grid-column: 1 / -1; }
+.dive-grid input, .dive-grid select, .dive-grid textarea { font: inherit; font-size: .95rem; padding: 5px 7px; border: 1px solid var(--lb-rule); border-radius: 3px; background: var(--paper); color: var(--ink); min-width: 0; }
+.dive-grid textarea { resize: vertical; }
+.manual-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -8px 0 14px; }
+.delete-confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .85rem; }
+@media screen and (max-width: 760px) {
+  .dive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,12 +1,17 @@
-"""Dive routes: list, inbox, detail, samples, PATCH."""
+"""Dive routes: list, inbox, detail, samples, create, PATCH, DELETE."""
 
 from __future__ import annotations
 
 import json
+import re
+import sqlite3
+import uuid
+from datetime import datetime
 
-from flask import jsonify
+from flask import jsonify, url_for
 
 from ..db import get_db
+from ..libdc import DIVEMODES
 from .blueprint import (
     UTC_NOW_SQL,
     ApiError,
@@ -38,6 +43,27 @@ NONNEG_NUMBER_FIELDS = frozenset(
 )
 PATCHABLE = TEXT_FIELDS | NONNEG_NUMBER_FIELDS | {"rating", "trip_id"}
 
+# A dive entered by hand (ADR 0052) is known by this fingerprint prefix alone; an imported
+# dive's fingerprint is ``<serial>:<libdivecomputer fingerprint hex>`` (schema.sql).
+MANUAL_PREFIX = "manual:"
+# What a dive computer records. Only a manual dive changes these after it is created.
+CORE_FIELDS = frozenset(
+    {
+        "start_local", "duration_s", "max_depth_m", "avg_depth_m", "min_temp_c", "max_temp_c",
+        "dive_mode", "gases", "dive_number",
+    }
+)
+REQUIRED = ("start_local", "duration_s", "max_depth_m")
+CREATABLE = PATCHABLE | CORE_FIELDS | {"site_id"}
+# The modes libdivecomputer reports, so a manual dive uses the same words as an imported one.
+DIVE_MODES = tuple(DIVEMODES.values())
+START_FORMAT = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?")
+
+
+def is_manual(dive) -> bool:
+    """True for a dive entered by hand (ADR 0052)."""
+    return str(dive["fingerprint"]).startswith(MANUAL_PREFIX)
+
 
 def get_dive_or_404(dive_id: int):
     row = get_db().execute("SELECT * FROM dive WHERE id = ?", (dive_id,)).fetchone()
@@ -60,6 +86,7 @@ def dive_json(dive_id: int) -> dict:
         gases = []
     dive["site"] = site
     dive["gases"] = gases
+    dive["manual"] = is_manual(dive)
     return dive
 
 
@@ -99,27 +126,128 @@ def get_samples(dive_id: int):
     return jsonify([dict(r) for r in rows])
 
 
-def _validate_patch(body: dict) -> dict:
-    reject_unknown(body, PATCHABLE)
+def _check_field(key: str, value) -> None:
+    """A logbook field (or a new dive's ``site_id``), or a 400."""
+    if key in TEXT_FIELDS:
+        if not isinstance(value, str):
+            raise ApiError(f"{key} must be a string")
+    elif key in NONNEG_NUMBER_FIELDS:
+        if value is not None and not (is_number(value) and value >= 0):
+            raise ApiError(f"{key} must be a non-negative number or null")
+    elif key == "rating":
+        if value is not None and not (is_int(value) and 0 <= value <= 5):
+            raise ApiError("rating must be an integer 0-5 or null")
+    elif key in ("trip_id", "site_id") and value is not None:
+        table = key.removesuffix("_id")
+        if not is_int(value):
+            raise ApiError(f"{key} must be an integer or null")
+        found = get_db().execute(f"SELECT 1 FROM {table} WHERE id = ?", (value,)).fetchone()
+        if found is None:
+            raise ApiError(f"{table} {value} does not exist")
+
+
+def _start_local(value) -> str:
+    """Local wall-clock time with no offset (schema.sql), stored as ``YYYY-MM-DDTHH:MM:SS``."""
+    if not isinstance(value, str) or not START_FORMAT.fullmatch(value):
+        raise ApiError(
+            "start_local must be a local date and time, YYYY-MM-DDTHH:MM[:SS], with no UTC offset"
+        )
+    try:
+        return datetime.fromisoformat(value).isoformat(timespec="seconds")
+    except ValueError:
+        raise ApiError(f"start_local {value} is not a real date and time") from None
+
+
+def _gases_json(value) -> str:
+    """``gases`` (fractions, as the ``Dive`` shape decodes them) as ``gases_json``."""
+    shape = 'gases must be a list like [{"o2": 0.32, "he": 0}], with fractions'
+    if not isinstance(value, list):
+        raise ApiError(shape)
+    gases = []
+    for gas in value:
+        if not isinstance(gas, dict) or not set(gas) <= {"o2", "he"}:
+            raise ApiError(shape)
+        o2, he = gas.get("o2"), gas.get("he", 0)
+        if not (is_number(o2) and 0 < o2 <= 1):
+            raise ApiError("a gas's o2 must be a fraction above 0 and at most 1")
+        if not (is_number(he) and 0 <= he < 1):
+            raise ApiError("a gas's he must be a fraction of at least 0 and below 1")
+        if o2 + he > 1 + 1e-9:
+            raise ApiError("a gas's o2 and he add up to more than 1")
+        gases.append({"o2": float(o2), "he": float(he)})
+    return json.dumps(gases)
+
+
+def _core_value(key: str, value):
+    """One core field's value as stored, or a 400 (ADR 0052)."""
+    if key == "start_local":
+        return _start_local(value)
+    if key == "gases":
+        return _gases_json(value)
+    if key == "duration_s" and not (is_int(value) and value > 0):
+        raise ApiError("duration_s must be a whole number of seconds above 0")
+    if key == "max_depth_m" and not (is_number(value) and value > 0):
+        raise ApiError("max_depth_m must be a number of metres above 0")
+    if value is None:
+        return None
+    if key == "avg_depth_m" and not (is_number(value) and value >= 0):
+        raise ApiError("avg_depth_m must be a non-negative number or null")
+    if key in ("min_temp_c", "max_temp_c") and not is_number(value):
+        raise ApiError(f"{key} must be a number or null")
+    if key == "dive_mode" and value not in DIVE_MODES:
+        raise ApiError(f"dive_mode must be one of {', '.join(DIVE_MODES)}, or null")
+    if key == "dive_number" and not (is_int(value) and value > 0):
+        raise ApiError("dive_number must be a whole number above 0, or null")
+    return value
+
+
+def _columns(body: dict, allowed: frozenset[str]) -> dict:
+    """``body`` validated against ``allowed``, as column values (``gases`` → ``gases_json``)."""
+    reject_unknown(body, allowed)
     if not body:
-        raise ApiError(f"no fields to update; allowed: {', '.join(sorted(PATCHABLE))}")
+        raise ApiError(f"no fields to update; allowed: {', '.join(sorted(allowed))}")
+    columns = {}
     for key, value in body.items():
-        if key in TEXT_FIELDS:
-            if not isinstance(value, str):
-                raise ApiError(f"{key} must be a string")
-        elif key in NONNEG_NUMBER_FIELDS:
-            if value is not None and not (is_number(value) and value >= 0):
-                raise ApiError(f"{key} must be a non-negative number or null")
-        elif key == "rating":
-            if value is not None and not (is_int(value) and 0 <= value <= 5):
-                raise ApiError("rating must be an integer 0-5 or null")
-        elif key == "trip_id" and value is not None:
-            if not is_int(value):
-                raise ApiError("trip_id must be an integer or null")
-            found = get_db().execute("SELECT 1 FROM trip WHERE id = ?", (value,)).fetchone()
-            if found is None:
-                raise ApiError(f"trip {value} does not exist")
-    return body
+        if key in CORE_FIELDS:
+            columns["gases_json" if key == "gases" else key] = _core_value(key, value)
+        else:
+            _check_field(key, value)
+            columns[key] = value
+    return columns
+
+
+def _check_ranges(dive: dict) -> None:
+    """Rules across fields, on the dive as it would be stored."""
+    avg, deepest = dive.get("avg_depth_m"), dive.get("max_depth_m")
+    if avg is not None and deepest is not None and avg > deepest:
+        raise ApiError("avg_depth_m cannot be deeper than max_depth_m")
+    low, high = dive.get("min_temp_c"), dive.get("max_temp_c")
+    if low is not None and high is not None and low > high:
+        raise ApiError("min_temp_c cannot be warmer than max_temp_c")
+
+
+def _validate_patch(body: dict) -> dict:
+    return _columns(body, PATCHABLE)
+
+
+@bp.post("/dives")
+def create_dive():
+    """A dive entered by hand (ADR 0052): a ``manual:<uuid4>`` fingerprint and no computer."""
+    body = json_body()
+    reject_unknown(body, CREATABLE)
+    missing = [key for key in REQUIRED if body.get(key) is None]
+    if missing:
+        raise ApiError(f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} required")
+    columns = {"fingerprint": f"{MANUAL_PREFIX}{uuid.uuid4()}", **_columns(body, CREATABLE)}
+    _check_ranges(columns)
+    db = get_db()
+    cur = db.execute(
+        f"INSERT INTO dive ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",
+        tuple(columns.values()),
+    )
+    db.commit()
+    dive_id = cur.lastrowid
+    return jsonify(dive_json(dive_id)), 201, {"Location": url_for(".get_dive", dive_id=dive_id)}
 
 
 # Batch edit (the logbook's "Edit details"): fields that repeat across a day or trip.
@@ -177,13 +305,52 @@ def bulk_edit_dives():
 
 @bp.patch("/dives/<int:dive_id>")
 def patch_dive(dive_id: int):
-    get_dive_or_404(dive_id)
-    fields = _validate_patch(json_body())
+    dive = get_dive_or_404(dive_id)
+    body = json_body()
+    core = sorted(set(body) & CORE_FIELDS)
+    if not is_manual(dive) and core:
+        them = "it" if len(core) == 1 else "them"
+        raise ApiError(
+            f"{', '.join(core)}: recorded by the dive computer; only a dive entered by hand "
+            f"can change {them}"
+        )
+    fields = _columns(body, PATCHABLE | CORE_FIELDS if is_manual(dive) else PATCHABLE)
+    if core:
+        _check_ranges({**dict(dive), **fields})
     db = get_db()
     assignments = ", ".join(f"{k} = ?" for k in fields)
     db.execute(
         f"UPDATE dive SET {assignments}, updated_at = {UTC_NOW_SQL} WHERE id = ?",
         (*fields.values(), dive_id),
     )
+    if fields.get("start_local", dive["start_local"]) != dive["start_local"]:
+        # the snapshot described the old day and hour (ADR 0052, as ADR 0021 for a new place)
+        db.execute("DELETE FROM conditions_snapshot WHERE dive_id = ?", (dive_id,))
     db.commit()
     return jsonify(dive_json(dive_id))
+
+
+@bp.delete("/dives/<int:dive_id>")
+def delete_dive(dive_id: int):
+    """Only a manual dive: an imported one would come back with the next import (ADR 0052).
+
+    Its samples, raw log, conditions snapshot, course membership and photo rows go with it
+    (``ON DELETE CASCADE`` in schema.sql); its site, trip and course stay.
+    """
+    dive = get_dive_or_404(dive_id)
+    if not is_manual(dive):
+        raise ApiError(
+            "this dive came from a dive computer, and the next import of the same export "
+            "would bring it back; only a dive entered by hand can be deleted",
+            409,
+        )
+    db = get_db()
+    try:
+        db.execute("DELETE FROM dive WHERE id = ?", (dive_id,))
+        db.commit()
+    except sqlite3.IntegrityError as err:
+        db.rollback()
+        raise ApiError(
+            f"the dive could not be deleted: something still refers to it ({err})", 409
+        ) from None
+    return "", 204
