@@ -111,9 +111,17 @@ def test_model_sea_temperature_is_an_hourly_layer_beside_the_satellite_one():
     sst = by_id(build_layers(None, today=TODAY, now=NOW))["sst_model"]
     assert sst["group"] == "Temperature" and sst["time"] == "hourly" and sst["default_on"] is False
     tile = sst["tiles"][0]
-    assert f"LAYER={HOURLY}/thetao" in tile and "STYLE=cmap:thermal,range:0/32" in tile
+    assert f"LAYER={HOURLY}/thetao" in tile and "STYLE=cmap:thermal,range:" in tile
     assert sst["legend"]["unit"] == "°C" and sst["legend"]["quantity"] == "temperature"
-    assert (sst["legend"]["min"], sst["legend"]["max"]) == (0, 32)
+
+
+def test_model_sea_temperature_spans_68_to_90_f_for_contrast_in_warm_water():
+    # Frank, 2026-12-01: yes to a narrower range, "make those 'merica moves on it". On 0-32 C
+    # the Caribbean (about 27 C) was one colour; the ends are round Fahrenheit numbers.
+    sst = by_id(build_layers(None, today=TODAY, now=NOW))["sst_model"]
+    lo, hi = sst["legend"]["min"], sst["legend"]["max"]
+    assert (lo * 9 / 5 + 32, hi * 9 / 5 + 32) == (pytest.approx(68), pytest.approx(90, abs=0.01))
+    assert f"STYLE=cmap:thermal,range:{lo:g}/{hi:g}&" in sst["tiles"][0] + "&"
 
 
 def test_catalogue_is_data():

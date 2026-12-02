@@ -81,3 +81,9 @@ test("layerStamp: hourly layers show their hour, daily ones their date", () => {
   assert.equal(L.layerStamp({ date: "2026-11-29", valid: null }), "2026-11-29");
   assert.equal(L.layerStamp({ date: null }), null);
 });
+
+test("legendLabels: a Celsius range with a fraction (68-90 F) reads as whole F, and C to a tenth", () => {
+  const sst = { unit: "°C", quantity: "temperature", min: 20, max: 32.2222, colors: [] };
+  assert.deepEqual(L.legendLabels(sst, "imperial"), { min: "68", max: "90 °F" });
+  assert.deepEqual(L.legendLabels(sst, "metric"), { min: "20", max: "32.2 °C" });
+});
