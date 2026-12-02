@@ -226,10 +226,6 @@ def _check_ranges(dive: dict) -> None:
         raise ApiError("min_temp_c cannot be warmer than max_temp_c")
 
 
-def _validate_patch(body: dict) -> dict:
-    return _columns(body, PATCHABLE)
-
-
 @bp.post("/dives")
 def create_dive():
     """A dive entered by hand (ADR 0052): a ``manual:<uuid4>`` fingerprint and no computer."""
@@ -279,9 +275,8 @@ def bulk_edit_dives():
     if add_tags is not None and not isinstance(add_tags, str):
         raise ApiError("add_tags must be a string")
     fields = {k: v for k, v in changes.items() if k != "add_tags"}
-    reject_unknown(fields, BULK_FIELDS)
     if fields:
-        _validate_patch(fields)
+        fields = _columns(fields, BULK_FIELDS)
     db = get_db()
     wanted = sorted(set(dive_ids))
     marks = ", ".join("?" * len(wanted))
@@ -307,14 +302,15 @@ def bulk_edit_dives():
 def patch_dive(dive_id: int):
     dive = get_dive_or_404(dive_id)
     body = json_body()
+    manual = is_manual(dive)
     core = sorted(set(body) & CORE_FIELDS)
-    if not is_manual(dive) and core:
+    if core and not manual:
         them = "it" if len(core) == 1 else "them"
         raise ApiError(
             f"{', '.join(core)}: recorded by the dive computer; only a dive entered by hand "
             f"can change {them}"
         )
-    fields = _columns(body, PATCHABLE | CORE_FIELDS if is_manual(dive) else PATCHABLE)
+    fields = _columns(body, PATCHABLE | CORE_FIELDS if manual else PATCHABLE)
     if core:
         _check_ranges({**dict(dive), **fields})
     db = get_db()
