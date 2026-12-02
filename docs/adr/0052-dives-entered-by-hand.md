@@ -51,7 +51,10 @@ Status: accepted, 2026-12-02
 - **Elsewhere.**
   - Re-importing never touches a manual dive: the importer matches by fingerprint alone, and
     `manual:` never equals `<serial>:<hex>`.
-  - The Subsurface export writes a dive without a computer or samples.
+  - The Subsurface export writes a dive without a computer or samples, and marks it the way
+    Subsurface marks its own manual dives: `<divecomputer model="manually added dive">`
+    (`manual_dc_name` in Subsurface's `core/divecomputer.cpp`, read 2026-12-02;
+    `SUBSURFACE_MANUAL_MODEL` in `export/subsurface.py`). Frank, 2026-12-02: "yes mark them".
   - Conditions capture needs only the site and the time, so it works for a placed manual dive.
 
 ## Alternatives
@@ -106,8 +109,6 @@ Status: accepted, 2026-12-02
 - Nothing detects a dive added by hand that the computer did record. After the next import it
   shows twice; delete the manual copy.
 - A manual dive has no profile ("No profile samples for this dive.").
-- The Subsurface export writes a manual dive with an empty `<divecomputer>`, no model. Subsurface
-  may name its own manual dives "manually added dive"; that is unchecked and not written.
 - SQLite reuses the highest dive id after that dive is deleted. A link to a deleted dive's
   sheet can then open the next dive added.
 - A table added later that refers to `dive(id)` should say `ON DELETE CASCADE`, or deleting a

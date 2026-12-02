@@ -16,6 +16,12 @@ import sqlite3
 import xml.etree.ElementTree as ET
 import zlib
 
+from thermocline.api.dives import is_manual
+
+# Subsurface's divecomputer model for a dive entered by hand (`manual_dc_name` in its
+# core/divecomputer.cpp); it treats a dive with this model as manually added.
+SUBSURFACE_MANUAL_MODEL = "manually added dive"
+
 DIVEMODES = {"ccr": "CCR", "scr": "PSCR", "freedive": "Freedive"}
 
 
@@ -147,7 +153,10 @@ def _dive(parent: ET.Element, d: sqlite3.Row, samples: list[sqlite3.Row]) -> Non
     if d["weight_kg"] is not None:
         ET.SubElement(el, "weightsystem", weight=milli(d["weight_kg"], "kg"), description="")
 
-    model = " ".join(x for x in (d["computer_vendor"], d["computer_model"]) if x)
+    if is_manual(d):  # entered by hand (ADR 0052): Subsurface's own mark for such a dive
+        model = SUBSURFACE_MANUAL_MODEL
+    else:
+        model = " ".join(x for x in (d["computer_vendor"], d["computer_model"]) if x)
     dc = ET.SubElement(el, "divecomputer")
     _set(dc, "model", model)
     _set(dc, "dctype", DIVEMODES.get(d["dive_mode"] or ""))
