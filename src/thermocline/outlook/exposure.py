@@ -45,6 +45,7 @@ TRADES_MAX_LAT = 25  # the trade-wind belt, for the text's last sentence
 TRADES_FROM = {"north": 67.5, "south": 112.5}  # ENE north of the equator, ESE south
 
 INLAND_TEXT = "Inland water: no sea forecast applies."
+KIND_SOURCE = "site kind"  # the source of an exposure decided by the site's kind alone
 SOURCE = (
     f"OpenStreetMap water polygons (OpenFreeMap vector tiles): zoom {NEAR_ZOOM} within "
     f"{NEAR_RADIUS_M // 1000} km, zoom {FAR_ZOOM} to {FETCH_CAP_M // 1000} km"
@@ -255,25 +256,29 @@ def relation(fetch: list[float] | None, from_deg: float) -> str:
     return "partial"
 
 
-def _arcs(fetch: list[float], keep) -> list[tuple[float, float]]:
-    """Runs of neighbouring bearings whose fetch passes ``keep``, as (first, last) bearings
-    going clockwise (``last`` may pass 360)."""
-    n, step = len(fetch), 360 / len(fetch)
+def _runs(fetch: list[float], keep) -> list[list[int]]:
+    """Runs of neighbouring bearings (indexes into ``fetch``, clockwise) whose fetch passes
+    ``keep``; one run of every index when all do."""
+    n = len(fetch)
     flags = [keep(f) for f in fetch]
     if all(flags):
-        return [(0.0, 360.0)]
+        return [list(range(n))]
     first_out = flags.index(False)
-    runs, start, length = [], None, 0
+    runs: list[list[int]] = []
+    run: list[int] = []
     for k in range(1, n + 1):  # ends on first_out, which closes any open run
         i = (first_out + k) % n
         if flags[i]:
-            if start is None:
-                start, length = i, 0
-            length += 1
-        elif start is not None:
-            runs.append((start, length))
-            start = None
-    return [(i * step, i * step + (count - 1) * step) for i, count in runs]
+            run.append(i)
+        elif run:
+            runs.append(run)
+            run = []
+    return runs
+
+
+def _arc(run: list[int], step: float) -> tuple[float, float]:
+    """A run as (first, last) bearing going clockwise; ``last`` may pass 360."""
+    return run[0] * step, run[0] * step + (len(run) - 1) * step
 
 
 def _join(names: list[str]) -> str:
@@ -289,16 +294,6 @@ def _facing(arc: tuple[float, float]) -> str:
     return a if a == b else f"{a} to {b}"
 
 
-def _land_names(arcs: list[tuple[float, float]]) -> list[str]:
-    names: list[str] = []
-    for start, end in arcs:
-        inside = [d for d in range(0, 720, 45) if start <= d <= end]
-        for d in inside or [(start + end) / 2]:
-            if name8(d) not in names:
-                names.append(name8(d))
-    return names
-
-
 def _spans(arcs: list[tuple[float, float]]) -> str:
     return _join(
         [
@@ -309,64 +304,74 @@ def _spans(arcs: list[tuple[float, float]]) -> str:
 
 
 def _reach(metres: float) -> str:
-    """ "50+ km" at the cap, else the distance rounded down to tens of kilometres."""
+    """The distance as text: "50+ km" at the cap, else rounded down to tens of km."""
     km = FETCH_CAP_M // 1000 if metres >= FETCH_CAP_M else int(metres // 10_000) * 10
     return f"{km}+ km"
 
 
-def describe(fetch: list[float], lat: float) -> str:
-    """The exposure in words: where the site faces open water (``OPEN_M`` or more, the same
-    limit that makes a wind onshore), the land close by, and how the usual trade winds meet
-    it (in the trade-wind belt)."""
-    sentences = []
+def _open_sentence(fetch: list[float]) -> str:
+    """Where the site faces open water (``OPEN_M`` or more, the limit that makes a wind
+    onshore), else where it opens up most."""
     step = 360 / len(fetch)
-    open_arcs = _arcs(fetch, lambda f: f >= OPEN_M)
-    if open_arcs == [(0.0, 360.0)]:
-        sentences.append(f"Open water all round: {_reach(min(fetch))} in every direction.")
-    elif open_arcs:
-        widest = max(open_arcs, key=lambda a: a[1] - a[0])
-        reach = min(
-            fetch[int(b // step) % len(fetch)]
-            for a, e in open_arcs
-            for b in range(int(a), int(e) + 1, int(step))
-        )
-        sentences.append(
-            f"Faces {_facing(widest)}: open water for {_reach(reach)} {_spans(open_arcs)}."
-        )
-    elif max(fetch) >= LAND_TEXT_M:
-        top = max(fetch)
-        arcs = _arcs(fetch, lambda f: f >= 0.8 * top)
+    runs = _runs(fetch, lambda f: f >= OPEN_M)
+    if len(runs) == 1 and len(runs[0]) == len(fetch):
+        return f"Open water all round: {_reach(min(fetch))} in every direction."
+    if runs:
+        arcs = [_arc(r, step) for r in runs]
         widest = max(arcs, key=lambda a: a[1] - a[0])
-        sentences.append(
+        reach = min(fetch[i] for r in runs for i in r)
+        return f"Faces {_facing(widest)}: open water for {_reach(reach)} {_spans(arcs)}."
+    top = max(fetch)
+    if top >= LAND_TEXT_M:
+        arcs = [_arc(r, step) for r in _runs(fetch, lambda f: f >= 0.8 * top)]
+        widest = max(arcs, key=lambda a: a[1] - a[0])
+        return (
             f"Faces {_facing(widest)}: open water for up to {round(top / 1000)} km {_spans(arcs)}."
         )
-    else:
-        sentences.append(f"Enclosed water: land within {LAND_TEXT_M // 1000} km all round.")
+    return f"Enclosed water: land within {LAND_TEXT_M // 1000} km all round."
 
-    land = _land_names(_arcs(fetch, lambda f: f < LAND_TEXT_M)) if max(fetch) >= LAND_TEXT_M else []
-    if len(land) > 4:
-        land_text = (
-            f"Land within {LAND_TEXT_M // 1000} km from the {land[0]} round to the {land[-1]}"
-        )
-    elif land:
-        land_text = f"Land within {LAND_TEXT_M // 1000} km to the {_join(land)}"
-    else:
-        land_text = ""
 
+def _land_clause(fetch: list[float]) -> str:
+    """ "Land within 2 km to the ...", naming the eight-point directions it lies in."""
+    if max(fetch) < LAND_TEXT_M:
+        return ""  # enclosed: already said
+    step = 360 / len(fetch)
+    names: list[str] = []
+    for run in _runs(fetch, lambda f: f < LAND_TEXT_M):
+        start, end = _arc(run, step)
+        inside = [d for d in range(0, 720, 45) if start <= d <= end]
+        for d in inside or [(start + end) / 2]:
+            if name8(d) not in names:
+                names.append(name8(d))
+    if not names:
+        return ""
+    km = LAND_TEXT_M // 1000
+    if len(names) > 4:
+        return f"Land within {km} km from the {names[0]} round to the {names[-1]}"
+    return f"Land within {km} km to the {_join(names)}"
+
+
+TRADES_VERBS = {
+    "onshore": "blow onshore",
+    "partial": "are partly sheltered",
+    "offshore": "blow offshore",
+}
+
+
+def describe(fetch: list[float], lat: float) -> str:
+    """The exposure in words: where the site faces open water, the land close by, and how
+    the usual trade winds meet it (in the trade-wind belt)."""
+    sentences = [_open_sentence(fetch)]
+    land = _land_clause(fetch)
     trades = ""
     if abs(lat) <= TRADES_MAX_LAT:
         frm = TRADES_FROM["north" if lat >= 0 else "south"]
         rel = relation(fetch, frm)
-        verb = {
-            "onshore": "blow onshore",
-            "partial": "are partly sheltered",
-            "offshore": "blow offshore",
-        }
-        trades = f"the usual trade winds (from the {compass16(frm)}) {verb[rel]} here"
-        if land_text and rel == "offshore":
-            land_text, trades = f"{land_text}, so {trades}", ""
-    if land_text:
-        sentences.append(land_text + ".")
+        trades = f"the usual trade winds (from the {compass16(frm)}) {TRADES_VERBS[rel]} here"
+        if land and rel == "offshore":  # the land is why
+            land, trades = f"{land}, so {trades}", ""
+    if land:
+        sentences.append(land + ".")
     if trades:
         sentences.append(trades[0].upper() + trades[1:] + ".")
     return " ".join(sentences)
@@ -389,7 +394,7 @@ def compute(lat: float, lon: float, kind: str, get_tile) -> dict:
     or raises ``OceanDataError``. Springs and quarries are inland without asking for tiles;
     so is a site with no sea near it on the coarse tiles (the fine ones are then skipped)."""
     if kind in INLAND_KINDS:
-        return {"inland": True, "fetch_m": [], "source": f"site kind '{kind}'"}
+        return {"inland": True, "fetch_m": [], "source": f"{KIND_SOURCE} '{kind}'"}
     far = _grid_from_tiles(lat, lon, FAR_RADIUS_M, FAR_CELL_M, FAR_ZOOM, get_tile)
     if far.nearest_water(FAR_SEA_CHECK_M) is None:
         return {"inland": True, "fetch_m": [], "source": SOURCE}

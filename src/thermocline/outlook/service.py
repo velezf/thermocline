@@ -79,7 +79,7 @@ def _distance_m(lat1, lon1, lat2, lon2) -> float:
 def _stale(row: sqlite3.Row, site: sqlite3.Row) -> bool:
     """Moved since, or its kind now says otherwise about being a spring or quarry."""
     moved = _distance_m(row["lat"], row["lon"], site["lat"], site["lon"]) > exposure.MOVED_M
-    by_kind = row["source"].startswith("site kind")
+    by_kind = row["source"].startswith(exposure.KIND_SOURCE)
     return moved or by_kind != (site["kind"] in exposure.INLAND_KINDS)
 
 
@@ -146,6 +146,46 @@ def cmems_series_reader(app: Flask):
     return read
 
 
+def _forecast_series(
+    app: Flask, lat, lon, windows, sources: dict, missing: list
+) -> tuple[dict, bool]:
+    """Wind, waves and current over the windows; fills ``sources`` and ``missing`` and says
+    whether a source failed (a missing login is not a failure)."""
+    start, end = windows[0].start, windows[-1].end
+    series: dict = {}
+    failed = False
+
+    def miss(key, dataset, reason, url=None, failure=True):
+        nonlocal failed
+        series[key] = None
+        sources[key] = {"dataset": dataset, "reason": reason, "url": url}
+        missing.append(key)
+        failed = failed or failure
+
+    session = http_session(app)
+    for src in (forecast.WIND, forecast.WAVES):
+        try:
+            series[src.key], sources[src.key] = forecast.read_series(session, src, lat, lon, start)
+        except OceanDataError as exc:
+            miss(src.key, src.grid.dataset, exc.reason, exc.url)
+
+    read_range = cmems_series_reader(app)
+    dataset = particles.CURRENTS.dataset
+    if read_range is None:
+        miss("current", dataset, NO_LOGIN, failure=False)
+        return series, failed
+    try:
+        series["current"], sources["current"] = forecast.read_current(
+            read_range, lat, lon, start, end
+        )
+    except OceanDataError as exc:
+        miss("current", dataset, exc.reason)
+    except Exception as exc:  # noqa: BLE001 - an injected reader's own error; never secrets
+        app.logger.warning("outlook current failed: %s", type(exc).__name__)
+        miss("current", dataset, f"the data service failed ({type(exc).__name__})")
+    return series, failed
+
+
 def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> tuple[dict, bool]:
     """The ``Outlook`` (docs/api.md) and whether a source failed (so it is kept briefly)."""
     now = utc_now()
@@ -174,39 +214,8 @@ def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> tuple[dict
         return payload, False
 
     windows = forecast.day_windows(now, lon)
-    start, end = windows[0].start, windows[-1].end
-    series: dict = {}
-    session = http_session(app)
-    for src in (forecast.WIND, forecast.WAVES):
-        try:
-            series[src.key], sources[src.key] = forecast.read_series(session, src, lat, lon, start)
-        except OceanDataError as exc:
-            series[src.key] = None
-            sources[src.key] = {"dataset": src.grid.dataset, "reason": exc.reason, "url": exc.url}
-            missing.append(src.key)
-            failed = True
-
-    read_range = cmems_series_reader(app)
-    series["current"] = None
-    if read_range is None:
-        sources["current"] = {"dataset": particles.CURRENTS.dataset, "reason": NO_LOGIN}
-        missing.append("current")
-    else:
-        try:
-            series["current"], sources["current"] = forecast.read_current(
-                read_range, lat, lon, start, end
-            )
-        except OceanDataError as exc:
-            sources["current"] = {"dataset": particles.CURRENTS.dataset, "reason": exc.reason}
-            missing.append("current")
-            failed = True
-        except Exception as exc:  # noqa: BLE001 - an injected reader's own error; never secrets
-            app.logger.warning("outlook current failed: %s", type(exc).__name__)
-            reason = f"the data service failed ({type(exc).__name__})"
-            sources["current"] = {"dataset": particles.CURRENTS.dataset, "reason": reason}
-            missing.append("current")
-            failed = True
-
+    series, failed_series = _forecast_series(app, lat, lon, windows, sources, missing)
+    failed = failed or failed_series
     payload["days"] = forecast.daily(
         windows, series, exp["fetch_m"] if exp else None, payload["yardstick"]
     )

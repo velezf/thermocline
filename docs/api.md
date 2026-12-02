@@ -168,7 +168,8 @@ neither are dive titles and courses (Subsurface has no field for them).
   logged"). The page writes each line from the factor's values (`static/js/map/outlook.js`).
 - `sources` = per `wind`, `waves`, `current`: `{dataset, url, lat, lon, first, last}` (the grid
   cell that answered and the series' time span; `url` null for Copernicus) or
-  `{dataset, reason}`; `exposure`: `{source, computed_at}` or `{dataset, reason}`.
+  `{dataset, reason, url}` (the failed query, or null); `exposure`: `{source, computed_at}` or
+  `{dataset, reason}`.
 - `missing` = the factors (or `exposure`) that could not be had; `current` without a Copernicus
   login.
 - `yardstick` = `{wave_height_m, current_speed_ms}`: the largest in `conditions_snapshot`, or null.
