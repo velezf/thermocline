@@ -19,7 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from . import particles
 from .bleaching import baa_to_alert
-from .erddap import GridSource, OceanDataError, PointResult, point_value
+from .erddap import GridSource, NoValueNearby, OceanDataError, PointResult, point_value
 from .moon import moon_phase
 
 PFEG = "https://coastwatch.pfeg.noaa.gov/erddap"
@@ -109,6 +109,10 @@ CURRENT_NOTE = (
     "absolute geostrophic velocity from satellite altimetry: no wind-driven or tidal "
     "part, 0.25 degree grid, unreliable within a few degrees of the equator"
 )
+INLAND_REASON = (
+    "inland water: no sea-temperature product has sea within reach of the site, so the wave "
+    "model's nearest sea cell does not describe it"
+)
 MOON_NOTE = (
     "computed locally (Meeus, Astronomical Algorithms); a dive's start_local carries no "
     "time zone and is treated as UTC (phase error under 0.02)"
@@ -127,6 +131,12 @@ class PoliteSession:
             self._sleep(self._delay)
         self._first = False
         return self._session.get(url, **kwargs)
+
+
+def _inland(sst, errors: list) -> bool:
+    """No sea at the site: every gap-free sea-temperature product answered, with no value
+    within reach (not an outage, and not a date the products don't cover yet)."""
+    return sst is None and bool(errors) and all(isinstance(e, NoValueNearby) for e in errors)
 
 
 def current_from_uv(u: float, v: float) -> tuple[float, float]:
@@ -189,13 +199,21 @@ def _copernicus_current(read, lat: float, lon: float, day: date, when: datetime 
 
 
 def _first_answer(
-    session, candidates: list[GridSource], lat: float, lon: float, day: date, today
+    session,
+    candidates: list[GridSource],
+    lat: float,
+    lon: float,
+    day: date,
+    today,
+    errors: list | None = None,
 ) -> tuple[PointResult | None, GridSource | None, dict]:
     tried = []
     for src in candidates:
         try:
             result = point_value(session, src, lat, lon, day, today=today)
         except OceanDataError as exc:
+            if errors is not None:
+                errors.append(exc)
             tried.append({"dataset": src.dataset, "reason": exc.reason, "url": exc.url})
             continue
         source = {
@@ -259,16 +277,27 @@ def compute_conditions(
     out: dict = {}
     sources: dict = {}
 
-    def fetch(candidates):
-        return _first_answer(polite, candidates, lat, lon, day, today)
+    def fetch(candidates, errors=None):
+        return _first_answer(polite, candidates, lat, lon, day, today, errors)
 
+    sst_errors: list = []
     for field, candidates in (
         ("sst_c", SST),
         ("chlorophyll_mg_m3", CHLOROPHYLL),
         ("kd490_per_m", KD490),
         ("wave_height_m", WAVES),
     ):
-        result, src, source = fetch(candidates)
+        if field == "wave_height_m" and _inland(out["sst_c"], sst_errors):
+            out[field] = None
+            sources[field] = {
+                "dataset": None,
+                "date_used": None,
+                "url": None,
+                "reason": INLAND_REASON,
+                "tried": [],
+            }
+            continue
+        result, src, source = fetch(candidates, sst_errors if field == "sst_c" else None)
         out[field] = _single(result, src, field)
         sources[field] = source
 

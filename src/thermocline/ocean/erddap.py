@@ -35,6 +35,11 @@ class NoData(OceanDataError):
     """The service answered, but there is no value for this place and date."""
 
 
+class NoValueNearby(NoData):
+    """The dataset answered for this date, but no cell within reach has a value (for a gap-free
+    sea-temperature product: no sea there)."""
+
+
 class FetchError(OceanDataError):
     """The service could not be reached or failed (worth trying again later)."""
 
@@ -234,7 +239,7 @@ def point_value(
     except (ValueError, KeyError, TypeError, IndexError) as exc:
         raise FetchError(f"{src.dataset}: unreadable response ({exc})", url) from exc
     if picked is None:
-        raise NoData(
+        raise NoValueNearby(
             f"{src.dataset}: no valid value within {src.cells} cells "
             f"and {src.days} days (land, cloud or ice)",
             url,
