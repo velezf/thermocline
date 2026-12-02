@@ -116,7 +116,7 @@ def test_the_outlook_for_a_lee_shore(oc, db):
     assert "OpenStreetMap" in exp["source"]
     days = body["days"]
     assert days[0]["date"] == "2026-12-02"
-    assert 1 <= len(days) <= 6
+    assert 1 <= len(days) <= 3  # three days at most (ADR 0050)
     for d in days:
         assert d["label"] == L.LEVELS[d["level"]]
         assert set(d["factors"]) == {"wind", "waves", "current"}

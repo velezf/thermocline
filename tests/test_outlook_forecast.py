@@ -74,13 +74,14 @@ def test_nautical_offset_is_longitude_over_15_rounded():
     assert F.nautical_offset(120.1) == 8
 
 
-def test_day_windows_run_8_to_17_at_the_site():
+def test_day_windows_run_8_to_17_at_the_site_for_three_days():
+    # Frank, 2026-12-02: "maybe just keep the outlook limited to 3 days though".
     windows = F.day_windows(datetime(2026, 12, 2, 15, tzinfo=UTC), -68.3)
-    assert len(windows) == 6
+    assert len(windows) == 3
     assert windows[0].date == date(2026, 12, 2)
     assert windows[0].start == datetime(2026, 12, 2, 13, tzinfo=UTC)
     assert windows[0].end == datetime(2026, 12, 2, 22, tzinfo=UTC)
-    assert windows[5].date == date(2026, 12, 7)
+    assert windows[2].date == date(2026, 12, 4)
 
 
 def test_the_sites_today_can_be_utc_yesterday():
@@ -155,7 +156,8 @@ def test_current_series_all_land_is_none():
 
 T0 = datetime(2026, 12, 2, tzinfo=UTC)
 NOW = datetime(2026, 12, 2, 6, tzinfo=UTC)
-WINDOWS = F.day_windows(NOW, 0.0)  # longitude 0: the window is 08:00-17:00 UTC
+# longitude 0: the window is 08:00-17:00 UTC; six days, to test how sources cover days
+WINDOWS = F.day_windows(NOW, 0.0, days=6)
 # A point 300 m off a coast that runs north-south, land to the east (Bonaire's lee).
 LEE_FETCH = [X.FETCH_CAP_M if b == 0 or b >= 180 else 300.0 for b in range(0, 360, 10)]
 CALM = {"wind": (5, 90), "waves": (0.3, 6, 90), "current": 0.1}
@@ -371,7 +373,7 @@ def bonaire_days(point):
 def test_bonaire_lee_is_calmer_than_the_windward_shore_under_the_same_trades():
     lee, windward = bonaire_days(LEE), bonaire_days(WINDWARD)
     assert [d["date"] for d in lee] == [d["date"] for d in windward]
-    assert len(lee) == 6  # waves end 2026-12-08T18:00Z, before that day's window closes
+    assert len(lee) == 3  # the horizon (ADR 0050); the recorded waves run to 2026-12-08
     assert lee[0]["level"] == 1
     assert windward[0]["level"] >= 2
     assert lee[0]["factors"]["wind"]["exposure"] == "offshore"
