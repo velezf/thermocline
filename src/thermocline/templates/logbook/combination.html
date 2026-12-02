@@ -77,9 +77,9 @@
     {% set first = whole.first %}
     <section class="conditions" aria-label="Ocean conditions">
       <h2>Ocean conditions</h2>
-      <p class="cond-missing">Each log keeps its own snapshot.
+      <p class="combined-conditions">Each log keeps its own snapshot.
         {% if has_conditions %}The first log's is on <a href="/dives/{{ first.id }}#conditions">{{ label(first) }}'s sheet</a>.
-        {% else %}None captured for the first log yet: capture it on <a href="/dives/{{ first.id }}#conditions">{{ label(first) }}'s sheet</a>.{% endif %}
+        {%- else %}None is captured for the first log yet: capture it on <a href="/dives/{{ first.id }}#conditions">{{ label(first) }}'s sheet</a>.{% endif %}
       </p>
     </section>
 

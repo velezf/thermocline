@@ -527,6 +527,7 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 .session .profile { margin: 0 0 6px; }
 .session-sheet { font-size: .85rem; font-weight: 600; }
 .session-gap { margin: 6px 0; text-align: center; font-family: var(--lb-hand); color: var(--lb-pen); }
+.combined-conditions { color: var(--lb-faint); font-size: .9rem; }
 @media print {
   .session { break-inside: avoid; }
 }

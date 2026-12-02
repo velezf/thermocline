@@ -370,3 +370,25 @@ def test_sites_page_counts_a_combination_once(client, conn, log):
     body = page(client, "/sites")
     assert re.search(r'title="These dives in the logbook">2</a>', body)
     assert "1 site · 2 dives" in body
+
+
+def test_hint_inside_a_course_carries_the_course_rule(client, log):
+    client.post("/api/courses", json={"name": "DSMB", "dive_ids": [log["first"], log["second"]]})
+    hint = re.search(r'<tr class="combine-hint[^"]*"[^>]*>', page(client, "/logbook")).group(0)
+    assert "in-course" in hint and "data-run=" in hint
+
+
+def test_combined_view_conditions_note_says_whether_the_first_log_has_one(client, conn, log):
+    cid = combine(client, [log["first"], log["second"]])
+    note = re.search(
+        r'<p class="combined-conditions">(.*?)</p>', page(client, f"/combinations/{cid}"), re.DOTALL
+    )
+    assert note and "None is captured" in note.group(1)
+    conn.execute(
+        "INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.1)", (log["first"],)
+    )
+    conn.commit()
+    note = re.search(
+        r'<p class="combined-conditions">(.*?)</p>', page(client, f"/combinations/{cid}"), re.DOTALL
+    )
+    assert "The first log's is on" in note.group(1) and "sheet</a>." in note.group(1)
