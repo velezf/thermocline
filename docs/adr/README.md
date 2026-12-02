@@ -56,3 +56,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0047](0047-hourly-copernicus-ocean-model.md) | The Copernicus layers use the hourly model and show the current hour | accepted |
 | [0048](0048-dive-sheet-currents-from-copernicus.md) | The dive sheet's current comes from the Copernicus model, at the dive's hour | accepted |
 | [0049](0049-model-sea-temperature-68-to-90-f.md) | The model sea temperature is coloured from 68 to 90 °F | accepted |
+| [0051](0051-combined-dives-group-the-logs-of-one-dive.md) | Combined dives group the logs of one dive on the logbook; nothing is merged | proposed |
