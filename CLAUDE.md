@@ -22,7 +22,9 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 
 - `uv sync`, then `uv run pytest`. Tests marked `libdc` skip unless the library is built
   (`scripts/build-libdc.sh`).
-- Run: `uv run flask --app thermocline run --port <DEFAULT_PORT>`.
+- Run: `scripts/serve.sh` (background, on `DEFAULT_PORT`, log in `instance/server.log`);
+  stop: `scripts/stop.sh`. Both take a port argument. In the foreground:
+  `uv run flask --app thermocline run --port <DEFAULT_PORT>`.
 - Each feature package owns its routes (see `docs/api.md`) and plugs in through its own
   `init_app(app)`; adding a feature never edits another feature's files.
 - Your dive data lives in `instance/` and is gitignored. Never commit a Shearwater export
