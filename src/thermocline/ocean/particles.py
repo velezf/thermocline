@@ -32,6 +32,7 @@ from datetime import UTC, date, datetime, time
 import requests
 
 from .erddap import FetchError, OceanDataError
+from .layers import CMEMS_SURFACE
 
 
 @dataclass(frozen=True)
@@ -213,13 +214,31 @@ def encode(grid: Grid) -> dict:
     }
 
 
-def open_cmems(src: FieldSource, bbox, when: datetime, *, username: str, password: str) -> Grid:
-    """The surface u/v grid from Copernicus Marine for an area and step (needs the network)."""
+@dataclass
+class GridSeries:
+    """Copernicus surface currents over an area and time range."""
+
+    times: list[str]  # ISO UTC
+    lats: list[float]  # ascending
+    lons: list[float]  # ascending
+    u: list[list[float]]  # per time, row-major, south row first
+    v: list[list[float]]
+
+
+# The product's one surface level (m below the surface): asking for exactly it, rather than a
+# range around it, keeps the toolbox from warning on every request.
+SURFACE_DEPTH_M = -float(CMEMS_SURFACE)
+
+
+def open_cmems_range(
+    src: FieldSource, bbox, start: datetime, end: datetime, *, username: str, password: str
+) -> GridSeries:
+    """Surface u/v from Copernicus Marine for an area over a time range (needs the network).
+    The map's particles read one step (``open_cmems``); the dive outlook reads days."""
     import copernicusmarine
     import numpy as np
 
     w, s, e, n = bbox
-    stamp = when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
     try:
         ds = copernicusmarine.open_dataset(
             dataset_id=src.dataset,
@@ -228,29 +247,39 @@ def open_cmems(src: FieldSource, bbox, when: datetime, *, username: str, passwor
             maximum_longitude=e,
             minimum_latitude=s,
             maximum_latitude=n,
-            minimum_depth=0,
-            maximum_depth=1,
-            start_datetime=stamp,
-            end_datetime=stamp,
+            minimum_depth=SURFACE_DEPTH_M,
+            maximum_depth=SURFACE_DEPTH_M,
+            start_datetime=start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+            end_datetime=end.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
             username=username,
             password=password,
         )
-        u = ds[src.u].isel(time=0, depth=0).values
-        v = ds[src.v].isel(time=0, depth=0).values
+        u = ds[src.u].isel(depth=0).values
+        v = ds[src.v].isel(depth=0).values
         lats = [float(x) for x in ds["latitude"].values]
         lons = [float(x) for x in ds["longitude"].values]
-        valid = np.datetime_as_string(ds["time"].values[0], unit="s") + "Z"
+        times = [str(t) + "Z" for t in np.datetime_as_string(ds["time"].values, unit="s")]
     except Exception as exc:  # the toolbox raises its own types; never echo the password
         message = str(exc).replace(password, "***") if password else str(exc)
         raise FetchError(f"Copernicus Marine: {type(exc).__name__}: {message[:200]}") from exc
     if lats and lats[0] > lats[-1]:  # south row first
-        lats, u, v = lats[::-1], u[::-1], v[::-1]
-    return Grid(
-        time=valid,
+        lats, u, v = lats[::-1], u[:, ::-1, :], v[:, ::-1, :]
+    return GridSeries(
+        times=times,
         lats=lats,
         lons=lons,
-        u=[float(x) for x in u.ravel()],
-        v=[float(x) for x in v.ravel()],
+        u=[[float(x) for x in step.ravel()] for step in u],
+        v=[[float(x) for x in step.ravel()] for step in v],
+    )
+
+
+def open_cmems(src: FieldSource, bbox, when: datetime, *, username: str, password: str) -> Grid:
+    """The surface u/v grid from Copernicus Marine for an area and step (needs the network)."""
+    series = open_cmems_range(src, bbox, when, when, username=username, password=password)
+    if not series.times:
+        raise FetchError(f"Copernicus Marine: no step at {when.astimezone(UTC):%Y-%m-%dT%H:%M}Z")
+    return Grid(
+        time=series.times[0], lats=series.lats, lons=series.lons, u=series.u[0], v=series.v[0]
     )
 
 

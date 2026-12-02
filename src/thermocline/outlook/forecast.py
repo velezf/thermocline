@@ -17,6 +17,7 @@ import requests
 
 from ..ocean import conditions, particles
 from ..ocean.erddap import FetchError, GridSource, NoData, OceanDataError, build_url
+from ..ocean.particles import GridSeries, open_cmems_range  # one Copernicus reader
 from . import exposure, levels
 
 DAY_START_H, DAY_END_H = 8, 17  # the day window at the site, both ends included
@@ -95,17 +96,6 @@ class Series:
     lat: float  # the grid cell that answered
     lon: float
     step_hours: int
-
-
-@dataclass
-class GridSeries:
-    """Copernicus surface currents over an area and time range."""
-
-    times: list[str]  # ISO UTC
-    lats: list[float]  # ascending
-    lons: list[float]  # ascending
-    u: list[list[float]]  # per time, row-major, south row first
-    v: list[list[float]]
 
 
 @dataclass(frozen=True)
@@ -217,48 +207,6 @@ CURRENT_NOTE = (
     "modelled surface current (Copernicus Marine global analysis and forecast, 1/12 degree, "
     "hourly) at the nearest model water cell"
 )
-
-
-def open_cmems_range(
-    src, bbox, start: datetime, end: datetime, *, username, password
-) -> GridSeries:
-    """Surface u/v from Copernicus Marine for an area over a time range (needs the network)."""
-    import copernicusmarine
-    import numpy as np
-
-    w, s, e, n = bbox
-    try:
-        ds = copernicusmarine.open_dataset(
-            dataset_id=src.dataset,
-            variables=[src.u, src.v],
-            minimum_longitude=w,
-            maximum_longitude=e,
-            minimum_latitude=s,
-            maximum_latitude=n,
-            minimum_depth=0,
-            maximum_depth=1,
-            start_datetime=start.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
-            end_datetime=end.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
-            username=username,
-            password=password,
-        )
-        u = ds[src.u].isel(depth=0).values
-        v = ds[src.v].isel(depth=0).values
-        lats = [float(x) for x in ds["latitude"].values]
-        lons = [float(x) for x in ds["longitude"].values]
-        times = [str(t) + "Z" for t in np.datetime_as_string(ds["time"].values, unit="s")]
-    except Exception as exc:  # the toolbox raises its own types; never echo the password
-        message = str(exc).replace(password, "***") if password else str(exc)
-        raise FetchError(f"Copernicus Marine: {type(exc).__name__}: {message[:200]}") from exc
-    if lats and lats[0] > lats[-1]:  # south row first
-        lats, u, v = lats[::-1], u[:, ::-1, :], v[:, ::-1, :]
-    return GridSeries(
-        times=times,
-        lats=lats,
-        lons=lons,
-        u=[[float(x) for x in step.ravel()] for step in u],
-        v=[[float(x) for x in step.ravel()] for step in v],
-    )
 
 
 def current_series(grid: GridSeries, lat: float, lon: float) -> Series | None:
