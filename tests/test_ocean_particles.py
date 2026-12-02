@@ -335,3 +335,67 @@ def test_particle_legends_say_which_speed_they_show():
     layers = {lay["id"]: lay for lay in build_layers(None, today=date(2026, 12, 1), currents=True)}
     assert layers["current_particles"]["legend"]["quantity"] == "current_speed"
     assert layers["wind_particles"]["legend"]["quantity"] == "wind_speed"
+
+
+# --- the Copernicus readers ---------------------------------------------------------------
+
+
+@pytest.fixture
+def toolbox(monkeypatch):
+    """A stand-in for the copernicusmarine toolbox: records the request, answers a 2 x 2 grid."""
+    import sys
+    import types
+
+    import numpy as np
+    import xarray as xr
+
+    calls = []
+
+    def open_dataset(**kw):
+        calls.append(kw)
+        steps = 2 if kw["start_datetime"] != kw["end_datetime"] else 1
+        times = np.array(
+            ["2026-12-02T15:00:00", "2026-12-02T16:00:00"][:steps], dtype="datetime64[ns]"
+        )
+        shape = (steps, 1, 2, 2)
+        return xr.Dataset(
+            {
+                "uo": (("time", "depth", "latitude", "longitude"), np.full(shape, 0.3)),
+                "vo": (("time", "depth", "latitude", "longitude"), np.full(shape, -0.1)),
+            },
+            coords={
+                "time": times,
+                "depth": [0.49402499198913574],
+                "latitude": [19.0833, 19.0],
+                "longitude": [-81.0, -80.9167],
+            },
+        )
+
+    monkeypatch.setitem(
+        sys.modules, "copernicusmarine", types.SimpleNamespace(open_dataset=open_dataset)
+    )
+    return calls
+
+
+def test_copernicus_is_asked_only_for_its_surface_level(toolbox):
+    # Asking for 0-1 m made the toolbox warn on every request: the product's only level is
+    # 0.494 m (layers.CMEMS_SURFACE, its STAC record).
+    from thermocline.ocean.particles import CURRENTS, open_cmems
+
+    when = datetime(2026, 12, 2, 15, tzinfo=UTC)
+    grid = open_cmems(CURRENTS, (-81, 19, -80.9, 19.1), when, username="u", password="p")
+    (call,) = toolbox
+    assert call["minimum_depth"] == call["maximum_depth"] == pytest.approx(0.49402499198913574)
+    assert grid.time == "2026-12-02T15:00:00Z" and grid.lats == [19.0, 19.0833]
+
+
+def test_the_ocean_package_reads_a_time_range_for_the_outlook(toolbox):
+    from thermocline.ocean.particles import CURRENTS, open_cmems_range
+
+    start = datetime(2026, 12, 2, 15, tzinfo=UTC)
+    series = open_cmems_range(
+        CURRENTS, (-81, 19, -80.9, 19.1), start, start.replace(hour=16), username="u", password="p"
+    )
+    assert series.times == ["2026-12-02T15:00:00Z", "2026-12-02T16:00:00Z"]
+    assert series.lats == [19.0, 19.0833] and len(series.u) == 2 and series.u[0] == [0.3] * 4
+    assert toolbox[0]["minimum_depth"] == toolbox[0]["maximum_depth"]

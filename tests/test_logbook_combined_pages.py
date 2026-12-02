@@ -392,3 +392,29 @@ def test_combined_view_conditions_note_says_whether_the_first_log_has_one(client
         r'<p class="combined-conditions">(.*?)</p>', page(client, f"/combinations/{cid}"), re.DOTALL
     )
     assert "The first log's is on" in note.group(1) and "sheet</a>." in note.group(1)
+
+
+def test_a_part_entered_by_hand_says_so_on_the_combined_view(client, make_site, make_dive):
+    # A dive entered by hand (ADR 0052) has no computer: "Entered by hand", not "Computer not
+    # recorded", which reads like missing data.
+    reef = make_site(name="Reef", lat=19.3, lon=-81.4)
+    logged = make_dive(
+        site_id=reef,
+        start_local="2025-03-01T09:00:00",
+        duration_s=1800,
+        computer_vendor="Shearwater",
+        computer_model="Peregrine",
+    )
+    by_hand = client.post(
+        "/api/dives",
+        json={
+            "start_local": "2025-03-01T09:33",
+            "duration_s": 900,
+            "max_depth_m": 8,
+            "site_id": reef,
+        },
+    ).get_json()["id"]
+    combo = client.post("/api/combinations", json={"dive_ids": [logged, by_hand]}).get_json()["id"]
+    page = client.get(f"/combinations/{combo}").get_data(as_text=True)
+    assert "Shearwater Peregrine" in page
+    assert "Entered by hand" in page and "Computer not recorded" not in page
