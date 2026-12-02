@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
+{% import "logbook/_combined.html" as cm with context %}
 {% block title %}Logbook · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
@@ -13,7 +14,7 @@
       <dl class="totals" aria-label="Totals">
         <div><dt>Dives</dt><dd data-total="dives">{{ dives|length }}</dd></div>
         <div><dt>Bottom time</dt><dd data-total="bottom">{{ sheet.hm(total_s) }}</dd></div>
-        <div><dt>Deepest</dt><dd data-total="deepest">{% if deepest %}<a href="/dives/{{ deepest.id }}">{{ m.q('depth', deepest.max_depth_m, 1) }}</a>{% else %}—{% endif %}</dd></div>
+        <div><dt>Deepest</dt><dd data-total="deepest">{% if deepest %}<a href="{{ deepest.href or '/dives/' ~ deepest.id }}">{{ m.q('depth', deepest.max_depth_m, 1) }}</a>{% else %}—{% endif %}</dd></div>
       </dl>
     </header>
 
@@ -29,6 +30,8 @@
       <button type="button" class="btn" id="batch-edit-open">Edit details</button>
       <button type="button" class="btn" id="batch-trip-open">Add to trip</button>
       <button type="button" class="btn" id="batch-course-open">Add to course</button>
+      <button type="button" class="btn" id="batch-combine" title="Show the selected logs as one dive; each keeps its own record">Combine</button>
+      <span class="batch-status" id="combine-status" role="status"></span>
       <button type="button" class="btn btn-quiet" id="batch-clear">Clear</button>
     </div>
     <form class="batch-form no-print" id="batch-form" hidden>
@@ -100,6 +103,7 @@
         </td></tr>
         {% endif %}
         {% for d in run.dives %}
+        {% if d.parts %}{{ cm.logbook_row(d, t, c, run_no, trip_no) }}{% else %}
         {% set tags = sheet.tag_list(d.tags) %}
         <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
             data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, t.name if t else none, c.name if c else none]|select|join(' | ') }}">
@@ -113,6 +117,8 @@
           <td class="num">{{ m.q('temp', d.min_temp_c) }}</td>
           <td class="rating">{% if d.rating %}{{ m.stars(d.rating) }}{% endif %}</td>
         </tr>
+        {% endif %}
+        {% if hints[d.id] %}{{ cm.hint_row(hints[d.id], t, c, run_no, trip_no) }}{% endif %}
         {% endfor %}
         {% endfor %}
         {% endfor %}

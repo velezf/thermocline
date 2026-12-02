@@ -1,4 +1,5 @@
-"""Server-rendered logbook pages: the dive sheet, the logbook list, trip and course pages.
+"""Server-rendered logbook pages: the dive sheet, the logbook list, trip and course pages,
+and the combined view of one dive's logs (ADR 0051).
 
 Values reach templates in SI; the browser formats them with static/js/units.js. Each
 quantity is rendered with its SI value in ``data-si`` and a metric fallback text.
@@ -9,13 +10,14 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
+from itertools import pairwise
 
 from flask import Blueprint, abort, render_template
 
 from .. import web
 from ..api.areas import AREA_NEAR_M
 from ..db import get_db
-from . import sheet
+from . import combinations, sheet
 from .courses import all_courses, course_of_dives
 from .trips import all_trips
 
@@ -88,6 +90,7 @@ def dive_sheet(dive_id: int):
         "JOIN course ON course.id = course_dive.course_id WHERE course_dive.dive_id = ?",
         (dive_id,),
     ).fetchone()
+    combined = combinations.combined_for_dive(db, dive_id)
     prev, nxt = _neighbour(db, dive, older=True), _neighbour(db, dive, older=False)
     samples = [
         dict(r)
@@ -113,6 +116,7 @@ def dive_sheet(dive_id: int):
         site=site,
         trip=trip,
         course=course,
+        combined=combined,
         your_tags=your_tags(db),
         prev=prev,
         next=nxt,
@@ -140,8 +144,10 @@ def dive_sheet(dive_id: int):
 def logbook():
     db = get_db()
     dives = db.execute(LIST_SQL + " ORDER BY dive.start_local DESC, dive.id DESC").fetchall()
+    # one row per single dive or combination (ADR 0051); a row reads like its first dive
+    rows = combinations.entries(dives, combinations.combination_of_dives(db))
     deepest = None
-    for d in dives:
+    for d in rows:
         if d["max_depth_m"] is not None and (
             deepest is None or d["max_depth_m"] > deepest["max_depth_m"]
         ):
@@ -150,14 +156,14 @@ def logbook():
     # dives of one course under another (ADRs 0030, 0037)
     course_of = course_of_dives(db)
     courses = {c["id"]: c for c in all_courses(db)}
-    course_size = Counter(course_of.values())
-    trip_of = {d["id"]: d["trip_id"] for d in dives if d["trip_id"] is not None}
+    course_size = Counter(course_of[d["id"]] for d in rows if d["id"] in course_of)
+    trip_of = {d["id"]: d["trip_id"] for d in rows if d["trip_id"] is not None}
     trips = {t["id"]: t for t in all_trips(db)}
     trip_starts: dict[int, list[str]] = {}
-    for d in dives:
+    for d in rows:
         if d["trip_id"] is not None:
             trip_starts.setdefault(d["trip_id"], []).append(d["start_local"])
-    by_id = {d["id"]: d for d in dives}
+    by_id = {d["id"]: d for d in rows}
     runs = [
         {
             "trip": trips[tid] if tid is not None else None,
@@ -173,7 +179,7 @@ def logbook():
                 for cid, ids in sheet.group_runs(trip_ids, course_of)
             ],
         }
-        for tid, trip_ids in sheet.group_runs([d["id"] for d in dives], trip_of)
+        for tid, trip_ids in sheet.group_runs([d["id"] for d in rows], trip_of)
     ]
     course_data = [
         {
@@ -194,17 +200,42 @@ def logbook():
     ]
     return render_template(
         "logbook/logbook.html",
-        dives=dives,
+        dives=rows,
         runs=runs,
+        hints=combine_hints(rows, course_of),
         course_of=course_of,
         courses=courses,
         course_data=course_data,
         trip_data=trip_data,
         your_tags=your_tags(db),
-        total_s=sum(d["duration_s"] or 0 for d in dives),
+        total_s=sum(d["duration_s"] or 0 for d in rows),
         deepest=deepest,
         sheet=sheet,
     )
+
+
+def combine_hints(rows, course_of: dict) -> dict[int, dict]:
+    """The "Combine?" hints, keyed by the newer row of each pair (rows are newest first): two
+    consecutive single dives that the combinations API would accept as one dive (ADR 0051)."""
+    hints = {}
+    for newer, older in pairwise(rows):
+        if isinstance(newer, combinations.Combined) or isinstance(older, combinations.Combined):
+            continue
+        if combinations.combine_problem([older, newer], course_of):
+            continue
+        gap = combinations.gaps_s([older, newer])[0]
+        names = f"{combinations.label(older)} and {combinations.label(newer)}"
+        hints[newer["id"]] = {
+            "ids": [older["id"], newer["id"]],
+            "names": names,
+            "text": "the logs overlap" if gap < 0 else f"{sheet.minutes(gap)} apart",
+        }
+    return hints
+
+
+def _entries(db: sqlite3.Connection, dives) -> list:
+    """A trip's or course's dives with each combination as one entry (ADR 0051)."""
+    return combinations.entries(dives, combinations.combination_of_dives(db))
 
 
 def _trip_dives(db: sqlite3.Connection, trip_id: int) -> list[sqlite3.Row]:
@@ -222,7 +253,7 @@ def trips():
         rows.append(
             {
                 "trip": t,
-                "count": len(dives),
+                "count": len(_entries(db, dives)),
                 "range": sheet.date_range(d["start_local"] for d in dives),
                 "sites": list(dict.fromkeys(d["site_name"] for d in dives if d["site_name"])),
             }
@@ -248,13 +279,14 @@ def trip_page(trip_id: int):
         ORDER BY dive.start_local DESC, dive.id DESC
         """
     ).fetchall()
+    shown = _entries(db, dives)
     return render_template(
         "logbook/trip.html",
         trip=trip,
-        dives=dives,
+        dives=shown,
         all_dives=everything,
         date_range=sheet.date_range(d["start_local"] for d in dives),
-        total_s=sum(d["duration_s"] or 0 for d in dives),
+        total_s=sum(d["duration_s"] or 0 for d in shown),
         trip_data={**dict(trip), "dive_ids": [d["id"] for d in dives]},
         sheet=sheet,
     )
@@ -281,7 +313,7 @@ def courses_page():
         rows.append(
             {
                 "course": c,
-                "count": len(dives),
+                "count": len(_entries(db, dives)),
                 "range": sheet.date_range(d["start_local"] for d in dives),
                 "sites": list(dict.fromkeys(d["site_name"] for d in dives if d["site_name"])),
             }
@@ -308,14 +340,67 @@ def course_page(course_id: int):
         ORDER BY dive.start_local DESC, dive.id DESC
         """
     ).fetchall()
+    shown = _entries(db, dives)
     return render_template(
         "logbook/course.html",
         course=course,
-        dives=dives,
+        dives=shown,
         all_dives=everything,
         date_range=sheet.date_range(d["start_local"] for d in dives),
-        total_s=sum(d["duration_s"] or 0 for d in dives),
+        total_s=sum(d["duration_s"] or 0 for d in shown),
         course_data={**dict(course), "dive_ids": [d["id"] for d in dives]},
+        sheet=sheet,
+    )
+
+
+# ---------------------------------------------------------------- combined dives
+
+
+@bp.get("/combinations/<int:combination_id>")
+def combination_page(combination_id: int):
+    """One dive's logs, each session from its own computer, with its own profile (ADR 0051)."""
+    db = get_db()
+    parts = combinations.parts_of(db, combination_id, LIST_SQL)
+    if not parts:
+        abort(404)
+    whole = combinations.Combined(combination_id, parts)
+    first = whole.first
+    site = trip = None
+    if first["site_id"] is not None:
+        site = db.execute("SELECT * FROM site WHERE id = ?", (first["site_id"],)).fetchone()
+    if first["trip_id"] is not None:
+        trip = db.execute("SELECT id, name FROM trip WHERE id = ?", (first["trip_id"],)).fetchone()
+    course = db.execute(
+        "SELECT course.id, course.name, course.agency FROM course_dive "
+        "JOIN course ON course.id = course_dive.course_id WHERE course_dive.dive_id = ?",
+        (first["id"],),
+    ).fetchone()
+    samples = {
+        p["id"]: [
+            dict(r)
+            for r in db.execute(
+                f"SELECT {', '.join(SAMPLE_COLS)} FROM sample WHERE dive_id = ? ORDER BY t_s",
+                (p["id"],),
+            )
+        ]
+        for p in parts
+    }
+    gaps = [None, *combinations.gaps_s(parts)]
+    has_conditions = db.execute(
+        "SELECT 1 FROM conditions_snapshot WHERE dive_id = ?", (first["id"],)
+    ).fetchone()
+    return render_template(
+        "logbook/combination.html",
+        whole=whole,
+        sessions=list(zip(parts, gaps)),
+        site=site,
+        trip=trip,
+        course=course,
+        samples=samples,
+        has_conditions=has_conditions is not None,
+        # parts another page moved apart since (one part's site, trip or course changed)
+        problem=combinations.combine_problem(parts, course_of_dives(db)),
+        label=combinations.label,
         sheet=sheet,
     )
 
@@ -330,8 +415,12 @@ def sites_page():
         dict(r)
         for r in db.execute(
             """
-            SELECT site.*, COUNT(dive.id) AS dive_count, MAX(dive.start_local) AS last_dived
+            SELECT site.*, MAX(dive.start_local) AS last_dived,
+                   -- a combination counts once (ADR 0051): -its id never equals a dive id
+                   COUNT(DISTINCT COALESCE(-combination_dive.combination_id, dive.id))
+                       AS dive_count
             FROM site LEFT JOIN dive ON dive.site_id = site.id
+            LEFT JOIN combination_dive ON combination_dive.dive_id = dive.id
             GROUP BY site.id ORDER BY site.id
             """
         )

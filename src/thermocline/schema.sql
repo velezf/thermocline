@@ -107,6 +107,29 @@ CREATE TABLE IF NOT EXISTS course_dive (
 );
 CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(course_id);
 
+-- A combined dive: two or more logs of one dive (split by a brief surfacing, or the same dive
+-- on two computers) shown as one row on the logbook list. A grouping only: each part keeps its
+-- own dive row, samples, raw log and conditions snapshot, and removing it loses nothing
+-- (ADR 0051).
+CREATE TABLE IF NOT EXISTS combination (
+    id         INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- Combination parts: a dive is in at most one combination (dive_id is the key). A combination
+-- left with fewer than two parts (a part's dive deleted) is removed by the trigger.
+CREATE TABLE IF NOT EXISTS combination_dive (
+    dive_id        INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    combination_id INTEGER NOT NULL REFERENCES combination(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS combination_dive_combination ON combination_dive(combination_id);
+CREATE TRIGGER IF NOT EXISTS combination_needs_two_parts
+AFTER DELETE ON combination_dive
+WHEN (SELECT count(*) FROM combination_dive WHERE combination_id = OLD.combination_id) < 2
+BEGIN
+    DELETE FROM combination WHERE id = OLD.combination_id;
+END;
+
 -- Profile samples, one row per sample time.
 CREATE TABLE IF NOT EXISTS sample (
     dive_id      INTEGER NOT NULL REFERENCES dive(id) ON DELETE CASCADE,

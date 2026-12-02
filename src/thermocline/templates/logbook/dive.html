@@ -29,6 +29,7 @@
         <span class="time">{{ sheet.clock(dive.start_local) }}</span>
         {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
         {% if course %}<span class="course">Course: <a href="/courses/{{ course.id }}">{{ course.name }}</a>{% if course.agency %} · {{ course.agency }}{% endif %}</span>{% endif %}
+        {% if combined %}<span class="combined">Part of a combined dive: <a href="{{ combined.href }}">No. {{ combined.numbers }}</a></span>{% endif %}
       </div>
       <div class="sheet-where">
         {% if site %}

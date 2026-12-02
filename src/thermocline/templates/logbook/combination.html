@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{#- The combined view (ADR 0051): one dive's logs, each session from its own computer. -#}
+{% block title %}Dive {{ whole.numbers }}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  <nav class="sheet-nav no-print" aria-label="Dives">
+    <span></span>
+    <a href="/logbook" class="to-logbook">Logbook</a>
+    <span></span>
+  </nav>
+
+  <article class="sheet combination-sheet" id="sheet" data-combination-id="{{ whole.combination_id }}">
+    <header class="sheet-head">
+      <div class="dive-no"><small>Dive</small>No. {{ whole.numbers }}</div>
+      <div class="sheet-when">
+        <span class="date">{{ sheet.long_date(whole.start_local) }}</span>
+        <span class="time">{{ sheet.clock(whole.start_local) }}</span>
+        <span class="combined">One dive · {{ whole.parts|length }} logs{% if whole.computers > 1 %} from {{ whole.computers }} computers{% endif %}</span>
+        {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
+        {% if course %}<span class="course">Course: <a href="/courses/{{ course.id }}">{{ course.name }}</a>{% if course.agency %} · {{ course.agency }}{% endif %}</span>{% endif %}
+      </div>
+      <div class="sheet-where">
+        {% if site %}
+          <span class="site-name">{{ site.name }}</span>
+          {% if site.area or site.country %}<span class="site-area">{{ [site.area, site.country]|select|join(' · ') }}</span>{% endif %}
+          <a class="coords" href="/?site={{ site.id }}&amp;lat={{ site.lat }}&amp;lon={{ site.lon }}" title="Show on the map">
+            {{ '%.4f'|format(site.lat) }}, {{ '%.4f'|format(site.lon) }}</a>
+          <span class="site-kind">{{ site.kind }}</span>
+        {% else %}
+          <span class="site-name unplaced">Unplaced dive</span>
+        {% endif %}
+        <a class="place-link no-print" href="/inbox?dives={{ whole.parts|map(attribute='id')|join(',') }}">{% if site %}Change site{% else %}Place this dive{% endif %}</a>
+      </div>
+    </header>
+
+    {% if problem %}
+    <p class="combined-problem">These logs no longer meet the rule for one dive: {{ problem[1] }} Split them, or put that right on the logs' own sheets.</p>
+    {% endif %}
+
+    <section class="boxes combined-boxes" aria-label="The whole dive">
+      <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', whole.max_depth_m, 1) }}</span></div>
+      <div class="box"><span class="label">Time underwater</span><span class="value big">{{ sheet.minutes(whole.duration_s) }}</span></div>
+      <div class="box"><span class="label">Water temp</span><span class="value big">{{ m.q_range('temp', whole.min_temp_c, whole.max_temp_c) }}</span></div>
+      <div class="box"><span class="label">Logs</span><span class="value big">{{ whole.parts|length }}</span></div>
+    </section>
+
+    <div class="sessions">
+      {% for p, gap in sessions %}
+      {% if gap is not none %}
+      <p class="session-gap">{% if gap < 0 %}overlaps the log before by {{ sheet.minutes(-gap) }}{% else %}{{ sheet.minutes(gap) }} at the surface{% endif %}</p>
+      {% endif %}
+      <section class="session" data-dive-id="{{ p.id }}" aria-label="{{ label(p) }}">
+        <header class="session-head">
+          <h2><a href="/dives/{{ p.id }}">{{ label(p) }}</a></h2>
+          <span class="session-computer">{{ [p.computer_vendor, p.computer_model]|select|join(' ') or 'Computer not recorded' }}{% if p.computer_serial %} <small>serial {{ p.computer_serial }}</small>{% endif %}</span>
+        </header>
+        <dl class="session-facts">
+          <div><dt>Start</dt><dd>{% if p.start_local[:10] != whole.start_local[:10] %}{{ sheet.long_date(p.start_local) }} {% endif %}{{ sheet.clock(p.start_local) }}</dd></div>
+          <div><dt>Duration</dt><dd>{{ sheet.minutes(p.duration_s) }}</dd></div>
+          <div><dt>Max depth</dt><dd>{{ m.q('depth', p.max_depth_m, 1) }}</dd></div>
+          <div><dt>Water temp</dt><dd>{{ m.q_range('temp', p.min_temp_c, p.max_temp_c) }}</dd></div>
+        </dl>
+        <figure class="profile" aria-label="Depth profile of {{ label(p) }}">
+          <div class="profile-chart" data-dive-id="{{ p.id }}">
+            <p class="profile-empty">{% if samples[p.id] %}The profile is drawn by JavaScript.{% else %}No profile samples for this log.{% endif %}</p>
+          </div>
+        </figure>
+        <a class="session-sheet no-print" href="/dives/{{ p.id }}">Open its own sheet: journal, fields and conditions &rarr;</a>
+      </section>
+      {% endfor %}
+    </div>
+
+    {% set first = whole.first %}
+    <section class="conditions" aria-label="Ocean conditions">
+      <h2>Ocean conditions</h2>
+      <p class="cond-missing">Each log keeps its own snapshot.
+        {% if has_conditions %}The first log's is on <a href="/dives/{{ first.id }}#conditions">{{ label(first) }}'s sheet</a>.
+        {% else %}None captured for the first log yet: capture it on <a href="/dives/{{ first.id }}#conditions">{{ label(first) }}'s sheet</a>.{% endif %}
+      </p>
+    </section>
+
+    <footer class="trip-foot no-print">
+      <button type="button" class="btn btn-danger" data-action="split" data-url="/api/combinations/{{ whole.combination_id }}" data-numbers="{{ whole.numbers }}">Split into separate dives</button>
+      <small>Each log stays in your logbook as its own dive; nothing is lost.</small>
+    </footer>
+  </article>
+  <p class="toast no-print" id="toast" role="status" hidden></p>
+</div>
+
+<script type="application/json" id="session-samples">{{ samples|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/combination.js') }}"></script>
+{% endblock %}
