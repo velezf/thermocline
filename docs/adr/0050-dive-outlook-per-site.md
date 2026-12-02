@@ -43,9 +43,17 @@ Status: proposed, 2026-12-02
     trip does not have. Two knots is beyond any diver.
 - **Exposure, stated verbosely.** Which way a site faces open water, and how far, worked out
   once per site from OpenStreetMap's water polygons and stored (`site_exposure` in
-  `schema.sql`). The text is written from the stored distances when the outlook is asked for,
-  e.g. "Faces west to north-west: open water for 50+ km from WSW to NNW. Land within 2 km to
-  the north-east and east, so the usual trade winds (from the ENE) blow offshore here."
+  `schema.sql`). The text is written from the stored distances when the outlook is asked for.
+  Karpata, Bonaire, live: "Faces south to south-west: open water for 40+ km from S to W. Land
+  within 2 km to the north-west, north, north-east and east, so the usual trade winds (from
+  the ENE) blow offshore here."
+  - "Open water" is the same limit that makes a wind onshore (20 km), stated as "50+ km" at
+    the cap or rounded down to tens of kilometres ("40+ km": Curaçao is 40–48 km off Karpata).
+    "Faces" names the widest open arc.
+  - "Land within 2 km" names the eight-point directions the land lies in.
+  - In the trade-wind belt (within 25° of the equator) a last clause says how the usual trades
+    (ENE north of the equator, ESE south) meet the site, joined with "so" when they blow
+    offshore.
   - **Source:** OpenFreeMap's keyless vector tiles (`https://tiles.openfreemap.org/planet`,
     the `water` layer, the same tiles the map's water mask uses, ADR 0046). Only `ocean`
     polygons count as sea; lakes, rivers and ponds do not.
@@ -93,7 +101,8 @@ Status: proposed, 2026-12-02
   "rougher than any dive you've logged" (waves, unless they come from land here) or "stronger
   than any dive you've logged" (current). It does not change the level.
 - **API.** `GET /api/outlook/sites/<id>` (docs/api.md, "Dive outlook"). Answers are kept per
-  site for 3 hours. 404 for an unknown site, 503 when the network is off.
+  site for 3 hours, or 10 minutes when a source failed, so a passing outage does not stick.
+  404 for an unknown site, 503 when the network is off.
 - **Units.** The API sends SI values and unit-free notes ("onshore here"); the browser writes
   each reason line with `static/js/units.js` (wind in knots for imperial, as the wind legend;
   current in knots; waves as depths).
@@ -139,5 +148,49 @@ Status: proposed, 2026-12-02
   - OpenFreeMap TileJSON: `water` layer (fields `class`, `brunnel`, `intermittent`), zoom
     0–14. Classes seen at Bonaire: `ocean`, `lake`, `river`, `swimming_pool`. The water layer
     is 2–6 kB of a tile.
-- Live check of the outlook: see the stream notes (`.claude/agent-notes/dive-outlook.md`),
-  filled in below once run.
+- Live check, 2026-12-02 about 15:00 UTC, on a copy of Frank's log with the Copernicus login,
+  app on port 8791:
+  - **Same wind, two shores.** Karpata (Frank's site on Bonaire's west coast) against a
+    temporary point off the east coast at the same latitude (12.22 N, 68.195 W). Both had
+    16–17 kn from the east and 1.3–1.6 m at 6–7 s from ENE/NE every day.
+    - Karpata: wind offshore, waves "blocked by land here". Level 1 on five of six days;
+      Sporty on 3 Dec from a 0.51 kn current.
+    - East coast: wind onshore (level 2), waves "rolling in here" (level 3). Level 3,
+      "Expect to self-rescue", on all six days.
+  - **More of Frank's sites.**
+    - Sunset House, Grand Cayman: "Faces south-west to north-west … so the usual trade winds
+      (from the ENE) blow offshore here". Level 1 all week.
+    - West End Wall, Roatán: levels 1–2. Sporty on a 0.6 kn current, and on days the wind
+      backs to ESE, which is partly sheltered there.
+    - Molasses Reef, Key Largo (offshore): "Faces east to south: open water for 20+ km from N
+      to WSW". Levels 1–3 as the ESE wind and waves rise.
+  - **Inland.** Lake Allure (quarry) and Devil's Den (spring) answered at once with the inland
+    text and no days. Taken as kind `other`, Lake Allure, Homestead Crater and Devil's Den
+    were still inland from the tiles (0.2–0.6 s each).
+  - **Speed.** First answer 7.5–10.4 s (tiles, two ERDDAP requests, one Copernicus read); a
+    repeat came from the cache in under 0.01 s; an unknown site gave 404.
+  - **The page.** Headless Chrome on the deep link `/?site=18`: the strip of six chips sat
+    under "Edit site", Thu 3 in amber, Sat–Mon faded, the exposure text below. The check
+    caught a literal "null" in the strip (`replaceChildren` with a null), fixed and seen gone.
+- Tests:
+  - `tests/test_outlook_levels.py`: the labels, every threshold, the long-period rule.
+  - `tests/test_outlook_mvt.py`: encoded tiles and a recorded one.
+  - `tests/test_outlook_exposure.py`: an island's lee and windward shore, a bay, a pin on the
+    beach, a pier, inland, the text, and the recorded Bonaire tiles.
+  - `tests/test_outlook_forecast.py`: windows, the worst hour, coverage, confidence, notes,
+    the yardstick, and the recorded Bonaire series.
+  - `tests/test_outlook_routes.py`: the route, the cache, storing the exposure, a failing
+    source, no login, inland.
+  - `tests/js/map-ui/outlook.test.mjs`: the strip's lines in both unit systems.
+
+## Follow-ups
+
+- Planned trips: a site × day grid (trips have no dates of their own yet). Tides,
+  thunderstorms and visibility are not factors yet.
+- Thresholds are starting values; Frank tunes `THRESHOLDS` after a trip or two.
+- The current comes from the nearest model water cell, which can lie across a narrow island.
+  Preferring cells on the site's open side (the fetch says which) would fix that.
+- Large lakes (the Great Lakes) are `lake` in OpenStreetMap, so they count as inland.
+- Nautical time is an hour off civil time in places such as Bonaire (UTC−4, nautical −5). The
+  window shifts by that hour (ADR 0048's convention).
+- GFS gusts are not read (`ncep_global` has no gust variable).
