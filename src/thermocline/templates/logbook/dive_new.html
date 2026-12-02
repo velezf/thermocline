@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% import "logbook/_dive_fields.html" as f %}
+{% block title %}Add a dive · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('logbook') }}
+  <article class="sheet ledger dive-entry">
+    <header class="ledger-head">
+      <h1>Add a dive</h1>
+    </header>
+    <p class="batch-note">For a dive your computer didn't record: an old paper logbook, a rental computer, a computer that died mid-trip. Depths, temperatures, pressures and weight are in your display units.</p>
+
+    <form class="dive-form" id="new-dive-form">
+      <fieldset>
+        <legend>The dive</legend>
+        {{ f.core_fields() }}
+      </fieldset>
+      <fieldset>
+        <legend>Where</legend>
+        <div class="dive-grid">
+          <label class="wide">Site <select name="site_id">
+            <option value="">No site yet: place it from the Inbox</option>
+            {% for g in site_groups %}{% for a in g.areas %}
+            <optgroup label="{{ [a.area, g.country]|select|join(' · ') or 'No area yet' }}">
+              {% for s in a.sites %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+            </optgroup>
+            {% endfor %}{% endfor %}
+          </select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Logbook</legend>
+        <div class="dive-grid">
+          <label class="wide">Title <input name="title" type="text" autocomplete="off" placeholder="Your name for the dive"></label>
+          <label>Buddy <input name="buddy" type="text" autocomplete="off"></label>
+          <label>Divemaster <input name="divemaster" type="text" autocomplete="off"></label>
+          <label>Entry <input name="entry" type="text" autocomplete="off" placeholder="boat, shore"></label>
+          <label>Rating <select name="rating">
+            <option value="">—</option>
+            {% for n in range(1, 6) %}<option value="{{ n }}">{{ '★' * n }}</option>{% endfor %}
+          </select></label>
+          <label>Tank <input name="tank" type="text" autocomplete="off" placeholder="AL80"></label>
+          <label><span>Start pressure (<span data-unit="pressure">psi</span>)</span> <input name="start_pressure" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label><span>End pressure (<span data-unit="pressure">psi</span>)</span> <input name="end_pressure" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label><span>Weight (<span data-unit="weight">lb</span>)</span> <input name="weight" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label>Suit <input name="suit" type="text" autocomplete="off"></label>
+          <label><span>Visibility (<span data-unit="depth">ft</span>)</span> <input name="visibility" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="wide">Tags <input name="tags" type="text" autocomplete="off" placeholder="comma-separated"></label>
+          <label class="wide">Journal <textarea name="journal" rows="5" placeholder="What did you see? Markdown: **bold**, *italic*, - lists"></textarea></label>
+        </div>
+      </fieldset>
+      <p class="batch-status" data-role="status" role="status"></p>
+      <div class="batch-actions">
+        <button type="submit" class="btn">Save dive</button>
+        <a class="btn btn-quiet" href="/logbook">Cancel</a>
+      </div>
+    </form>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/logbook/diveform.js') }}"></script>
+{% endblock %}

@@ -47,6 +47,7 @@
     </header>
 
     <h1 class="dive-title">{{ m.field('title', 'text', dive.title, placeholder='Add a title') }}</h1>
+    {% if dive is manual %}{% include "logbook/_manual_dive.html" %}{% endif %}
 
     <section class="boxes" aria-label="Dive summary">
       <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', dive.max_depth_m, 1) }}</span></div>
@@ -86,7 +87,7 @@
         <dt>Divemaster</dt><dd>{{ m.field('divemaster', 'text', dive.divemaster) }}</dd>
         <dt>Rating</dt><dd>{{ m.field('rating', 'rating', dive.rating) }}</dd>
         <dt>Tags</dt><dd>{{ m.field('tags', 'tags', dive.tags) }}</dd>
-        <dt>Computer</dt><dd class="computer">{{ [dive.computer_vendor, dive.computer_model]|select|join(' ') or '—' }}</dd>
+        <dt>Computer</dt><dd class="computer">{% if dive is manual %}Entered by hand{% else %}{{ [dive.computer_vendor, dive.computer_model]|select|join(' ') or '—' }}{% endif %}</dd>
       </dl>
     </section>
 

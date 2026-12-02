@@ -1,0 +1,23 @@
+{#- A dive entered by hand (ADR 0052): Edit dive (its core fields, PATCH /api/dives/<id>) and
+    Delete dive. Included by logbook/dive.html; static/js/logbook/diveform.js runs it. -#}
+{% import "logbook/_dive_fields.html" as f %}
+<div class="manual-tools no-print" id="manual-tools">
+  <button type="button" class="btn btn-quiet" data-action="edit-dive">Edit dive</button>
+  <button type="button" class="btn btn-danger" data-action="delete-dive">Delete dive</button>
+  <span class="delete-confirm" data-role="confirm" hidden>
+    Delete this dive, with its journal and ocean conditions? There is no undo.
+    <button type="button" class="btn btn-danger" data-action="confirm-delete">Delete</button>
+    <button type="button" class="btn btn-quiet" data-action="cancel-delete">Keep it</button>
+  </span>
+  <span class="status" data-role="status" role="status"></span>
+</div>
+<form class="batch-form dive-form no-print" id="dive-edit-form" hidden>
+  <p class="batch-note">Entered by hand, so its time, depths, temperatures, gas and number can change. Values are in your display units.</p>
+  {{ f.core_fields() }}
+  <p class="batch-status" data-role="status" role="status"></p>
+  <div class="batch-actions">
+    <button type="submit" class="btn">Save</button>
+    <button type="button" class="btn btn-quiet" data-action="cancel-edit">Cancel</button>
+  </div>
+</form>
+<script type="module" src="{{ url_for('static', filename='js/logbook/diveform.js') }}"></script>

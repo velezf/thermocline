@@ -14,6 +14,7 @@ from flask import Blueprint, abort, render_template
 
 from .. import web
 from ..api.areas import AREA_NEAR_M
+from ..api.dives import DIVE_MODES, is_manual
 from ..db import get_db
 from . import sheet
 from .courses import all_courses, course_of_dives
@@ -372,3 +373,25 @@ def sites_page():
         total=len(rows),
         sheet=sheet,
     )
+
+
+# ---------------------------------------------------------------- dives entered by hand
+
+
+@bp.app_template_test("manual")
+def manual_dive(dive) -> bool:
+    """``{% if dive is manual %}``: a dive entered by hand (ADR 0052)."""
+    return is_manual(dive)
+
+
+@bp.app_template_global()
+def dive_modes() -> tuple[str, ...]:
+    """The modes a dive entered by hand can take: the words imported dives use."""
+    return DIVE_MODES
+
+
+@bp.get("/dives/new")
+def new_dive():
+    """The form for a dive entered by hand; it saves through ``POST /api/dives`` (ADR 0052)."""
+    rows = [dict(r) for r in get_db().execute("SELECT id, name, area, country FROM site")]
+    return render_template("logbook/dive_new.html", site_groups=sheet.site_groups(rows))

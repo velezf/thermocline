@@ -10,6 +10,7 @@
   <article class="sheet ledger">
     <header class="ledger-head">
       <h1>Logbook</h1>
+      <a class="btn add-dive no-print" href="/dives/new" title="A dive your computer didn't record">Add dive</a>
       <dl class="totals" aria-label="Totals">
         <div><dt>Dives</dt><dd data-total="dives">{{ dives|length }}</dd></div>
         <div><dt>Bottom time</dt><dd data-total="bottom">{{ sheet.hm(total_s) }}</dd></div>

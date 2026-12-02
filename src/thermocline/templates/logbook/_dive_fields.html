@@ -1,0 +1,22 @@
+{#- The core fields of a dive entered by hand (ADR 0052), shared by /dives/new and a manual
+    dive's Edit dive form. Values are typed in display units (the data-unit labels are set by
+    static/js/logbook/diveform.js); static/js/logbook/divefields.js converts them to SI. -#}
+
+{% macro core_fields() -%}
+<div class="dive-grid">
+  <label>Date <input name="date" type="date" required></label>
+  <label>Time in <input name="time" type="time" required></label>
+  <label>Bottom time (min) <input name="duration_min" type="text" inputmode="decimal" autocomplete="off" required></label>
+  <label>Dive no. <input name="dive_number" type="text" inputmode="numeric" autocomplete="off" placeholder="none"></label>
+  <label><span>Max depth (<span data-unit="depth">ft</span>)</span> <input name="max_depth" type="text" inputmode="decimal" autocomplete="off" required></label>
+  <label><span>Avg depth (<span data-unit="depth">ft</span>)</span> <input name="avg_depth" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label><span>Water temp, low (<span data-unit="temp">°F</span>)</span> <input name="min_temp" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label><span>Water temp, high (<span data-unit="temp">°F</span>)</span> <input name="max_temp" type="text" inputmode="decimal" autocomplete="off"></label>
+  <label>Mode <select name="dive_mode">
+    <option value="">not recorded</option>
+    {% for mode in dive_modes() %}<option value="{{ mode }}">{{ mode|upper }}</option>{% endfor %}
+  </select></label>
+  <label>O₂ % <input name="o2" type="text" inputmode="decimal" autocomplete="off" placeholder="21 for air"></label>
+  <label>He % <input name="he" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+</div>
+{%- endmacro %}
