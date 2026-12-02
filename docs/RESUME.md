@@ -78,6 +78,7 @@ ADR 0043).
 | Dives entered by hand; the export marks them "manually added dive" (ADR 0052; parallel agent) | `feat/manual-dive-entry` | `thermocline.api`, `.logbook`, `.export` |
 | Combined dives: the logs of one dive as one row, counted once (ADR 0051; parallel agent) | `feat/combined-dives` | `thermocline.logbook`, `.api`, `.backup` |
 | Dive outlook: a three-day call per site from the forecast and its exposure (ADR 0050; parallel agent) | `feat/dive-outlook` | `thermocline.outlook`, `.web` |
+| Small follow-ups: no wave height inland, surface-only Copernicus requests from one reader, "Entered by hand" on the combined view | `fix/small-follow-ups` | `thermocline.ocean`, `.outlook`, `.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -159,23 +160,15 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   `legend.scale`; Copernicus layers have no legend (`legend_url` proposal in ocean notes).
 - Dive currents come from the Copernicus model from June 2022 with a login (ADR 0048); before
   that, or without one, from altimetry (null before 2017-02).
-- Inland springs near a coast get a wave height: WaveWatch III's nearest 0.5° cell is open sea
-  (Blue Grotto and Devil's Den, 2025-04-15). Candidate: no waves where sea temperature has no
-  water.
-- `open_cmems` asks for depths 0–1 m, but the hourly product's only level is 0.494 m. The
-  toolbox logs a harmless depth warning on every request; asking for that level would silence
-  it.
 - Dive outlook (ADR 0050): the thresholds (`THRESHOLDS` in `outlook/levels.py`) are starting
   values for Frank to tune after a trip; three days (`HORIZON_DAYS`, Frank's choice).
   Follow-ups: a site × day grid for planned trips (trips have no dates of their own), tides,
   thunderstorms, visibility and gusts (GFS has none); the current's model cell can fall across
   a narrow island (pick it on the site's open side); the Great Lakes count as inland; nautical
-  time is an hour off Bonaire's clock (UTC−4); `outlook/forecast.py` `open_cmems_range` repeats
-  the ocean package's single-step reader for a time range (fold it into `ocean/particles.py`).
+  time is an hour off Bonaire's clock (UTC−4).
 - Combined dives (ADR 0051): no edit (split, then combine again); another page can still move
   one part (the trip or course picker, Change site), and the combined view then names the rule
-  it breaks; the trip and course pickers list each part on its own line; a hand-entered part
-  reads "Computer not recorded" on the combined view.
+  it breaks; the trip and course pickers list each part on its own line.
 - Dives entered by hand (ADR 0052): nothing notices one the computer also recorded (it shows
   twice after the next import; delete the manual copy); the form takes one gas; SQLite reuses
   the highest dive id after that dive is deleted.
