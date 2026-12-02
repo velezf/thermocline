@@ -56,7 +56,7 @@
       <section class="session" data-dive-id="{{ p.id }}" aria-label="{{ label(p) }}">
         <header class="session-head">
           <h2><a href="/dives/{{ p.id }}">{{ label(p) }}</a></h2>
-          <span class="session-computer">{{ [p.computer_vendor, p.computer_model]|select|join(' ') or 'Computer not recorded' }}{% if p.computer_serial %} <small>serial {{ p.computer_serial }}</small>{% endif %}</span>
+          <span class="session-computer">{% if p is manual %}Entered by hand{% else %}{{ [p.computer_vendor, p.computer_model]|select|join(' ') or 'Computer not recorded' }}{% endif %}{% if p.computer_serial %} <small>serial {{ p.computer_serial }}</small>{% endif %}</span>
         </header>
         <dl class="session-facts">
           <div><dt>Start</dt><dd>{% if p.start_local[:10] != whole.start_local[:10] %}{{ sheet.long_date(p.start_local) }} {% endif %}{{ sheet.clock(p.start_local) }}</dd></div>
