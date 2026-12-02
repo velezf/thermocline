@@ -73,13 +73,14 @@ export function outlookStrip(siteId, { units, api = defaultApi } = {}) {
       button.addEventListener("click", () => show(chip, button));
       return button;
     });
-    node.replaceChildren(
+    node.replaceChildren(...[ // replaceChildren would write a null as the text "null"
       el("h3", {}, "Dive outlook"),
       chips.length ? el("div", { class: "outlook-strip" }, chips) : null,
       detail,
       m.empty ? el("p", { class: "muted small" }, m.empty) : null,
       m.exposure ? el("p", { class: "outlook-exposure small" }, m.exposure) : null,
-      ...m.missing.map((t) => el("p", { class: "muted small" }, t)));
+      ...m.missing.map((t) => el("p", { class: "muted small" }, t)),
+    ].filter(Boolean));
   });
   return node;
 }
