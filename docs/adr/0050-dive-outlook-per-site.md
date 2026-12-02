@@ -1,6 +1,6 @@
 # 0050: A dive outlook per site: four levels from the forecast, judged against the site's exposure
 
-Status: proposed, 2026-12-02
+Status: accepted, 2026-12-02
 
 ## Decision
 

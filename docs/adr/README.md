@@ -56,6 +56,6 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0047](0047-hourly-copernicus-ocean-model.md) | The Copernicus layers use the hourly model and show the current hour | accepted |
 | [0048](0048-dive-sheet-currents-from-copernicus.md) | The dive sheet's current comes from the Copernicus model, at the dive's hour | accepted |
 | [0049](0049-model-sea-temperature-68-to-90-f.md) | The model sea temperature is coloured from 68 to 90 °F | accepted |
-| [0050](0050-dive-outlook-per-site.md) | A dive outlook per site: four levels from the forecast, judged against the site's exposure | proposed |
-| [0051](0051-combined-dives-group-the-logs-of-one-dive.md) | Combined dives group the logs of one dive on the logbook; nothing is merged | proposed |
+| [0050](0050-dive-outlook-per-site.md) | A dive outlook per site: four levels from the forecast, judged against the site's exposure | accepted |
+| [0051](0051-combined-dives-group-the-logs-of-one-dive.md) | Combined dives group the logs of one dive on the logbook; nothing is merged | accepted |
 | [0052](0052-dives-entered-by-hand.md) | A dive entered by hand has its own identity; only such a dive edits its core fields or deletes | accepted |

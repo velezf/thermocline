@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0049 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0052 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -27,7 +27,7 @@ Places group, whose toast says how many requests are left (ADRs 0041, 0042). The
 brings dive operators from World Dive Centres (one request per press; free plan 20 a month,
 ADR 0043).
 
-## Streams (all COMPLETED and merged; branches kept locally until Frank says to delete)
+## Streams (all merged and CLOSED: each worktree and branch removed after integration)
 
 | Stream | Branch | Package |
 |---|---|---|
@@ -75,6 +75,9 @@ ADR 0043).
 | Dive-sheet currents from Copernicus at the dive's hour (ADR 0048) | `feat/dive-currents-copernicus` | `thermocline.ocean` |
 | Model sea temperature coloured 68–90 °F (ADR 0049) | `feat/sst-model-fahrenheit` | `thermocline.ocean`, `.web` |
 | Start and stop scripts (`scripts/serve.sh`, `scripts/stop.sh`) | `feat/serve-scripts` | `scripts` |
+| Dives entered by hand; the export marks them "manually added dive" (ADR 0052; parallel agent) | `feat/manual-dive-entry` | `thermocline.api`, `.logbook`, `.export` |
+| Combined dives: the logs of one dive as one row, counted once (ADR 0051; parallel agent) | `feat/combined-dives` | `thermocline.logbook`, `.api`, `.backup` |
+| Dive outlook: a three-day call per site from the forecast and its exposure (ADR 0050; parallel agent) | `feat/dive-outlook` | `thermocline.outlook`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -162,6 +165,20 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 - `open_cmems` asks for depths 0–1 m, but the hourly product's only level is 0.494 m. The
   toolbox logs a harmless depth warning on every request; asking for that level would silence
   it.
+- Dive outlook (ADR 0050): the thresholds (`THRESHOLDS` in `outlook/levels.py`) are starting
+  values for Frank to tune after a trip; three days (`HORIZON_DAYS`, Frank's choice).
+  Follow-ups: a site × day grid for planned trips (trips have no dates of their own), tides,
+  thunderstorms, visibility and gusts (GFS has none); the current's model cell can fall across
+  a narrow island (pick it on the site's open side); the Great Lakes count as inland; nautical
+  time is an hour off Bonaire's clock (UTC−4); `outlook/forecast.py` `open_cmems_range` repeats
+  the ocean package's single-step reader for a time range (fold it into `ocean/particles.py`).
+- Combined dives (ADR 0051): no edit (split, then combine again); another page can still move
+  one part (the trip or course picker, Change site), and the combined view then names the rule
+  it breaks; the trip and course pickers list each part on its own line; a hand-entered part
+  reads "Computer not recorded" on the combined view.
+- Dives entered by hand (ADR 0052): nothing notices one the computer also recorded (it shows
+  twice after the next import; delete the manual copy); the form takes one gas; SQLite reuses
+  the highest dive id after that dive is deleted.
 - `dive.trip_id` has two writers (`PATCH /api/dives/<id>` and the trips API); fine today.
 - `NETWORK_ENABLED` defaults differ per package when the key is missing (always set by
   `create_app`, so no effect).
@@ -211,5 +228,5 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
      Grotto, Devil's Den) have no sea temperature, current, heat stress or bleaching.
 2. Frank downloads a backup from **Logbook → Data** after a curation session and keeps it off
    this Mac. Optional: `THERMOCLINE_BACKUP_DIR` in `.env` pointing at another disk.
-3. Frank decides what's next: the forecast side, manual entry, or merging dives.
-4. Optional: `.env` with `AISSTREAM_API_KEY` for live ships.
+3. Frank tunes the dive outlook's thresholds after a trip (ADR 0050); the next candidate is a
+   site × day outlook for planned trips.

@@ -1,6 +1,6 @@
 # 0051: Combined dives group the logs of one dive; nothing is merged
 
-Status: proposed, 2026-12-02
+Status: accepted, 2026-12-02
 
 ## Decision
 
