@@ -74,6 +74,7 @@ ADR 0043).
 | Hourly Copernicus layers and model sea temperature (ADR 0047) | `feat/hourly-ocean-model` | `thermocline.ocean`, `.web` |
 | Dive-sheet currents from Copernicus at the dive's hour (ADR 0048) | `feat/dive-currents-copernicus` | `thermocline.ocean` |
 | Model sea temperature coloured 68–90 °F (ADR 0049) | `feat/sst-model-fahrenheit` | `thermocline.ocean`, `.web` |
+| Start and stop scripts (`scripts/serve.sh`, `scripts/stop.sh`) | `feat/serve-scripts` | `scripts` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
