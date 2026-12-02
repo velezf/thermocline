@@ -52,6 +52,8 @@ Status: proposed, 2026-12-02
     combination);
   - `/sites` (site, area and country counts).
   - The Add to trip and Add to course choices count rows on the page.
+  - Outside the logbook package too (Frank, 2026-12-02: "count combos once"): the map's
+    `dive_count` (`GET /api/sites.geojson`) and the Data page's dive total.
 - **The combined view** (`/combinations/<id>`) shows each session from its computer:
   - vendor, model and serial; start, duration and max depth; its own profile chart;
   - the time at the surface (or the overlap) between sessions;
@@ -115,8 +117,5 @@ Status: proposed, 2026-12-02
 
 - A part moved on its own by another page leaves the combination in two groups. The view
   says so, and Split or moving the other part puts it right.
-- Counts outside the logbook package still count stored dives: the Data page's totals (it
-  describes the database file) and the map's `dive_count` (`GET /api/sites.geojson`, owned by
-  `thermocline.api`).
 - The trip and course pages' membership pickers list each part on its own line, since they
   write membership dive by dive.

@@ -100,8 +100,11 @@ def sites_geojson():
     rows = get_db().execute(
         """
         SELECT s.id, s.name, s.kind, s.wishlist, s.lat, s.lon,
-               COUNT(d.id) AS dive_count, MAX(d.start_local) AS last_dived
+               -- the logs of one combined dive count once (ADR 0051)
+               COUNT(DISTINCT COALESCE('c' || cd.combination_id, 'd' || d.id)) AS dive_count,
+               MAX(d.start_local) AS last_dived
         FROM site s LEFT JOIN dive d ON d.site_id = s.id
+             LEFT JOIN combination_dive cd ON cd.dive_id = d.id
         GROUP BY s.id ORDER BY s.id
         """
     )
