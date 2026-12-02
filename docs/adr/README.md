@@ -55,3 +55,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0046](0046-current-particles-stay-on-water.md) | Current particles stay on OpenStreetMap's water, and reach the model's coast | accepted |
 | [0047](0047-hourly-copernicus-ocean-model.md) | The Copernicus layers use the hourly model and show the current hour | accepted |
 | [0048](0048-dive-sheet-currents-from-copernicus.md) | The dive sheet's current comes from the Copernicus model, at the dive's hour | accepted |
+| [0049](0049-model-sea-temperature-68-to-90-f.md) | The model sea temperature is coloured from 68 to 90 °F | accepted |
