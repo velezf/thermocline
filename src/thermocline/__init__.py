@@ -29,6 +29,7 @@ FEATURES = (
     "thermocline.ais",
     "thermocline.logbook",
     "thermocline.export",
+    "thermocline.outlook",
 )
 
 

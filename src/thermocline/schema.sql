@@ -194,3 +194,16 @@ CREATE TABLE IF NOT EXISTS photo (
     caption  TEXT NOT NULL DEFAULT '',
     taken_at TEXT
 );
+
+-- Which way a site faces open water, for the dive outlook (ADR 0050): metres of sea along
+-- each bearing from the site, worked out from OpenStreetMap's water polygons. Worked out
+-- again when the site moves (outlook/exposure.py `MOVED_M`).
+CREATE TABLE IF NOT EXISTS site_exposure (
+    site_id      INTEGER PRIMARY KEY REFERENCES site(id) ON DELETE CASCADE,
+    lat          REAL NOT NULL,              -- the site's position when worked out
+    lon          REAL NOT NULL,
+    inland       INTEGER NOT NULL DEFAULT 0, -- 1 = no sea near it (lake, spring, quarry)
+    fetch_m_json TEXT NOT NULL DEFAULT '[]', -- metres per bearing: 0, 10, ... 350 degrees true
+    computed_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    source       TEXT NOT NULL               -- what it was worked out from
+);
