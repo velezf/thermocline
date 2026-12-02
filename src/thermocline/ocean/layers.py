@@ -51,7 +51,10 @@ SST_ANOMALY_COLORS = [
     "#6b00db", "#414be6", "#03f8fa", "#a4ff91", "#c2cab8",
     "#ffde43", "#ff7100", "#ec004a", "#800000",
 ]
-THERMAL_COLORS = [  # Copernicus "thermal", 0 to 32 °C
+# The model temperature's colour range: 68 to 90 °F, so warm reef water shows contrast (the
+# Caribbean at about 27 °C was one colour on 0-32 °C); colder water takes the first colour.
+SST_MODEL_RANGE_C = (20, 32.2222)  # (68 - 32) / 1.8, (90 - 32) / 1.8 (ADR 0049)
+THERMAL_COLORS = [  # Copernicus "thermal", evenly over the style's range
     "#042333", "#19337c", "#563b9c", "#83508f", "#b15f82",
     "#de7065", "#f99242", "#f9c441", "#e8fa5b",
 ]
@@ -142,7 +145,7 @@ LAYERS: list[dict] = [
         "group": "Temperature",
         "provider": "cmems",
         "layer": CMEMS_SEA_TEMPERATURE,
-        "style": "cmap:thermal,range:0/32",
+        "style": "cmap:thermal,range:{:g}/{:g}".format(*SST_MODEL_RANGE_C),
         "maxzoom": 8,
         "time": "hourly",
         "start": date(2022, 6, 1),
@@ -151,8 +154,8 @@ LAYERS: list[dict] = [
         "legend": {
             "unit": "°C",
             "quantity": "temperature",
-            "min": 0,
-            "max": 32,
+            "min": SST_MODEL_RANGE_C[0],
+            "max": SST_MODEL_RANGE_C[1],
             "colors": THERMAL_COLORS,
         },
         "default_on": False,

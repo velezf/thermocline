@@ -77,6 +77,7 @@ export function legendLabels(legend, units = "metric") {
     const f = (c) => String(Number((change ? (c * 9) / 5 : (c * 9) / 5 + 32).toFixed(change ? 1 : 0)));
     return { min: f(legend.min), max: `${f(legend.max)} °F` };
   }
+  if (legend?.unit === "°C") return { min: num(legend.min, 1), max: `${num(legend.max, 1)} °C` };
   const unit = legend?.unit ? ` ${legend.unit}` : "";
   return { min: `${legend?.min ?? ""}`, max: `${legend?.max ?? ""}${unit}` };
 }

@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0048 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0049 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -73,6 +73,7 @@ ADR 0043).
 | Particle legends in knots (currents always, wind for imperial) | `feat/knots-legends` | `thermocline.ocean`, `.web` |
 | Hourly Copernicus layers and model sea temperature (ADR 0047) | `feat/hourly-ocean-model` | `thermocline.ocean`, `.web` |
 | Dive-sheet currents from Copernicus at the dive's hour (ADR 0048) | `feat/dive-currents-copernicus` | `thermocline.ocean` |
+| Model sea temperature coloured 68–90 °F (ADR 0049) | `feat/sst-model-fahrenheit` | `thermocline.ocean`, `.web` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -186,7 +187,8 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   much timelyness as possible"): wind (ADR 0044, 3-hourly) and the Copernicus layers (login
   in `.env` as `COPERNICUSMARINE_SERVICE_USERNAME`/`_PASSWORD`, ADR 0045) are done. The
   Copernicus model's sea temperature, current rasters and current particles show the current
-  UTC hour (ADR 0047). MUR stays as the observed sea temperature, about 2 days behind.
+  UTC hour (ADR 0047), the temperature coloured over 68–90 °F (ADR 0049). MUR stays as the
+  observed sea temperature, about 2 days behind.
 
 ## Next
 
