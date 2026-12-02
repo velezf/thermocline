@@ -1,6 +1,6 @@
 // A dive's profile chart in a container: the SVG from buildProfile (profile.js), a hover
-// readout, and a redraw when the container's width changes. Used by the combined view, one
-// chart per log (ADR 0051).
+// readout, and a redraw when the container's width changes. Used by the dive sheet and by the
+// combined view, one chart per log (ADR 0051).
 import { display } from "./edit.js";
 import { buildProfile, nearestIndex, readout } from "./profile.js";
 
