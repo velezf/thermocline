@@ -58,7 +58,7 @@ Status: proposed, 2026-12-02
   - a link to each part's own sheet.
 
   Each part's sheet says it is part of a combined dive and links back. Split is on the
-  combined view.
+  combined view, and its Change site opens the picker on every log (`/inbox?dives=`).
 - **Combine** from the logbook's selection: a button in the batch bar.
 - **Suggestions, never automatic.** The logbook list shows a "Combine?" hint between two
   consecutive single dives exactly when combining that pair would succeed: the same site
@@ -96,6 +96,20 @@ Status: proposed, 2026-12-02
   under 10 minutes apart (gaps 69–452 s); every other pair is 16 minutes or more.
 - Tests: `tests/test_logbook_combined_api.py`, `tests/test_logbook_combined_pages.py`,
   `tests/js/logbook/combine.test.js`.
+- Headless Chrome on a copy of Frank's log (78 dives), 2026-12-02:
+  - The list showed those seven "Combine?" hints, 1–8 min apart. Filtering for a site
+    elsewhere hid them all.
+  - The hint between No. 51 and No. 52 (a 39 s log, then 5 min at the surface) combined them
+    after the confirmation: 77 rows, one "51 + 52" row, 43 min.
+  - Combine in the batch bar did the same for No. 63 and No. 64: 76 rows. Both sat in their
+    trip, whose header went from 21 to 19 dives; 63 + 64 sat in its course ("2 of 3 dives").
+  - Combining No. 29 and No. 32 was refused: "No. 32 starts 53 min after the dive before it
+    ends; the logs of one dive are less than 10 min apart."
+  - The view of 63 + 64 showed two sessions, each with its computer, start, duration, depth
+    and its own profile, "6 min at the surface" between them, 42 min in all. No. 63's sheet
+    said "Part of a combined dive: No. 63 + 64" and still drew its profile.
+  - Split on both views went back to `/logbook` with 78 rows; the copy held 78 dives and no
+    combination. No JavaScript errors.
 
 ## Consequences
 
