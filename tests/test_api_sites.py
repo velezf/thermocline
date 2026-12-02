@@ -472,3 +472,17 @@ def test_deleting_a_site_drops_its_dives_snapshots(client, conn, make_site, make
     assert client.delete(f"/api/sites/{reef}").status_code == 204
     assert client.get(f"/api/dives/{d}").get_json()["site_id"] is None
     assert not has_snapshot(conn, d)
+
+
+def test_geojson_counts_a_combined_dive_once(client, make_site, make_dive):
+    # Frank, 2026-12-02: "count combos once". Two logs of one dive (ADR 0051) are one dive on
+    # the map; a third, separate dive at the same site still counts.
+    reef = make_site(name="Reef", lat=19.3, lon=-81.4)
+    first = make_dive(site_id=reef, start_local="2025-03-01T09:00:00", duration_s=1800)
+    second = make_dive(site_id=reef, start_local="2025-03-01T09:33:00", duration_s=1200)
+    make_dive(site_id=reef, start_local="2025-03-01T14:00:00", duration_s=2400)
+    assert client.post("/api/combinations", json={"dive_ids": [first, second]}).status_code == 201
+
+    props = client.get("/api/sites.geojson").get_json()["features"][0]["properties"]
+    assert props["dive_count"] == 2
+    assert props["last_dived"] == "2025-03-01T14:00:00"

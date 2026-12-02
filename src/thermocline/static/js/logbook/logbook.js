@@ -1,7 +1,9 @@
 // The logbook list (/logbook): units, the filter box and tag filter, totals over the
-// visible rows, trip and course header rows, and batch actions on selected dives.
+// visible rows, trip and course header rows, batch actions on selected dives, and combined
+// dives (one row per combination, Combine in the batch bar, the "Combine?" hints; ADR 0051).
 import { getUnits, unitLabel } from "../units.js";
 import { api, applyUnits, readJson } from "./common.js";
+import { combineConfirm, combineRequest, diveIdsOf, rowCount, rowDiveIds } from "./combine.js";
 import { display, normalizeTags } from "./edit.js";
 import { batchChanges, batchSiteHref, courseRequest, hm, rangeSelect, rowVisible, totals, tripRequest } from "./list.js";
 import { COURSES } from "./padi.js";
@@ -39,9 +41,12 @@ if (table) {
     tags: tr.dataset.tags,
     duration_s: tr.dataset.duration === "" ? null : Number(tr.dataset.duration),
     max_depth_m: tr.dataset.depth === "" ? null : Number(tr.dataset.depth),
+    diveIds: rowDiveIds(tr.dataset),
+    href: tr.dataset.href ?? `/dives/${tr.dataset.id}`,
   }));
   const courseRows = [...table.tBodies[0].querySelectorAll("tr.course-row")];
   const tripRows = [...table.tBodies[0].querySelectorAll("tr.trip-row")];
+  const hintRows = [...table.tBodies[0].querySelectorAll("tr.combine-hint")];
   const out = (name) => document.querySelector(`[data-total="${name}"]`);
   let tag = new URL(location.href).searchParams.get("tag") ?? "";
 
@@ -69,6 +74,9 @@ if (table) {
     const anyShown = (key, value) => rows.some((r) => r[key] === value && !r.tr.hidden);
     for (const h of courseRows) h.hidden = !anyShown("run", h.dataset.run);
     for (const h of tripRows) h.hidden = !anyShown("tripRun", h.dataset.tripRun);
+    // a "Combine?" hint shows while both of its dives do
+    const hiddenIds = new Set(rows.filter((r) => r.tr.hidden).map((r) => r.id));
+    for (const h of hintRows) h.hidden = h.dataset.between.split(",").some((id) => hiddenIds.has(id));
     renderTagFilter();
     batch?.dropHidden();
     const t = totals(visible);
@@ -77,7 +85,7 @@ if (table) {
     const deep = out("deepest");
     if (t.deepest) {
       const a = document.createElement("a");
-      a.href = `/dives/${t.deepest.id}`;
+      a.href = t.deepest.href;
       a.textContent = display("depth", t.deepest.max_depth_m, units);
       deep.replaceChildren(a);
     } else deep.textContent = "—";
@@ -93,7 +101,8 @@ if (table) {
   filter.addEventListener("input", update);
   update();
 
-  // the whole row opens the sheet; links, checkboxes and tag chips keep their own action
+  // the whole row opens the sheet (a combination's view); links, checkboxes, tag chips and
+  // the "Combine?" hints keep their own action
   table.addEventListener("click", (e) => {
     const chip = e.target.closest("button.tag[data-tag]");
     if (chip) {
@@ -101,17 +110,34 @@ if (table) {
       update();
       return;
     }
+    const hint = e.target.closest("button.combine-suggest");
+    if (hint) { combinePair(hint); return; }
     const tr = e.target.closest("tbody tr[data-id]");
-    if (tr && !e.target.closest("a, .pick-col")) location.href = `/dives/${tr.dataset.id}`;
+    if (tr && !e.target.closest("a, .pick-col")) location.href = tr.dataset.href ?? `/dives/${tr.dataset.id}`;
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && document.activeElement !== filter) { e.preventDefault(); filter.focus(); }
   });
 }
 
+// A "Combine?" hint: after a confirmation, the pair becomes one combination (ADR 0051).
+async function combinePair(button) {
+  if (!confirm(combineConfirm(button.dataset.names))) return;
+  const status = button.parentElement.querySelector(".hint-status");
+  button.disabled = true;
+  try {
+    await api("POST", "/api/combinations", { dive_ids: button.dataset.ids.split(",").map(Number) });
+    location.reload();
+  } catch (err) {
+    button.disabled = false;
+    status.textContent = `Not combined: ${err.message}`;
+  }
+}
+
 // Batch edit: pick rows (shift-click for a range), then Change site (the picker on exactly
 // those dives), Edit details (POST /api/dives/edit-bulk; blank fields keep each dive's), Add
-// to trip or Add to course. One form is open at a time.
+// to trip, Add to course or Combine. One form is open at a time. A combined row stands for
+// every part, so each action applies to all of them.
 function setupBatch(rows) {
   const $ = (id) => document.getElementById(id);
   const bar = $("batch-bar");
@@ -134,7 +160,9 @@ function setupBatch(rows) {
     bar.hidden = n === 0;
     if (!n) for (const f of forms) f.hidden = true;
     $("batch-count").textContent = `${n} dive${n === 1 ? "" : "s"} selected`;
-    $("batch-site").href = batchSiteHref(ids);
+    $("batch-site").href = batchSiteHref(diveIdsOf(rows, ids));
+    $("batch-combine").disabled = n < 2;
+    $("combine-status").textContent = "";
     $("batch-save").textContent = `Save to ${n} dive${n === 1 ? "" : "s"}`;
     const vis = shown();
     all.checked = vis.length > 0 && vis.every((id) => picked.has(id));
@@ -175,14 +203,32 @@ function setupBatch(rows) {
     form.querySelector("input").focus();
   });
   $("batch-cancel").addEventListener("click", () => { form.hidden = true; form.reset(); });
-  const selected = () => [...picked];
+  const selected = () => diveIdsOf(rows, picked);
+  $("batch-combine").addEventListener("click", async () => {
+    const status = $("combine-status");
+    let req;
+    try {
+      req = combineRequest(rows, picked);
+    } catch (err) {
+      status.textContent = err.message;
+      return;
+    }
+    if (!confirm(combineConfirm(`the ${picked.size} selected dives`))) return;
+    status.textContent = "Combining…";
+    try {
+      await api(req.method, req.url, req.body);
+      location.reload();
+    } catch (err) {
+      status.textContent = `Not combined: ${err.message}`;
+    }
+  });
   $("course-names").replaceChildren(...COURSES.map((name) => Object.assign(document.createElement("option"), { value: name })));
   setupGroupForm({
-    kind: "course", groups: courses, newFields: ".new-course", selected, openOnly, request: courseRequest,
+    kind: "course", groups: courses, newFields: ".new-course", selected, openOnly, request: courseRequest, rows,
     label: (c) => `${c.name}${c.agency ? ` (${c.agency})` : ""}`,
   });
   setupGroupForm({
-    kind: "trip", groups: trips, newFields: ".new-trip-name", selected, openOnly, request: tripRequest,
+    kind: "trip", groups: trips, newFields: ".new-trip-name", selected, openOnly, request: tripRequest, rows,
     label: (tr) => tr.name,
   });
   form.addEventListener("submit", async (e) => {
@@ -200,7 +246,7 @@ function setupBatch(rows) {
     }
     status.textContent = "Saving…";
     try {
-      const r = await api("POST", "/api/dives/edit-bulk", { dive_ids: [...picked], changes });
+      const r = await api("POST", "/api/dives/edit-bulk", { dive_ids: selected(), changes });
       status.textContent = `Saved to ${r.updated} dive${r.updated === 1 ? "" : "s"}.`;
       setTimeout(() => location.reload(), 500);
     } catch (err) {
@@ -220,15 +266,16 @@ function setupBatch(rows) {
 // Add to trip / Add to course: an existing trip or course gains the selected dives, or a new
 // one is made with them (POST/PATCH /api/trips, /api/courses). Grouping never merges dives
 // (ADRs 0030, 0037). Element ids follow `kind`: batch-<kind>-open, <kind>-form, -choice, ...
-function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, label }) {
+// Sizes count the logbook's rows, so a combination counts once (ADR 0051).
+function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, label, rows }) {
   const $ = (id) => document.getElementById(id);
   const form = $(`${kind}-form`);
   const choice = $(`${kind}-choice`);
   const status = $(`${kind}-status`);
-  const dives = (n) => `${n} dive${n === 1 ? "" : "s"}`;
+  const dives = (ids) => { const n = rowCount(ids, rows); return `${n} dive${n === 1 ? "" : "s"}`; };
   choice.replaceChildren(
     ...groups.map((g) => Object.assign(document.createElement("option"), {
-      value: String(g.id), textContent: `${label(g)} · ${dives(g.dive_ids.length)}`,
+      value: String(g.id), textContent: `${label(g)} · ${dives(g.dive_ids)}`,
     })),
     Object.assign(document.createElement("option"), { value: "new", textContent: `New ${kind}…` }),
   );
@@ -256,7 +303,7 @@ function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, 
     status.textContent = "Saving…";
     try {
       const g = await api(req.method, req.url, req.body);
-      status.textContent = `${g.name}: ${dives(g.dive_ids.length)}.`;
+      status.textContent = `${g.name}: ${dives(g.dive_ids)}.`;
       setTimeout(() => location.reload(), 500);
     } catch (err) {
       status.textContent = `Could not save: ${err.message}`;

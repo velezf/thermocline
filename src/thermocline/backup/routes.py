@@ -61,6 +61,10 @@ def data_page():
         f"{table}s": db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         for table in ("dive", "site", "trip", "course")
     }
+    # the logs of one combined dive count once (ADR 0051)
+    totals["dives"] -= db.execute(
+        "SELECT (SELECT count(*) FROM combination_dive) - (SELECT count(*) FROM combination)"
+    ).fetchone()[0]
     backups = []
     for path in list_backups(cfg["BACKUP_DIR"]):
         info = describe(path)

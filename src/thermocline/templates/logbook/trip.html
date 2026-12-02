@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
+{% import "logbook/_combined.html" as cm with context %}
 {% block title %}{{ trip.name }} · Trips · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
@@ -34,7 +35,7 @@
     <section class="trip-dives" aria-label="Dives">
       <h2>Dives</h2>
       {% if dives %}
-      <div class="cards">{% for d in dives %}{{ m.dive_card(d) }}{% endfor %}</div>
+      <div class="cards">{% for d in dives %}{% if d.parts %}{{ cm.card(d) }}{% else %}{{ m.dive_card(d) }}{% endif %}{% endfor %}</div>
       {% endif %}
 
       <details class="membership no-print" id="membership">

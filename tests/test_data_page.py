@@ -127,3 +127,15 @@ def test_data_page_with_no_backups_yet(client):
 
 def test_data_page_is_the_current_logbook_tab(client):
     assert re.search(r'<a href="/data"[^>]*aria-current="page"', page(client, "/data"))
+
+
+def test_data_page_counts_a_combined_dive_once(client, make_site, make_dive):
+    # Frank, 2026-12-02: "count combos once" (ADR 0051): three logs, two of them one dive.
+    reef = make_site(name="Reef", lat=19.3, lon=-81.4)
+    first = make_dive(site_id=reef, start_local="2025-03-01T09:00:00", duration_s=1800)
+    second = make_dive(site_id=reef, start_local="2025-03-01T09:33:00", duration_s=1200)
+    make_dive(site_id=reef, start_local="2025-03-01T14:00:00", duration_s=2400)
+    assert client.post("/api/combinations", json={"dive_ids": [first, second]}).status_code == 201
+
+    page = client.get("/data").get_data(as_text=True)
+    assert "2 dives ·" in page

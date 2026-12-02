@@ -508,3 +508,42 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 @media screen and (max-width: 760px) {
   .dive-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------------------------------------------------------------- combined dives (ADR 0051) */
+.ledger-table tr.combined td.num a { white-space: nowrap; }
+.ledger-table tr.combine-hint { cursor: default; }
+.ledger-table tr.combine-hint:hover { background: none; }
+.ledger-table tr.combine-hint td { padding: 2px 8px 3px 44px; font-size: .8rem; color: var(--lb-faint); border-bottom-style: dashed; }
+.combine-suggest {
+  font: 600 .78rem var(--font); color: var(--lb-pen); background: none; cursor: pointer;
+  border: 1px dashed var(--lb-pen); border-radius: 10px; padding: 0 8px; margin-right: 6px;
+}
+.combine-suggest:hover, .combine-suggest:focus-visible { background: var(--lb-pen); color: var(--paper); }
+.hint-status { margin-left: 8px; color: var(--danger); }
+.batch-bar .batch-status { margin: 0; }
+.batch-bar .btn:disabled { opacity: .45; cursor: default; }
+.sheet-when .combined { font-size: .85rem; color: var(--lb-faint); }
+.card-logs { letter-spacing: .04em; text-transform: none; font-weight: 400; }
+.combined-boxes { grid-template-columns: repeat(4, 1fr); }
+.combined-problem {
+  margin: 0 0 14px; padding: 8px 12px; border-radius: 3px; font-size: .9rem;
+  border: 1px solid color-mix(in srgb, var(--wish) 70%, var(--ink));
+  background: color-mix(in srgb, var(--wish) 14%, var(--paper));
+}
+.sessions { margin-bottom: 18px; }
+.session { border: 1px solid var(--lb-rule); border-left: 4px solid var(--shallow); border-radius: 3px; padding: 10px 12px 8px; }
+.session-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.session-head h2 { margin: 0; font: 700 1.1rem var(--lb-serif); }
+.session-head h2 a { text-decoration: none; }
+.session-computer { color: var(--lb-faint); }
+.session-computer small { font-family: var(--mono); font-size: .78rem; }
+.session-facts { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 6px 0 8px; }
+.session-facts dt { font: 700 .62rem var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--lb-faint); }
+.session-facts dd { margin: 0; font-family: var(--lb-hand); color: var(--lb-pen); font-size: 1.05rem; }
+.session .profile { margin: 0 0 6px; }
+.session-sheet { font-size: .85rem; font-weight: 600; }
+.session-gap { margin: 6px 0; text-align: center; font-family: var(--lb-hand); color: var(--lb-pen); }
+.combined-conditions { color: var(--lb-faint); font-size: .9rem; }
+@media print {
+  .session { break-inside: avoid; }
+}

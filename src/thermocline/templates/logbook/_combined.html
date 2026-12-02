@@ -1,0 +1,48 @@
+{#- Combined dives on the logbook pages (ADR 0051). `d` is a combination entry
+    (logbook/combinations.py `Combined`): it reads like its first dive, with the whole dive's
+    start, time (the union of its logs), deepest depth, coldest temperature, tags and rating. -#}
+{% import "logbook/_macros.html" as m with context %}
+
+{#- One logbook row for a combination; selecting it selects every part (data-parts). -#}
+{% macro logbook_row(d, t, c, run_no, trip_no) -%}
+{% set tags = sheet.tag_list(d.tags) %}
+<tr class="{{ 'in-course ' if c }}combined" data-id="{{ d.id }}" data-parts="{{ d.parts|map(attribute='id')|join(',') }}" data-href="{{ d.href }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
+    data-search="{{ (d.search_words + [t.name if t else none, c.name if c else none])|select|join(' | ') }}">
+  <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select the combined dive {{ d.numbers }}" data-id="{{ d.id }}"></td>
+  <td class="num"><a href="{{ d.href }}" title="One dive in {{ d.parts|length }} logs">{{ d.numbers }}</a></td>
+  <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
+  <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dives={{ d.parts|map(attribute='id')|join(',') }}" title="This dive has no site yet">needs a site</a>{% endif %}</td>
+  <td class="tags-cell">{% for tag in tags %}<button type="button" class="tag" data-tag="{{ tag }}" title="Show only dives tagged {{ tag }}">{{ tag }}</button>{% endfor %}</td>
+  <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
+  <td class="num">{{ sheet.minutes(d.duration_s) }}</td>
+  <td class="num">{{ m.q('temp', d.min_temp_c) }}</td>
+  <td class="rating">{% if d.rating %}{{ m.stars(d.rating) }}{% endif %}</td>
+</tr>
+{%- endmacro %}
+
+{#- A "Combine?" hint between two consecutive single dives the API would accept as one dive
+    (logbook/pages.py `combine_hints`). It hides while either row is hidden (data-between). -#}
+{% macro hint_row(h, t, c, run_no, trip_no) -%}
+<tr class="combine-hint no-print{{ ' in-course' if c }}" data-between="{{ h.ids|reverse|join(',') }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %}><td colspan="9">
+  <button type="button" class="combine-suggest" data-ids="{{ h.ids|join(',') }}" data-names="{{ h.names }}" title="Show them as one dive; each keeps its own record">Combine?</button>
+  <span class="hint-text">{{ h.names }}: {{ h.text }}</span>
+  <span class="hint-status" role="status"></span>
+</td></tr>
+{%- endmacro %}
+
+{#- A card on the trip and course pages, linking the combined view. -#}
+{% macro card(d) -%}
+<a class="dive-card combined-card" href="{{ d.href }}">
+  <span class="card-no">No. {{ d.numbers }} <span class="card-logs">· one dive, {{ d.parts|length }} logs</span></span>
+  {% set titles = d.parts|map(attribute='title')|select|list %}{% if titles %}<span class="card-title">{{ titles|join(' · ') }}</span>{% endif %}
+  <span class="card-date">{{ sheet.long_date(d.start_local) }} · {{ sheet.clock(d.start_local) }}</span>
+  <span class="card-site">{% if d.site_name %}{{ d.site_name }}{% else %}<em class="needs-site-text">needs a site</em>{% endif %}</span>
+  {% set tags = sheet.tag_list(d.tags) %}{% if tags %}<span class="card-tags">{% for tag in tags %}<span class="tag">{{ tag }}</span>{% endfor %}</span>{% endif %}
+  <span class="card-stats">
+    <span title="Max depth">{{ m.q('depth', d.max_depth_m) }}</span>
+    <span title="Time underwater">{{ sheet.minutes(d.duration_s) }}</span>
+    <span title="Water temperature">{{ m.q('temp', d.min_temp_c) }}</span>
+    {% if d.rating %}<span class="card-stars">{{ m.stars(d.rating) }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
