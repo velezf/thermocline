@@ -142,3 +142,33 @@ max/mean depth, water temperature, surface pressure, samples). Serial, visibilit
 entry go in `<extradata>`. Conditions snapshots and raw computer logs are not exported (ADR 0023);
 neither are dive titles and courses (Subsurface has no field for them).
 
+## Dive outlook — owner `thermocline.outlook`
+
+| Route | Shape |
+|---|---|
+| `GET /api/outlook/sites/<id>` | → `Outlook`: a call per day for the site from forecast wind, waves and current judged against its exposure (ADR 0050). Kept per site for 3 hours (10 minutes when a source failed). 404 unknown site, 503 network disabled. A failing source never fails the answer: it is listed in `missing`, with the reason in `sources`. |
+
+`Outlook` = `{site_id, generated_at, exposure, days, sources, missing, yardstick}`:
+
+- `exposure` = `{text, inland, fetch_m, bearing_step_deg, computed_at, source}` or null when it
+  could not be worked out (then wind and waves count as onshore). `fetch_m` is metres of sea per
+  bearing from 0° true in steps of `bearing_step_deg` (stored in `site_exposure`, worked out again
+  when the site moves). An `inland` site (a spring, a quarry, or no sea within 2 km) has
+  `text` "Inland water: no sea forecast applies." and no `days`, and no forecast is fetched.
+- `days` = `[{date, level, label, confidence, window: {start, end}, reasons, factors}]`, up to 6
+  from the site's local today, only days every answering source covers. `level` is 1–4 and
+  `label` its text (`LEVELS` in `outlook/levels.py`); `confidence` is `confident` (days 1–3) or
+  `less certain`; `window` is the day's 08:00–17:00 at the site in nautical time, as UTC.
+- `factors` = `{wind?, waves?, current?}`, each the worst hour in the window with its `level` and
+  `time`: wind `{speed_ms, from_deg, from_compass, exposure}`, waves `{height_m, period_s,
+  from_deg, from_compass, exposure}`, current `{speed_ms, toward_deg}`. `exposure` is `onshore`,
+  `partial`, `offshore` or `unknown`.
+- `reasons` = `[{factor, level, notes}]`, worst first; `notes` are unit-free phrases
+  ("onshore here", "blocked by land here", "long-period swell", "rougher than any dive you've
+  logged"). The page writes each line from the factor's values (`static/js/map/outlook.js`).
+- `sources` = per `wind`, `waves`, `current`: `{dataset, url, lat, lon, first, last}` (the grid
+  cell that answered and the series' time span; `url` null for Copernicus) or
+  `{dataset, reason}`; `exposure`: `{source, computed_at}` or `{dataset, reason}`.
+- `missing` = the factors (or `exposure`) that could not be had; `current` without a Copernicus
+  login.
+- `yardstick` = `{wave_height_m, current_speed_ms}`: the largest in `conditions_snapshot`, or null.

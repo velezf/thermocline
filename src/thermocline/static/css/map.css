@@ -341,3 +341,18 @@ select.field { appearance: auto; }
 .side-panel .site-area a { color: var(--muted); text-decoration: none; }
 .side-panel .site-area a:hover { color: var(--foam); }
 .site-edit .row .field { flex: 1 1 8em; min-width: 0; }
+
+/* ---------- dive outlook strip in the site panel (ADR 0050) ---------- */
+.outlook { margin: 10px 0 0; }
+.outlook h3 { margin: 0 0 6px; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.outlook-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.outlook-day { padding: 5px 0; border-radius: 6px; border: 1px solid transparent; font: 600 11px var(--font);
+  color: var(--abyss); cursor: pointer; text-align: center; }
+.outlook-day[aria-pressed="true"] { border-color: var(--foam); }
+.outlook-day.faded { opacity: .55; }
+.outlook-l1 { background: var(--accent); }
+.outlook-l2 { background: var(--wish); }
+.outlook-l3 { background: var(--danger); }
+.outlook-l4 { background: var(--extreme); }
+.outlook-detail { margin: 6px 0 0; font-size: 12px; line-height: 1.45; }
+.outlook-exposure { margin: 6px 0 0; color: var(--muted); }

@@ -9,6 +9,7 @@ import { addIcons, createMap, fitBbox, maplibregl, mountBasemapChoice, onReady, 
 import { createOcean } from "./ocean.js";
 import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createReefZones, REEF_MINZOOM, reefLegend } from "./reefs.js";
+import { outlookStrip } from "./outlook.js";
 import { createShips } from "./ships.js";
 import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
@@ -473,6 +474,7 @@ function setupSitePanel(sites, ocean) {
         p.last_dived ? ` · last dived ${formatDay(dayOf(p.last_dived))}` : ""),
       notesText ? el("p", { class: "site-notes" }, notesText) : null,
       el("button", { type: "button", class: "chip edit-site", onclick: () => edit(feature) }, "Edit site"),
+      outlookStrip(p.id, { units }), // dive outlook, ADR 0050
       list,
     ].filter(Boolean));
     node.hidden = false;

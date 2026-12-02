@@ -101,7 +101,7 @@ def test_the_windward_shore_text_says_the_trades_blow_onshore():
     text = X.describe(X.fetch_profile(LAT, LON, grids(EAST_SHORE)), LAT)
     assert text.startswith("Faces north-east to south-east: open water for 50+ km from N to S.")
     assert "Land within 2 km to the south-west, west and north-west" in text
-    assert text.endswith("so the usual trade winds (from the ENE) blow onshore here.")
+    assert text.endswith("The usual trade winds (from the ENE) blow onshore here.")
 
 
 def test_trades_are_mentioned_only_in_the_trade_wind_belt():
@@ -136,13 +136,15 @@ def recorded(z, x, y):
 
 
 def test_bonaire_lee_and_windward_from_recorded_tiles():
+    # Bonaire's coasts run north-west to south-east here: the lee faces south-west, the
+    # windward shore north-east, so 240 degrees is open sea from one and land from the other.
     lee = X.compute(*LEE, "shore", recorded)
     windward = X.compute(*WINDWARD, "shore", recorded)
     assert lee["inland"] is False and windward["inland"] is False
     assert X.relation(lee["fetch_m"], 67.5) == "offshore"
-    assert X.relation(lee["fetch_m"], 280) == "onshore"
+    assert X.relation(lee["fetch_m"], 240) == "onshore"
     assert X.relation(windward["fetch_m"], 67.5) == "onshore"
-    assert X.relation(windward["fetch_m"], 280) == "offshore"
+    assert X.relation(windward["fetch_m"], 240) == "offshore"
     assert "OpenStreetMap" in lee["source"]
     assert X.describe(lee["fetch_m"], LEE[0]).endswith("blow offshore here.")
     assert X.describe(windward["fetch_m"], WINDWARD[0]).endswith("blow onshore here.")
