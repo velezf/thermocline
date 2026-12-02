@@ -155,7 +155,7 @@ neither are dive titles and courses (Subsurface has no field for them).
   bearing from 0° true in steps of `bearing_step_deg` (stored in `site_exposure`, worked out again
   when the site moves). An `inland` site (a spring, a quarry, or no sea within 2 km) has
   `text` "Inland water: no sea forecast applies." and no `days`, and no forecast is fetched.
-- `days` = `[{date, level, label, confidence, window: {start, end}, reasons, factors}]`, up to 6
+- `days` = `[{date, level, label, confidence, window: {start, end}, reasons, factors}]`, up to 3
   from the site's local today, only days every answering source covers. `level` is 1–4 and
   `label` its text (`LEVELS` in `outlook/levels.py`); `confidence` is `confident` (days 1–3) or
   `less certain`; `window` is the day's 08:00–17:00 at the site in nautical time, as UTC.

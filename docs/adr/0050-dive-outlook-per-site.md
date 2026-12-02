@@ -77,9 +77,12 @@ Status: proposed, 2026-12-02
   - **No new dependency.** Vector tiles are protobuf. `outlook/mvt.py` is a small decoder
     (varints, length-delimited fields, the geometry commands of the Mapbox Vector Tile 2.1
     spec), enough for one layer's polygons.
-- **Horizon.** Up to 6 days from the site's local today, and only days that every source that
-  answered covers for the whole day window. Days 1–3 are `confident`, days 4–6 `less certain`;
-  the strip fades the latter.
+- **Horizon.** Up to 3 days from the site's local today (`HORIZON_DAYS` in
+  `outlook/forecast.py`), and only days that every source that answered covers for the whole day
+  window. The sources run about 6 days ahead, but Frank kept it to 3 when he reviewed it ("values
+  seem ok maybe just keep the outlook limited to 3 days though", 2026-12-02): past day 3 the wind
+  and wave forecasts lose skill. Days 1–3 are `confident`; the `less certain` value (and the
+  strip's fading for it) stays for any later day, should the horizon grow.
 - **Day window.** 08:00 to 17:00 at the site, in nautical time (UTC offset = longitude / 15,
   rounded, as for the dive sheet's current, ADR 0048). The statistic is the **worst hour**
   in the window, factor by factor: the hour with the highest level, then the highest value.

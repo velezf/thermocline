@@ -20,8 +20,8 @@ from ..ocean.erddap import FetchError, GridSource, NoData, OceanDataError, build
 from . import exposure, levels
 
 DAY_START_H, DAY_END_H = 8, 17  # the day window at the site, both ends included
-HORIZON_DAYS = 6
-CONFIDENT_DAYS = 3  # days 1-3 "confident", the rest "less certain"
+HORIZON_DAYS = 3  # Frank, 2026-12-02: "keep the outlook limited to 3 days" (ADR 0050)
+CONFIDENT_DAYS = 3  # days 1-3 "confident", any later day "less certain"
 TIMEOUT_S = 60
 
 EXPOSURE_NOTES = {
