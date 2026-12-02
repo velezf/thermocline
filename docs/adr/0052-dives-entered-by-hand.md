@@ -1,6 +1,6 @@
 # 0052: A dive entered by hand has its own identity; only such a dive edits its core fields or deletes
 
-Status: proposed, 2026-12-02 (draft, written before the code)
+Status: accepted, 2026-12-02
 
 ## Decision
 
@@ -29,18 +29,24 @@ Status: proposed, 2026-12-02 (draft, written before the code)
     conditions snapshot, course membership and photo rows.
   - Its site, trip and course stay, even if left with no dives, as when dives leave a trip or
     a course through their APIs.
+  - A row in a table that refers to `dive(id)` without a cascade makes the delete a 409, and
+    nothing is deleted (the foreign key holds).
 - **Dive numbers.** The number is optional and never filled in for you. The logbook orders
   every dive by `start_local`, as before, so a manual dive without a number sits at its date.
   It shows "—" in the No. column and on its sheet, as any numberless dive already did.
 - **The page.** `/dives/new` (owned by `thermocline.logbook`) is the form; the logbook header
   has an "Add dive" button. Quantities are typed in display units and converted to SI through
-  `static/js/units.js`. After saving, the browser goes to the new dive's sheet.
+  `static/js/units.js` (`static/js/logbook/divefields.js`). After saving, the browser goes to
+  the new dive's sheet.
+  - The form takes one gas (O₂ and He percentages); the API takes a list.
+  - Trips stay with the logbook's "Add to trip"; the API takes `trip_id`.
   - The site is picked from existing sites, or left blank. A blank site sends the dive to the
     Inbox for placing, like any dive without a site.
 - **The sheet.** A manual dive's sheet says "Entered by hand" where a computer dive names its
   computer.
-  - "Edit dive" opens a form with its core fields, the same fields as `/dives/new`. It saves
-    with `PATCH` and reloads the sheet.
+  - "Edit dive" opens a form with its core fields, the same fields as `/dives/new`. It sends
+    only the fields that changed, with `PATCH`, and reloads the sheet. A field left alone keeps
+    its stored precision.
   - "Delete dive" asks first, deletes, then returns to the logbook.
 - **Elsewhere.**
   - Re-importing never touches a manual dive: the importer matches by fingerprint alone, and
@@ -71,10 +77,38 @@ Status: proposed, 2026-12-02 (draft, written before the code)
 ## Evidence
 
 - Frank, 2026-12-02: "there should be a function to manually add a dive", then "move on it".
-- Tests: to be listed when the code lands.
+- Tests:
+  - `tests/test_api_dives_manual.py`: create (minimal, every field, start normalised, distinct
+    fingerprints, Inbox, 44 refused bodies, missing fields named), core `PATCH` on a manual dive
+    (set, clear, refused values checked against stored ones), core fields refused on a computer
+    dive (each field), snapshot dropped on a new start only, delete and what goes with it, 409s,
+    404. Also re-import (`libdc`), the Subsurface export and conditions capture with a manual dive.
+  - `tests/test_logbook_manual_dives.py`: the form, the logbook's "Add dive", a manual dive's
+    sheet against a computer dive's, and a numberless manual dive at its date.
+  - `tests/js/logbook/divefields.test.js`: imperial and metric to SI, blanks, temperatures below
+    zero, errors naming the field, the edit form's round trip, and only changed fields.
+- Headless Chrome on a copy of Frank's log (78 dives, 39 sites), port 8793, imperial:
+  - Added a dive through `/dives/new` (60 ft, 35 ft, 45 min, 80–82 °F, EAN32, 3000→700 psi,
+    10 lb, 50 ft). It stored 18.288 m, 26.67–27.78 °C and 206.84→48.26 bar, with a `manual:`
+    fingerprint.
+  - Its sheet showed "Entered by hand" and "No. —". On the logbook it sat at its date, the
+    oldest row, with "—" and "needs a site", and it was in the Inbox.
+  - Edit dive changed it to 65 ft, 10:00 and No. 80, and left the untouched values exactly as
+    stored. An average deeper than the max showed the API's error and saved nothing.
+  - Delete dive asked first, then returned to the logbook with 78 dives.
+  - A dive placed at a site sat between Nos. 57 and 58 with its surface interval, and offered
+    the conditions capture. Deleting it kept the site.
+  - A computer dive's sheet had no controls, and its `DELETE` was a 409.
+  - Notes: `.claude/agent-notes/manual-dive-entry.md`.
 
 ## Consequences
 
 - Nothing detects a dive added by hand that the computer did record. After the next import it
   shows twice; delete the manual copy.
 - A manual dive has no profile ("No profile samples for this dive.").
+- The Subsurface export writes a manual dive with an empty `<divecomputer>`, no model. Subsurface
+  may name its own manual dives "manually added dive"; that is unchecked and not written.
+- SQLite reuses the highest dive id after that dive is deleted. A link to a deleted dive's
+  sheet can then open the next dive added.
+- A table added later that refers to `dive(id)` should say `ON DELETE CASCADE`, or deleting a
+  manual dive it refers to is refused.
