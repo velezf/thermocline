@@ -401,7 +401,9 @@ def test_subsurface_export_writes_a_dive_without_computer_or_samples(client):
     assert (dive.get("date"), dive.get("time")) == ("2019-07-04", "09:15:00")
     assert dive.get("duration") == "45:00 min"
     dc = dive.find("divecomputer")
-    assert dc.get("model") is None
+    # Subsurface's own mark for a dive entered by hand (manual_dc_name in its
+    # core/divecomputer.cpp), so Subsurface treats it as one of its manual dives.
+    assert dc.get("model") == "manually added dive"
     assert dc.find("depth").get("max") == "18.3 m"
     assert dc.find("temperature").get("water") == "26.5 C"
     assert dc.findall("sample") == []
