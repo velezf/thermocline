@@ -377,3 +377,32 @@ def test_capture_reads_copernicus_with_the_login_in_the_config(
     assert body["sources"]["current_speed_ms"]["dataset"] == particles.CURRENTS.dataset
     assert calls == [("currents", datetime(2025, 6, 15, 18, tzinfo=UTC), "diver@example.org", "not-a-real-password")]
     assert "nesdisSSH1day" not in online.datasets()
+
+
+# --- inland water: no wave height from the nearest sea cell -------------------------------
+
+
+def test_an_inland_site_gets_no_wave_height():
+    # Blue Grotto and Devil's Den (Florida springs) got a wave height from WaveWatch III's
+    # nearest 0.5 degree cell, open sea about 50 km away. Both sea-temperature products are
+    # gap-free, so no value within reach of either means no sea at the site.
+    routes = {**ALL_ROUTES, "jplMURSST41": "mur_sst_land", "noaacrwsstDaily": "mur_sst_land"}
+    cond, session = compute(routes)
+    assert cond["sst_c"] is None and cond["wave_height_m"] is None
+    src = cond["sources"]["wave_height_m"]
+    assert src["dataset"] is None and "inland" in src["reason"]
+    assert "NWW3_Global_Best" not in session.datasets()
+
+
+def test_a_sea_temperature_outage_still_asks_for_waves():
+    failed = {**ALL_ROUTES, "jplMURSST41": "error_transient_503", "noaacrwsstDaily": "error_transient_503"}
+    cond, _ = compute(failed)
+    assert cond["sst_c"] is None
+    assert cond["wave_height_m"] == pytest.approx(0.55)
+
+
+def test_sea_temperature_not_out_yet_is_not_inland():
+    # a dive newer than the sea-temperature products is not an inland dive
+    late = {**ALL_ROUTES, "jplMURSST41": "error_after_end", "noaacrwsstDaily": "error_after_end"}
+    cond, _ = compute(late)
+    assert cond["wave_height_m"] == pytest.approx(0.55)
