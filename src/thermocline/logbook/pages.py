@@ -217,17 +217,20 @@ def logbook():
 
 def combine_hints(rows, course_of: dict) -> dict[int, dict]:
     """The "Combine?" hints, keyed by the newer row of each pair (rows are newest first): two
-    consecutive single dives that the combinations API would accept as one dive (ADR 0051)."""
+    consecutive rows, single dives or combinations, whose logs the combinations API would accept
+    as one dive (ADRs 0051, 0053). ``ids``: every log of both rows; ``rows``: the two rows' ids,
+    newer first; the gap is from the older row's latest end to the newer row's start."""
     hints = {}
     for newer, older in pairwise(rows):
-        if isinstance(newer, combinations.Combined) or isinstance(older, combinations.Combined):
+        older_logs, newer_logs = combinations.logs(older), combinations.logs(newer)
+        together = sorted(older_logs + newer_logs, key=lambda p: (p["start_local"], p["id"]))
+        if combinations.combine_problem(together, course_of):
             continue
-        if combinations.combine_problem([older, newer], course_of):
-            continue
-        gap = combinations.gaps_s([older, newer])[0]
-        names = f"{combinations.label(older)} and {combinations.label(newer)}"
+        gap = combinations.gaps_s(older_logs + newer_logs)[len(older_logs) - 1]
+        names = f"{combinations.row_label(older)} and {combinations.row_label(newer)}"
         hints[newer["id"]] = {
-            "ids": [older["id"], newer["id"]],
+            "ids": [p["id"] for p in older_logs + newer_logs],
+            "rows": [newer["id"], older["id"]],
             "names": names,
             "text": "the logs overlap" if gap < 0 else f"{sheet.minutes(gap)} apart",
         }

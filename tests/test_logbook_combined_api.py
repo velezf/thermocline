@@ -245,6 +245,55 @@ def test_a_dive_already_combined_is_409(client, conn, split, make_dive, reef):
     assert stored(conn, "combination") == 1
 
 
+# ---------------------------------------------------------------- more than two logs
+
+
+def test_a_combined_dive_takes_another_log(client, conn, split, make_dive, reef):
+    """A dive with several surfacings: 41 + 42 combined, then 43 (2 min after 42) joins them."""
+    first, second = split
+    create(client, [first, second])
+    third = make_dive(
+        dive_number=43, start_local="2025-03-01T09:55:00", duration_s=600, site_id=reef
+    )
+    combo = create(client, [first, second, third])
+    assert combo["dive_ids"] == [first, second, third]
+    assert combo["duration_s"] == 1800 + 1200 + 600
+    # the pair is replaced by the three, not kept beside them
+    assert stored(conn, "combination") == 1 and stored(conn, "combination_dive") == 3
+
+
+def test_two_combined_dives_become_one(client, conn, make_dive, reef):
+    """Four logs 2 min apart, combined in pairs by the hints, then the two pairs together."""
+    ids = [
+        make_dive(start_local=f"2025-03-01T09:{m:02d}:00", duration_s=600, site_id=reef)
+        for m in (0, 12, 24, 36)
+    ]
+    create(client, ids[:2])
+    create(client, ids[2:])
+    combo = create(client, ids)
+    assert combo["dive_ids"] == ids
+    assert stored(conn, "combination") == 1 and stored(conn, "combination_dive") == 4
+
+
+def test_combining_one_combined_dive_alone_is_409(client, split):
+    first, second = split
+    combo = create(client, [first, second])
+    body = refused(client, [first, second])
+    assert body["reason"] == "combined" and "already one combined dive" in body["error"]
+    assert client.get(f"/api/combinations/{combo['id']}").get_json() == combo
+
+
+def test_a_combined_dive_and_a_log_10_minutes_later_are_409(client, conn, split, make_dive, reef):
+    """Extending follows the rule for one dive; the refused request leaves the old one as it was."""
+    first, second = split
+    combo = create(client, [first, second])
+    late = make_dive(start_local="2025-03-01T10:03:00", duration_s=600, site_id=reef)
+    body = refused(client, [first, second, late])
+    assert body["reason"] == "gap"
+    assert client.get(f"/api/combinations/{combo['id']}").get_json() == combo
+    assert stored(conn, "combination") == 1 and stored(conn, "combination_dive") == 2
+
+
 def test_logs_10_minutes_apart_are_two_dives(client, conn, make_dive, reef):
     from thermocline.logbook import combinations
 
