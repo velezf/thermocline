@@ -16,7 +16,7 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0052 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0053 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -79,6 +79,7 @@ ADR 0043).
 | Combined dives: the logs of one dive as one row, counted once (ADR 0051; parallel agent) | `feat/combined-dives` | `thermocline.logbook`, `.api`, `.backup` |
 | Dive outlook: a three-day call per site from the forecast and its exposure (ADR 0050; parallel agent) | `feat/dive-outlook` | `thermocline.outlook`, `.web` |
 | Small follow-ups: no wave height inland, surface-only Copernicus requests from one reader, "Entered by hand" on the combined view | `fix/small-follow-ups` | `thermocline.ocean`, `.outlook`, `.logbook` |
+| A combined dive takes more logs ("29–32"); the logbook keeps its place after Combine and the batch actions (ADR 0053) | `feat/combine-extend` | `thermocline.logbook` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -166,8 +167,10 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
   thunderstorms, visibility and gusts (GFS has none); the current's model cell can fall across
   a narrow island (pick it on the site's open side); the Great Lakes count as inland; nautical
   time is an hour off Bonaire's clock (UTC−4).
-- Combined dives (ADR 0051): no edit (split, then combine again); another page can still move
-  one part (the trip or course picker, Change site), and the combined view then names the rule
+- Combined dives (ADRs 0051, 0053): a combined dive takes more logs from the hint or the batch
+  bar, but there is no taking one log out (split, then combine again); the gap stays under
+  10 min (Frank, 2026-12-03), so Lake Allure's class surfacings (16 and 19 min) stay separate
+  dives; another page can still move one part (the trip or course picker, Change site), and the combined view then names the rule
   it breaks; the trip and course pickers list each part on its own line.
 - Dives entered by hand (ADR 0052): nothing notices one the computer also recorded (it shows
   twice after the next import; delete the manual copy); the form takes one gas; SQLite reuses
