@@ -239,6 +239,81 @@ def test_no_hint_once_combined(client, log):
     assert hints(page(client, "/logbook")) == []
 
 
+@pytest.fixture
+def surfacings(make_site, make_dive):
+    """One dive in four logs, each starting 2 min after the one before ends (Nos. 1-4)."""
+    site = make_site(name="Angel City")
+    return [
+        make_dive(
+            dive_number=n,
+            start_local=f"2025-06-20T14:{12 * (n - 1):02d}:00",
+            duration_s=600,
+            site_id=site,
+        )
+        for n in (1, 2, 3, 4)
+    ]
+
+
+def test_hint_between_a_combined_dive_and_the_next_log(client, surfacings):
+    a, b, c, _ = surfacings
+    combine(client, [a, b])
+    found = hints(page(client, "/logbook"))
+    assert len(found) == 2  # "1 + 2" and 3, then 3 and 4
+    hint = next(h for h in found if f'data-ids="{a},{b},{c}"' in h)
+    assert "No. 1 + 2 and No. 3: 2 min apart" in hint
+    assert f'data-between="{c},{a}"' in hint  # the two rows' ids, newer first
+
+
+def test_hint_between_two_combined_dives(client, surfacings):
+    a, b, c, d = surfacings
+    combine(client, [a, b])
+    combine(client, [c, d])
+    found = hints(page(client, "/logbook"))
+    assert len(found) == 1
+    assert f'data-ids="{a},{b},{c},{d}"' in found[0]
+    assert "No. 1 + 2 and No. 3 + 4" in found[0]
+
+
+def test_the_hint_s_logs_combine_into_one_row(client, surfacings):
+    a, b, c, d = surfacings
+    combine(client, [a, b])
+    combine(client, [c, d])
+    ids = re.search(r'data-ids="([\d,]+)"', hints(page(client, "/logbook"))[0]).group(1)
+    combine(client, [int(i) for i in ids.split(",")])
+    body = page(client, "/logbook")
+    assert data_rows(body) == [str(a)] and hints(body) == []
+    assert ">1–4</a>" in body
+
+
+def test_three_or_more_logs_numbered_in_a_row_show_as_a_range(client, surfacings):
+    """Four numbers joined by "+" widened the No. column and wrapped every row; a range does
+    not."""
+    a, b, c, _ = surfacings
+    combine(client, [a, b, c])
+    body = page(client, "/logbook")
+    assert ">1–3</a>" in body
+    assert "No. 1–3 and No. 4: 2 min apart" in body
+    assert "No. 1–3" in page(client, f"/dives/{a}")  # the part's sheet names it the same way
+
+
+def test_a_pair_or_a_gap_in_the_numbers_keeps_the_plus_form(client, make_site, make_dive):
+    site = make_site()
+    numbers = (7, 9, 10, 11, 12)
+    ids = [
+        make_dive(
+            dive_number=n,
+            start_local=f"2025-03-01T09:{12 * i:02d}:00",
+            duration_s=600,
+            site_id=site,
+        )
+        for i, n in enumerate(numbers)
+    ]
+    combine(client, ids[:3])  # 7, 9, 10
+    combine(client, ids[3:])  # 11, 12
+    body = page(client, "/logbook")
+    assert ">7 + 9 + 10</a>" in body and ">11 + 12</a>" in body
+
+
 # ---------------------------------------------------------------- the combined view
 
 
