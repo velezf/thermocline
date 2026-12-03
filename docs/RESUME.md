@@ -16,7 +16,8 @@ be titled, tagged (with PADI's specialty dives offered) and grouped into trips a
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
 verified copy of the whole database to keep somewhere else.
-ADRs 0001–0053 are accepted except 0025 (proposed: the friends test; index: `docs/adr/README.md`).
+ADRs 0001–0057 are accepted; 0025 in part (index: `docs/adr/README.md`). ADRs 0054–0057
+(2026-12-03) plan hosting for invited friends; see "Hosting plan".
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -81,6 +82,7 @@ ADR 0043).
 | Small follow-ups: no wave height inland, surface-only Copernicus requests from one reader, "Entered by hand" on the combined view | `fix/small-follow-ups` | `thermocline.ocean`, `.outlook`, `.logbook` |
 | A combined dive takes more logs ("29–32"); the logbook keeps its place after Combine and the batch actions (ADR 0053) | `feat/combine-extend` | `thermocline.logbook` |
 | Browser icon: a thermocline temperature profile, SVG with PNG copies for `/favicon.ico` and the home screen | `feat/favicon` | app factory, `templates/base.html` |
+| Hosting plan (ADRs 0054–0057), AWS setup guide, least-privilege IAM policies | `docs/hosting-plan` | `docs/adr/`, `docs/aws-setup.md`, `infra/iam/` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -137,11 +139,47 @@ TLS but never answers the WebSocket handshake (relay and a standalone client bot
 `~/code/papercuts.md`, 2026-11-30), so real ship messages have not been parsed yet. Exact URLs per source: the
 `pois`, `ocean`, `ais`, `api` and `map-ui` agent notes.
 
+## Hosting plan (ADRs 0054–0057, accepted 2026-12-03)
+
+The app is going online for invited friends:
+
+- **Hosting:** one EC2 instance in Frank's existing AWS account, built with CDK, deployed by
+  a least-privilege IAM user, at `thermocline.blue` (ADR 0054).
+- **Data:** one shared database with an owner on every personal row, and sites as shared
+  places (ADR 0055).
+- **Sign-in:** passkeys, by invitation only, working on PCs and phones (ADR 0056).
+- **Social:** buddies, and dives done together (ADR 0057).
+
+Streams run in this order, each on its own branch. None has started.
+
+| # | Stream | What it delivers |
+|---|---|---|
+| 1 | `chore/ruff-format` | A one-time `ruff format`, so CI can enforce formatting |
+| 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn |
+| 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) |
+| 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) |
+| 5 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), parsed in a separate process |
+| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow (ADR 0054) |
+| 7 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
+| 8 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
+| 9 | `feat/pwa` | Web app manifest, so it installs on a phone |
+
+Frank, in parallel:
+
+- the AWS console steps in `docs/aws-setup.md`: the IAM user, role and policies from
+  `infra/iam/`, the cost tags, registering `thermocline.blue`;
+- a real Garmin dive file for stream 5.
+
 ## Follow-ups (not started)
 
-- Garmin `.fit` import: needed before Garmin-diving friends can test (ADR 0025); waits for a
-  real dive file from a friend (and their OK on publishing a trimmed fixture). The pinned
-  libdivecomputer already has the Garmin parser (ADR 0027 evidence, ADR 0025).
+- Garmin `.fit` import: needed before Garmin-diving friends can test (ADR 0025). Frank has
+  no dive `.fit` files yet, and is getting one (2026-12-03).
+  - Test files can be written with the encoder in Garmin's FIT SDK for Python
+    (`garmin-fit-sdk`, encoder since 21.200; licensed under the FIT Protocol License).
+  - A friend's real export (Garmin Connect → the activity → Export Original) is still
+    needed to prove it.
+  - The pinned libdivecomputer also has a Garmin parser (ADR 0027 evidence, ADR 0025). The
+    stream's ADR chooses between the two.
 - Manual dive entry (dives without a computer) was promised at planning; not built.
 - Candidate overlays: NCEI seafloor relief (US coasts, ~0.45 s/tile) and the Allen Coral
   Atlas benthic classes (ADR 0027, 0028). Reef-zone fills show faint seams at tile joins.

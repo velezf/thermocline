@@ -8,7 +8,7 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-shearwater-cloud-db-via-libdivecomputer.md) | Import from the Shearwater Cloud database export, parsed with libdivecomputer | accepted |
-| [0002](0002-flask-sqlite-maplibre.md) | Flask + SQLite + MapLibre, run locally | accepted |
+| [0002](0002-flask-sqlite-maplibre.md) | Flask + SQLite + MapLibre, run locally | accepted; running locally superseded by 0054, single-user by 0055 |
 | [0003](0003-feature-packages-plug-in-through-init-app.md) | Feature packages plug in through `FEATURES` and `init_app(app)`, one owner per route | accepted |
 | [0004](0004-si-storage-display-conversion-in-units-js.md) | Store SI units and the computer's wall-clock time; convert for display only in `units.js` | accepted |
 | [0005](0005-idempotent-import-never-overwrites-the-logbook.md) | Re-import is idempotent and never touches what Frank wrote | accepted |
@@ -31,7 +31,7 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0022](0022-verified-rotating-backups.md) | Backups are verified SQLite copies, made daily while the app is used, before imports and on demand | accepted |
 | [0023](0023-export-to-subsurface-xml.md) | The log exports as Subsurface XML, the format Subsurface itself writes | accepted; link placement superseded by 0036 |
 | [0024](0024-moving-or-deleting-a-site-drops-its-dives-snapshots.md) | Moving a site more than 1 km, or deleting it, drops its dives' conditions snapshots | accepted |
-| [0025](0025-friends-test-on-per-person-copies-multi-user-later.md) | A hosted friends test runs one copy per person; multi-user only when a feature needs cross-user data | proposed |
+| [0025](0025-friends-test-on-per-person-copies-multi-user-later.md) | A hosted friends test runs one copy per person; multi-user only when a feature needs cross-user data | accepted in part (Garmin first, share links); one copy per person and multi-user later superseded by 0055 |
 | [0026](0026-world-topo-fills-inland-gaps-in-the-ocean-basemap.md) | Esri World Topo fills inland gaps in the ocean basemap; missing ocean tiles load as transparent | accepted |
 | [0027](0027-gebco-hands-off-to-noaa-charts-zoomed-in.md) | The GEBCO basemap hands off to NOAA charts zoomed in; no free reef-scale depths exist outside US waters | accepted |
 | [0028](0028-reef-zones-from-the-allen-coral-atlas.md) | Reef zones from the Allen Coral Atlas, as vector tiles coloured in the browser | accepted |
@@ -60,3 +60,7 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0051](0051-combined-dives-group-the-logs-of-one-dive.md) | Combined dives group the logs of one dive on the logbook; nothing is merged | accepted; adding logs and the hint superseded by 0053 |
 | [0052](0052-dives-entered-by-hand.md) | A dive entered by hand has its own identity; only such a dive edits its core fields or deletes | accepted |
 | [0053](0053-a-combined-dive-takes-more-logs.md) | A combined dive takes more logs, three or more in a row show as a range, and the logbook keeps its place | accepted |
+| [0054](0054-hosted-on-one-ec2-instance-built-with-cdk.md) | Hosted on one small EC2 instance, built with CDK, deployed by CI once Frank approves | accepted |
+| [0055](0055-one-shared-database-with-an-owner-on-every-row.md) | Friends share one database: every row a person owns carries their account, and sites are shared places | accepted |
+| [0056](0056-sign-in-with-passkeys-by-invitation.md) | Sign-in is by passkey only, and accounts come only from an invitation | accepted |
+| [0057](0057-buddies-and-dives-done-together.md) | Buddies see each other's dives, and a dive done together shows who was there | accepted |

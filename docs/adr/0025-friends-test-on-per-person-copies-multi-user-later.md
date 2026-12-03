@@ -1,7 +1,9 @@
 # 0025: A hosted friends test runs one copy per person; multi-user is built only when a feature needs cross-user data
 
-Status: proposed, 2026-11-30. Recorded at Frank's request; no work started. Finalise
-(accept, revise or drop) when hosting work begins.
+Status: proposed 2026-11-30; finalised 2026-12-03 when hosting work began:
+- **Accepted:** decisions 1 (Garmin import first) and 3 (share links as a cheap test).
+- **Superseded:** decisions 2 (one copy per person) and 4 (multi-user later) are superseded by
+  ADR 0055 (one shared database) and ADR 0054 (hosting).
 
 ## Context
 
