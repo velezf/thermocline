@@ -12,12 +12,15 @@ import importlib.util
 import os
 from pathlib import Path
 
-from flask import Flask, request
+from flask import Flask, request, send_from_directory
 
 from . import db
 
 # Default port: chosen to avoid 5000 (macOS AirPlay Receiver) and 8000/8080.
 DEFAULT_PORT = 8787
+
+# How long browsers may keep /favicon.ico before asking again (a week).
+FAVICON_MAX_AGE_S = 7 * 24 * 3600
 
 FEATURES = (
     "thermocline.backup",
@@ -92,5 +95,16 @@ def create_app(test_config: dict | None = None) -> Flask:
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
+
+    # Browsers ask for /favicon.ico on their own (a JSON page has no <link>); pages link the SVG
+    # too (templates/base.html). The artwork is static/icons/thermocline.svg.
+    @app.get("/favicon.ico")
+    def favicon():
+        return send_from_directory(
+            Path(app.static_folder) / "icons",
+            "favicon-32.png",
+            mimetype="image/png",
+            max_age=FAVICON_MAX_AGE_S,
+        )
 
     return app
