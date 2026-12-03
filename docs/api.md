@@ -9,6 +9,13 @@ the browser, in `static/js/units.js`.
 Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that needs the
 network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
 
+## App — owner the app factory (`create_app` in `src/thermocline/__init__.py`)
+
+| Route | Shape |
+|---|---|
+| `GET /healthz` | `{"ok": true}` (`scripts/serve.sh` waits for it). |
+| `GET /favicon.ico` | The browser icon as a 32 px PNG (`image/png`, cached for `FAVICON_MAX_AGE_S`), for browsers that ask on their own. Every page (`templates/base.html`) also links the SVG `static/icons/thermocline.svg`, the artwork the PNGs are rendered from, and `static/icons/apple-touch-icon.png` (180 px, for a phone's home screen). |
+
 ## Import — owner `thermocline.importers`
 
 | Route / command | Shape |
