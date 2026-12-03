@@ -7,6 +7,7 @@ import { combineConfirm, combineRequest, diveIdsOf, rowCount, rowDiveIds } from 
 import { display, normalizeTags } from "./edit.js";
 import { batchChanges, batchSiteHref, courseRequest, hm, rangeSelect, rowVisible, totals, tripRequest } from "./list.js";
 import { COURSES } from "./padi.js";
+import { placeOf, scrollFor } from "./place.js";
 import { tagSuggestions } from "./tags.js";
 
 const units = await getUnits();
@@ -19,6 +20,9 @@ const tagBox = document.getElementById("tag-filter");
 const yourTags = readJson("tag-data") ?? [];
 const courses = readJson("course-data") ?? [];
 const trips = readJson("trip-data") ?? [];
+// the logbook list scrolls inside <main> (logbook.css); reloads keep its place (here, reloadAt)
+const scroller = document.querySelector("main") ?? document.scrollingElement;
+const PLACE_KEY = "logbook-place";
 
 // A chip for a tag suggestion; `title` explains a PADI specialty.
 function suggestionChip({ tag, kind, course }, onPick) {
@@ -100,6 +104,7 @@ if (table) {
   filter.value = new URL(location.href).searchParams.get("q") ?? "";
   filter.addEventListener("input", update);
   update();
+  restorePlace(rows);
 
   // the whole row opens the sheet (a combination's view); links, checkboxes, tag chips and
   // the "Combine?" hints keep their own action
@@ -111,7 +116,7 @@ if (table) {
       return;
     }
     const hint = e.target.closest("button.combine-suggest");
-    if (hint) { combinePair(hint); return; }
+    if (hint) { combinePair(hint, rows); return; }
     const tr = e.target.closest("tbody tr[data-id]");
     if (tr && !e.target.closest("a, .pick-col")) location.href = tr.dataset.href ?? `/dives/${tr.dataset.id}`;
   });
@@ -120,18 +125,49 @@ if (table) {
   });
 }
 
-// A "Combine?" hint: after a confirmation, the pair becomes one combination (ADR 0051).
-async function combinePair(button) {
+// A "Combine?" hint: after a confirmation, the two rows become one combination (ADRs 0051,
+// 0053).
+async function combinePair(button, rows) {
   if (!confirm(combineConfirm(button.dataset.names))) return;
+  const place = here(rows);
   const status = button.parentElement.querySelector(".hint-status");
   button.disabled = true;
   try {
     await api("POST", "/api/combinations", { dive_ids: button.dataset.ids.split(",").map(Number) });
-    location.reload();
+    reloadAt(place);
   } catch (err) {
     button.disabled = false;
     status.textContent = `Not combined: ${err.message}`;
   }
+}
+
+// Reloading keeps the reader's place (place.js): the first row in view goes back to the same
+// spot, so acting halfway down the log does not jump to the top. The list scrolls inside
+// <main> (logbook.css), whose position the browser does not restore on a reload. The place is
+// taken when the action is clicked, before its status text can grow the sticky batch bar and
+// shift the list, and saved for this tab only, read once.
+function measure(rows, withBottom) {
+  return rows.filter((r) => !r.tr.hidden).map((r) => {
+    const box = r.tr.getBoundingClientRect();
+    return withBottom ? { diveIds: r.diveIds, top: box.top, bottom: box.bottom } : { diveIds: r.diveIds, top: box.top };
+  });
+}
+
+function here(rows) {
+  return { url: location.href, ...placeOf(measure(rows, true), scroller.scrollTop) };
+}
+
+function reloadAt(place) {
+  sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  location.reload();
+}
+
+function restorePlace(rows) {
+  const saved = sessionStorage.getItem(PLACE_KEY);
+  if (!saved) return;
+  sessionStorage.removeItem(PLACE_KEY);
+  const place = JSON.parse(saved);
+  if (place.url === location.href) scroller.scrollTo(0, scrollFor(place, measure(rows, false), scroller.scrollTop));
 }
 
 // Batch edit: pick rows (shift-click for a range), then Change site (the picker on exactly
@@ -184,7 +220,14 @@ function setupBatch(rows) {
   });
   $("batch-clear").addEventListener("click", () => { picked.clear(); render(); });
   const forms = [form, $("trip-form"), $("course-form")];
-  const openOnly = (f) => { for (const x of forms) x.hidden = x !== f; };
+  // opening a form scrolls up to it (the forms sit above the list), so the place to come back
+  // to after saving is the one from before the first form opened
+  let before = null;
+  const openOnly = (f) => {
+    if (forms.every((x) => x.hidden)) before = here(rows);
+    for (const x of forms) x.hidden = x !== f;
+  };
+  const placeBefore = () => before ?? here(rows);
   const tagsInput = form.elements.tags;
   const suggestBox = $("batch-tag-suggestions");
   function renderSuggestions() {
@@ -214,21 +257,22 @@ function setupBatch(rows) {
       return;
     }
     if (!confirm(combineConfirm(`the ${picked.size} selected dives`))) return;
+    const place = here(rows);
     status.textContent = "Combining…";
     try {
       await api(req.method, req.url, req.body);
-      location.reload();
+      reloadAt(place);
     } catch (err) {
       status.textContent = `Not combined: ${err.message}`;
     }
   });
   $("course-names").replaceChildren(...COURSES.map((name) => Object.assign(document.createElement("option"), { value: name })));
   setupGroupForm({
-    kind: "course", groups: courses, newFields: ".new-course", selected, openOnly, request: courseRequest, rows,
+    kind: "course", groups: courses, newFields: ".new-course", selected, openOnly, placeBefore, request: courseRequest, rows,
     label: (c) => `${c.name}${c.agency ? ` (${c.agency})` : ""}`,
   });
   setupGroupForm({
-    kind: "trip", groups: trips, newFields: ".new-trip-name", selected, openOnly, request: tripRequest, rows,
+    kind: "trip", groups: trips, newFields: ".new-trip-name", selected, openOnly, placeBefore, request: tripRequest, rows,
     label: (tr) => tr.name,
   });
   form.addEventListener("submit", async (e) => {
@@ -244,11 +288,12 @@ function setupBatch(rows) {
       status.textContent = "Fill in at least one field.";
       return;
     }
+    const place = placeBefore();
     status.textContent = "Saving…";
     try {
       const r = await api("POST", "/api/dives/edit-bulk", { dive_ids: selected(), changes });
       status.textContent = `Saved to ${r.updated} dive${r.updated === 1 ? "" : "s"}.`;
-      setTimeout(() => location.reload(), 500);
+      setTimeout(() => reloadAt(place), 500);
     } catch (err) {
       status.textContent = `Could not save: ${err.message}`;
     }
@@ -267,7 +312,7 @@ function setupBatch(rows) {
 // one is made with them (POST/PATCH /api/trips, /api/courses). Grouping never merges dives
 // (ADRs 0030, 0037). Element ids follow `kind`: batch-<kind>-open, <kind>-form, -choice, ...
 // Sizes count the logbook's rows, so a combination counts once (ADR 0051).
-function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, label, rows }) {
+function setupGroupForm({ kind, groups, newFields, selected, openOnly, placeBefore, request, label, rows }) {
   const $ = (id) => document.getElementById(id);
   const form = $(`${kind}-form`);
   const choice = $(`${kind}-choice`);
@@ -300,11 +345,12 @@ function setupGroupForm({ kind, groups, newFields, selected, openOnly, request, 
       status.textContent = err.message;
       return;
     }
+    const place = placeBefore();
     status.textContent = "Saving…";
     try {
       const g = await api(req.method, req.url, req.body);
       status.textContent = `${g.name}: ${dives(g.dive_ids)}.`;
-      setTimeout(() => location.reload(), 500);
+      setTimeout(() => reloadAt(place), 500);
     } catch (err) {
       status.textContent = `Could not save: ${err.message}`;
     }

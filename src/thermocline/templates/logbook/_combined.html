@@ -20,10 +20,11 @@
 </tr>
 {%- endmacro %}
 
-{#- A "Combine?" hint between two consecutive single dives the API would accept as one dive
-    (logbook/pages.py `combine_hints`). It hides while either row is hidden (data-between). -#}
+{#- A "Combine?" hint between two consecutive rows (single dives or combinations) whose logs the
+    API would accept as one dive (logbook/pages.py `combine_hints`). It hides while either row is
+    hidden (data-between: the two rows' ids). -#}
 {% macro hint_row(h, t, c, run_no, trip_no) -%}
-<tr class="combine-hint no-print{{ ' in-course' if c }}" data-between="{{ h.ids|reverse|join(',') }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %}><td colspan="9">
+<tr class="combine-hint no-print{{ ' in-course' if c }}" data-between="{{ h.rows|join(',') }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %}><td colspan="9">
   <button type="button" class="combine-suggest" data-ids="{{ h.ids|join(',') }}" data-names="{{ h.names }}" title="Show them as one dive; each keeps its own record">Combine?</button>
   <span class="hint-text">{{ h.names }}: {{ h.text }}</span>
   <span class="hint-status" role="status"></span>
