@@ -1,3 +1,7 @@
+import xml.etree.ElementTree as ET
+
+import pytest
+
 from thermocline import FEATURES
 
 
@@ -117,3 +121,48 @@ def test_add_missing_columns_refuses_a_column_sqlite_cannot_add():
     schema = "CREATE TABLE IF NOT EXISTS t (a INTEGER PRIMARY KEY, c TEXT NOT NULL);"
     with pytest.raises(RuntimeError, match="t.c"):
         add_missing_columns(conn, schema)
+
+
+# ---------------------------------------------------------------- the browser icon
+
+
+def _png_size(body: bytes) -> tuple[int, int]:
+    """A PNG's width and height from its IHDR chunk."""
+    assert body[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+    return int.from_bytes(body[16:20], "big"), int.from_bytes(body[20:24], "big")
+
+
+@pytest.mark.parametrize("path", ["/", "/logbook", "/import", "/trips"])
+def test_every_page_links_the_icon(client, path):
+    """Pages extend base.html, so each names the SVG icon, the PNG fallback and the
+    home-screen icon."""
+    body = client.get(path).get_data(as_text=True)
+    assert '<link rel="icon" href="/favicon.ico" sizes="32x32">' in body
+    assert '<link rel="icon" href="/static/icons/thermocline.svg" type="image/svg+xml">' in body
+    assert '<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">' in body
+
+
+def test_the_svg_icon_is_served(client):
+    resp = client.get("/static/icons/thermocline.svg")
+    assert resp.status_code == 200 and resp.mimetype == "image/svg+xml"
+    # a standalone SVG is XML: browsers show nothing for one that does not parse
+    root = ET.fromstring(resp.data)
+    assert root.tag == "{http://www.w3.org/2000/svg}svg" and root.get("viewBox") == "0 0 64 64"
+
+
+def test_favicon_ico_is_a_32_pixel_png(client):
+    """Browsers ask for /favicon.ico on their own (an API page has no <link>); it was a 404."""
+    resp = client.get("/favicon.ico")
+    assert resp.status_code == 200 and resp.mimetype == "image/png"
+    assert _png_size(resp.data) == (32, 32)
+    assert "max-age" in resp.headers.get("Cache-Control", "")
+
+
+def test_the_home_screen_icon_is_180_pixels(client):
+    resp = client.get("/static/icons/apple-touch-icon.png")
+    assert resp.status_code == 200 and _png_size(resp.data) == (180, 180)
+
+
+def test_api_paths_still_404_as_json_beside_the_icon(client):
+    resp = client.get("/api/favicon.ico")
+    assert resp.status_code == 404 and resp.is_json

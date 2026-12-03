@@ -80,6 +80,7 @@ ADR 0043).
 | Dive outlook: a three-day call per site from the forecast and its exposure (ADR 0050; parallel agent) | `feat/dive-outlook` | `thermocline.outlook`, `.web` |
 | Small follow-ups: no wave height inland, surface-only Copernicus requests from one reader, "Entered by hand" on the combined view | `fix/small-follow-ups` | `thermocline.ocean`, `.outlook`, `.logbook` |
 | A combined dive takes more logs ("29–32"); the logbook keeps its place after Combine and the batch actions (ADR 0053) | `feat/combine-extend` | `thermocline.logbook` |
+| Browser icon: a thermocline temperature profile, SVG with PNG copies for `/favicon.ico` and the home screen | `feat/favicon` | app factory, `templates/base.html` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).

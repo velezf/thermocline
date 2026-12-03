@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Thermocline's browser icon: a thermocline temperature profile (warm and steady near the
+       surface, a sharp drop through the thermocline band, cold and steady below) on water that
+       darkens with depth. Colours are the base.css theme tokens shallow, abyss, accent and
+       wish. favicon-32.png and apple-touch-icon.png (square corners: iOS rounds its own) beside
+       it are rendered from this file. No double hyphen in a comment: XML forbids it. -->
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d5b8c"/>
+      <stop offset="1" stop-color="#050d18"/>
+    </linearGradient>
+    <linearGradient id="temp" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="54">
+      <stop offset="0.3" stop-color="#f6b94a"/>
+      <stop offset="0.7" stop-color="#3fd0c9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#water)"/>
+  <rect y="25" width="64" height="14" fill="#3fd0c9" opacity="0.16"/>
+  <path d="M43 10 V24 C43 31 21 33 21 40 V54" fill="none" stroke="url(#temp)"
+        stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
