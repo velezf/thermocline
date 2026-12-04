@@ -13,7 +13,7 @@
         "cloudformation:DescribeStackEvents",
         "cloudformation:GetTemplate"
       ],
-      "Resource": "arn:aws:cloudformation:us-east-1:ACCOUNT_ID:stack/CDKToolkit-thermocline/*"
+      "Resource": "arn:aws:cloudformation:us-east-1:*:stack/CDKToolkit-thermocline/*"
     },
     {
       "Sid": "TemplateChecks",
@@ -43,7 +43,7 @@
         "s3:PutBucketTagging",
         "s3:GetBucketTagging"
       ],
-      "Resource": "arn:aws:s3:::cdk-thermo-assets-ACCOUNT_ID-us-east-1"
+      "Resource": "arn:aws:s3:::cdk-thermo-assets-*-us-east-1"
     },
     {
       "Sid": "TheContainerAssetsRepository",
@@ -62,7 +62,7 @@
         "ecr:TagResource",
         "ecr:ListTagsForResource"
       ],
-      "Resource": "arn:aws:ecr:us-east-1:ACCOUNT_ID:repository/cdk-thermo-container-assets-ACCOUNT_ID-us-east-1"
+      "Resource": "arn:aws:ecr:us-east-1:*:repository/cdk-thermo-container-assets-*-us-east-1"
     },
     {
       "Sid": "TheBootstrapRoles",
@@ -82,17 +82,17 @@
         "iam:ListAttachedRolePolicies",
         "iam:DetachRolePolicy"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/cdk-thermo-*"
+      "Resource": "arn:aws:iam::*:role/cdk-thermo-*"
     },
     {
       "Sid": "AttachOnlyTheExecutionPolicyAndLookupReadOnly",
       "Effect": "Allow",
       "Action": "iam:AttachRolePolicy",
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/cdk-thermo-*",
+      "Resource": "arn:aws:iam::*:role/cdk-thermo-*",
       "Condition": {
-        "ArnEquals": {
+        "ArnLike": {
           "iam:PolicyARN": [
-            "arn:aws:iam::ACCOUNT_ID:policy/thermocline-cfn-exec",
+            "arn:aws:iam::*:policy/thermocline-cfn-exec",
             "arn:aws:iam::aws:policy/ReadOnlyAccess"
           ]
         }
@@ -103,8 +103,8 @@
       "Effect": "Allow",
       "Action": "iam:GetPolicy",
       "Resource": [
-        "arn:aws:iam::ACCOUNT_ID:policy/thermocline-cfn-exec",
-        "arn:aws:iam::ACCOUNT_ID:policy/thermocline-boundary"
+        "arn:aws:iam::*:policy/thermocline-cfn-exec",
+        "arn:aws:iam::*:policy/thermocline-boundary"
       ]
     },
     {
@@ -118,7 +118,7 @@
         "ssm:AddTagsToResource",
         "ssm:ListTagsForResource"
       ],
-      "Resource": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/cdk-bootstrap/thermo/*"
+      "Resource": "arn:aws:ssm:us-east-1:*:parameter/cdk-bootstrap/thermo/*"
     }
   ]
 }
