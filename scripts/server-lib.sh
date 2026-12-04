@@ -14,11 +14,12 @@ listener() {
   lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1 || true
 }
 
-# Is process $1 the dev server?
+# Is process $1 the dev server? `-ww`: the whole command line. Linux's ps otherwise cuts it to
+# the terminal's width (80 columns on CI), and the server's words come at its end.
 is_server() {
-  ps -o args= -p "$1" 2>/dev/null | grep -q -- "$SERVER_WORDS"
+  ps -ww -o args= -p "$1" 2>/dev/null | grep -q -- "$SERVER_WORDS"
 }
 
 command_of() {
-  ps -o args= -p "$1" 2>/dev/null || true
+  ps -ww -o args= -p "$1" 2>/dev/null || true
 }
