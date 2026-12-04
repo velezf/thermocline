@@ -33,8 +33,9 @@ def test_init_db_adds_course_tables_to_an_existing_database(app, conn, make_dive
     from thermocline.db import init_db
 
     dive = make_dive()
-    conn.executescript("DROP TABLE course_dive; DROP TABLE course;")
-    init_db(conn)
+    # A log from before migrations is version 0 (ADR 0055); migration 1 brings it up to date.
+    conn.executescript("DROP TABLE course_dive; DROP TABLE course; PRAGMA user_version = 0;")
+    init_db(conn, backup=lambda label: None)
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"course", "course_dive"} <= names
     assert conn.execute("SELECT id FROM dive").fetchone()[0] == dive
@@ -99,8 +100,9 @@ def test_init_db_adds_a_column_schema_sql_declares_to_an_existing_database(app, 
 
     dive = make_dive(buddy="Sam")
     conn.execute("ALTER TABLE dive DROP COLUMN title")
+    conn.execute("PRAGMA user_version = 0")  # a log from before migrations (ADR 0055)
     conn.commit()
-    init_db(conn)
+    init_db(conn, backup=lambda label: None)
     row = conn.execute("SELECT title, buddy FROM dive WHERE id = ?", (dive,)).fetchone()
     assert tuple(row) == ("", "Sam")
 
