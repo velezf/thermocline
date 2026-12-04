@@ -5,7 +5,7 @@
       "Sid": "DeployThroughTheCdkBootstrapRoles",
       "Effect": "Allow",
       "Action": ["sts:AssumeRole", "sts:TagSession"],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/cdk-thermo-*"
+      "Resource": "arn:aws:iam::*:role/cdk-thermo-*"
     },
     {
       "Sid": "SecretsUnderThermocline",
@@ -20,15 +20,15 @@
         "ssm:ListTagsForResource"
       ],
       "Resource": [
-        "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/thermocline",
-        "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/thermocline/*"
+        "arn:aws:ssm:us-east-1:*:parameter/thermocline",
+        "arn:aws:ssm:us-east-1:*:parameter/thermocline/*"
       ]
     },
     {
       "Sid": "ShellOnTheThermoclineInstance",
       "Effect": "Allow",
       "Action": "ssm:StartSession",
-      "Resource": "arn:aws:ec2:us-east-1:ACCOUNT_ID:instance/*",
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": {
         "StringEquals": { "ssm:resourceTag/Project": "thermocline" }
       }
@@ -37,13 +37,13 @@
       "Sid": "ShellDocument",
       "Effect": "Allow",
       "Action": "ssm:StartSession",
-      "Resource": "arn:aws:ssm:us-east-1:ACCOUNT_ID:document/SSM-SessionManagerRunShell"
+      "Resource": "arn:aws:ssm:us-east-1:*:document/SSM-SessionManagerRunShell"
     },
     {
       "Sid": "EndOrResumeSessions",
       "Effect": "Allow",
       "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
-      "Resource": "arn:aws:ssm:us-east-1:ACCOUNT_ID:session/*"
+      "Resource": "arn:aws:ssm:us-east-1:*:session/*"
     },
     {
       "Sid": "ThermoclineStacksReadOnly",
@@ -55,15 +55,15 @@
         "cloudformation:GetTemplate"
       ],
       "Resource": [
-        "arn:aws:cloudformation:us-east-1:ACCOUNT_ID:stack/thermocline-*/*",
-        "arn:aws:cloudformation:us-east-1:ACCOUNT_ID:stack/CDKToolkit-thermocline/*"
+        "arn:aws:cloudformation:us-east-1:*:stack/thermocline-*/*",
+        "arn:aws:cloudformation:us-east-1:*:stack/CDKToolkit-thermocline/*"
       ]
     },
     {
       "Sid": "ThermoclineBudgetsReadOnly",
       "Effect": "Allow",
       "Action": "budgets:ViewBudget",
-      "Resource": "arn:aws:budgets::ACCOUNT_ID:budget/thermocline-*"
+      "Resource": "arn:aws:budgets::*:budget/thermocline-*"
     },
     {
       "Sid": "ReadOnlyCallsWithNoResourceScope",

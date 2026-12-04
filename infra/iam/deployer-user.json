@@ -5,7 +5,7 @@
       "Sid": "OnlyBecomeTheOperatorWithMfa",
       "Effect": "Allow",
       "Action": "sts:AssumeRole",
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/thermocline-operator",
+      "Resource": "arn:aws:iam::*:role/thermocline-operator",
       "Condition": {
         "Bool": { "aws:MultiFactorAuthPresent": "true" }
       }

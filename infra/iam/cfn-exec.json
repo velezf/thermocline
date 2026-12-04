@@ -46,7 +46,7 @@
       "Sid": "LaunchOnlyGravitonBurstableInstances",
       "Effect": "Allow",
       "Action": "ec2:RunInstances",
-      "Resource": "arn:aws:ec2:us-east-1:ACCOUNT_ID:instance/*",
+      "Resource": "arn:aws:ec2:us-east-1:*:instance/*",
       "Condition": {
         "StringLike": {
           "ec2:InstanceType": "t4g.*"
@@ -59,11 +59,11 @@
       "Action": "ec2:RunInstances",
       "Resource": [
         "arn:aws:ec2:us-east-1::image/*",
-        "arn:aws:ec2:us-east-1:ACCOUNT_ID:subnet/*",
-        "arn:aws:ec2:us-east-1:ACCOUNT_ID:security-group/*",
-        "arn:aws:ec2:us-east-1:ACCOUNT_ID:network-interface/*",
-        "arn:aws:ec2:us-east-1:ACCOUNT_ID:volume/*",
-        "arn:aws:ec2:us-east-1:ACCOUNT_ID:launch-template/*"
+        "arn:aws:ec2:us-east-1:*:subnet/*",
+        "arn:aws:ec2:us-east-1:*:security-group/*",
+        "arn:aws:ec2:us-east-1:*:network-interface/*",
+        "arn:aws:ec2:us-east-1:*:volume/*",
+        "arn:aws:ec2:us-east-1:*:launch-template/*"
       ]
     },
     {
@@ -122,10 +122,10 @@
         "iam:DetachRolePolicy",
         "iam:PutRolePermissionsBoundary"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/thermocline-*",
+      "Resource": "arn:aws:iam::*:role/thermocline-*",
       "Condition": {
-        "ArnEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/thermocline-boundary"
+        "ArnLike": {
+          "iam:PermissionsBoundary": "arn:aws:iam::*:policy/thermocline-boundary"
         }
       }
     },
@@ -144,13 +144,13 @@
         "iam:UpdateRoleDescription",
         "iam:UpdateAssumeRolePolicy"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/thermocline-*"
+      "Resource": "arn:aws:iam::*:role/thermocline-*"
     },
     {
       "Sid": "PassThermoclineRolesOnlyToEc2",
       "Effect": "Allow",
       "Action": "iam:PassRole",
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/thermocline-*",
+      "Resource": "arn:aws:iam::*:role/thermocline-*",
       "Condition": {
         "StringEquals": {
           "iam:PassedToService": "ec2.amazonaws.com"
@@ -169,7 +169,7 @@
         "iam:TagInstanceProfile",
         "iam:UntagInstanceProfile"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:instance-profile/thermocline-*"
+      "Resource": "arn:aws:iam::*:instance-profile/thermocline-*"
     },
     {
       "Sid": "GitHubActionsSignIn",
@@ -184,7 +184,7 @@
         "iam:AddClientIDToOpenIDConnectProvider",
         "iam:RemoveClientIDFromOpenIDConnectProvider"
       ],
-      "Resource": "arn:aws:iam::ACCOUNT_ID:oidc-provider/token.actions.githubusercontent.com"
+      "Resource": "arn:aws:iam::*:oidc-provider/token.actions.githubusercontent.com"
     },
     {
       "Sid": "NeverLoosenTheBoundary",
@@ -232,7 +232,7 @@
         "ssm:RemoveTagsFromResource",
         "ssm:ListTagsForResource"
       ],
-      "Resource": "arn:aws:ssm:us-east-1:ACCOUNT_ID:document/thermocline-*"
+      "Resource": "arn:aws:ssm:us-east-1:*:document/thermocline-*"
     },
     {
       "Sid": "DnsRecordsUnderThermoclineBlueOnly",
@@ -271,7 +271,7 @@
         "budgets:UntagResource",
         "budgets:ListTagsForResource"
       ],
-      "Resource": "arn:aws:budgets::ACCOUNT_ID:budget/thermocline-*"
+      "Resource": "arn:aws:budgets::*:budget/thermocline-*"
     },
     {
       "Sid": "CostAnomalyMonitor",

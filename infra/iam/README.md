@@ -3,8 +3,13 @@
 These policies put thermocline in Frank's existing AWS account with the least access each
 part needs (ADR 0054). The console steps that create them are in `docs/aws-setup.md`.
 
-Every file uses the placeholder `ACCOUNT_ID`. Fill it in on copies kept outside this
-public repo; the account number never gets committed.
+**Each file pastes as it is.** Open it (`code infra/iam/<file>`, or on GitHub with **Raw**),
+select all, copy, and paste it into the IAM console's JSON editor.
+
+There are no placeholders: account numbers are `*`, as in mcfrs-dispatch-transcribe's
+bake-off policy. The account number never appears in this public repo. A wildcard account
+can't reach another account's resources unless that account grants access, so the
+wildcard widens nothing in practice.
 
 ## Who can do what
 
@@ -20,14 +25,18 @@ thermocline-deployer (IAM user, access key, MFA device)
         └─ read: thermocline stacks, budget, costs
 ```
 
-| File | IAM name | Attached to | Allows |
+| File | IAM policy name | Attached to | Allows |
 |---|---|---|---|
-| `deployer-user.json` | `thermocline-deployer` (policy) | the user `thermocline-deployer` | assume `thermocline-operator`, only with MFA; nothing else |
-| `operator-trust.json` | (trust policy) | the role `thermocline-operator` | only the deployer user may assume it, with MFA from the last hour |
-| `operator.json` | `thermocline-operator` (policy) | the role `thermocline-operator` | assume the `cdk-thermo-*` roles; manage `/thermocline/*` parameters; Session Manager shell on the tagged instance; read the thermocline stacks, budget and costs |
-| `bootstrap.json` | `thermocline-bootstrap` | the operator role, **only while bootstrapping** | create the `CDKToolkit-thermocline` stack: its bucket, empty image repository, `cdk-thermo-*` roles and version parameter |
-| `cfn-exec.json` | `thermocline-cfn-exec` | CloudFormation's execution role, set at bootstrap | what the stacks may build (see below) |
 | `boundary.json` | `thermocline-boundary` | every role the stacks create (permissions boundary) | the most any of those roles can ever do (see below) |
+| `cfn-exec.json` | `thermocline-cfn-exec` | CloudFormation's execution role, set at bootstrap | what the stacks may build (see below) |
+| `operator.json` | `thermocline-operator` | the role `thermocline-operator` | assume the `cdk-thermo-*` roles; manage `/thermocline/*` parameters; Session Manager shell on the tagged instance; read the thermocline stacks, budget and costs |
+| `bootstrap.json` | `thermocline-bootstrap` | the operator role, **only while bootstrapping** | create the `CDKToolkit-thermocline` stack: its bucket, empty image repository, `cdk-thermo-*` roles and version parameter |
+| `deployer-user.json` | `thermocline-deployer` | the user `thermocline-deployer` | assume `thermocline-operator`, only with MFA; nothing else |
+
+**The operator role's trust** is not a file. The console makes it: Create role →
+**AWS account** → **This account** → tick **Require MFA**. Only principals this account
+lets assume the role can use it, and of those only the deployer user has that permission
+(`deployer-user.json`).
 
 ### What `thermocline-cfn-exec` lets CloudFormation build
 
@@ -64,11 +73,12 @@ Run once (the infra stream runs it with Frank), with `thermocline-bootstrap` att
 operator role. Detach it afterwards.
 
 ```
-cdk bootstrap aws://<account-id>/us-east-1 --profile thermocline \
+ACCOUNT_ID=$(aws sts get-caller-identity --profile thermocline --query Account --output text)
+cdk bootstrap "aws://$ACCOUNT_ID/us-east-1" --profile thermocline \
   --qualifier thermo \
   --toolkit-stack-name CDKToolkit-thermocline \
   --bootstrap-kms-key-id AWS_MANAGED_KEY \
-  --cloudformation-execution-policies arn:aws:iam::<account-id>:policy/thermocline-cfn-exec
+  --cloudformation-execution-policies "arn:aws:iam::$ACCOUNT_ID:policy/thermocline-cfn-exec"
 ```
 
 The CDK app then uses the same qualifier (`@aws-cdk/core:bootstrapQualifier`). It applies
