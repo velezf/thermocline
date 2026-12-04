@@ -62,7 +62,13 @@ def test_a_disabled_account_is_nobody(app, client, conn):
 
 def test_the_public_allowlist_needs_nobody(app, client):
     app.config["LOCAL_ACCOUNT"] = None
-    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"}
+    signing_in = {
+        "auth.signin_options",
+        "auth.signin_verify",
+        "auth.link_options",
+        "auth.link_verify",
+    }
+    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"} | signing_in
     assert client.get("/healthz").status_code == 200
     assert client.get("/favicon.ico").status_code == 200
     assert client.get("/static/icons/thermocline.svg").status_code == 200

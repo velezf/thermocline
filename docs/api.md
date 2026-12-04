@@ -9,9 +9,11 @@ the browser, in `static/js/units.js`.
 Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that needs the
 network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
 
-**Every route needs a signed-in account** (ADR 0055) except `GET /healthz`, `GET /favicon.ico`
-and `/static/`. Without one: `401 {"error": "sign in first"}` under `/api/`, a short 401 page
-elsewhere, for unknown paths too. Every route shows and changes only the signed-in account's
+**Every route needs a signed-in account** (ADR 0055) except `GET /healthz`, `GET /favicon.ico`,
+`/static/` and the sign-in and link routes below. Without one: `401 {"error": "sign in first"}`
+under `/api/`, a short 401 page elsewhere, for unknown paths too. **A state-changing request
+(POST, PUT, PATCH, DELETE) from another site is refused** with 403: `Sec-Fetch-Site` other than
+`same-origin`, or else an `Origin` whose host is not the request's (ADR 0056). Every route shows and changes only the signed-in account's
 own rows. Sites are a shared catalog: a shared site is everyone's to find and dive, a private
 one only its creator's. Another account's dive, trip, course, combination or private site
 answers exactly as a missing one does (404, never 403); in a request body, its ids are
@@ -19,9 +21,25 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 
 ## Accounts — owner `thermocline.auth`
 
-| Command / setting | Shape |
+| Route / command / setting | Shape |
 |---|---|
-| `THERMOCLINE_LOCAL_ACCOUNT=<id>` | Until passkeys (ADR 0056), the only way in: the app acts as that account for a request from this machine (`127.0.0.1`, `::1`) carrying no proxy header (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`, `X-Real-IP`), if it exists and is not disabled (ADR 0058). Not a number → the app does not start. |
+| `POST /api/auth/signin/options` | Public, rate-limited. → `{challenge_id, options}`: WebAuthn request options (PublicKeyCredentialRequestOptionsJSON) for a discoverable passkey, no `allowCredentials`, `userVerification: "required"`. The challenge is single-use and lasts `CHALLENGE_S` (300 s). |
+| `POST /api/auth/signin/verify` | Public, rate-limited. body `{challenge_id, credential}` (AuthenticationResponseJSON) → `{account: {id, name}}` and a new session cookie; `401 {"error"}` for anything that does not check out (unknown passkey, disabled account, wrong origin or RP ID, no user verification, used or expired challenge), each recorded as `signin_failed`. |
+| `POST /api/auth/link/options` | Public, rate-limited. body `{token, name}` (an invitation needs `name`, 1–60 characters; a recovery link names its account) → `{challenge_id, options, kind: "invite"|"recovery", name}`: WebAuthn creation options (PublicKeyCredentialCreationOptionsJSON), `residentKey` and `userVerification` required, a recovery excluding the account's passkeys. An unknown, used or expired link, or a recovery link for a disabled account, all answer `404 {"error"}` alike. |
+| `POST /api/auth/link/verify` | Public, rate-limited. body `{token, challenge_id, credential, name?}` (RegistrationResponseJSON; `name` names the passkey) → `201 {account: {id, name}}` and a session cookie. An invitation makes the account (not an admin); a recovery link adds the passkey to its account. The link is then used. `400` when the passkey does not check out. |
+| `POST /api/auth/signout` | Ends this session (deletes its row) and clears the cookie → 204. |
+| `GET /api/account` | → `{id, name, is_admin, passkeys: [{id, name, created_at, last_used_at, backed_up, transports}]}` |
+| `POST /api/account/passkeys/options` / `.../verify` | Add a passkey to your account: options exclude the ones you have; verify body `{challenge_id, credential, name?}` → `201` passkey. |
+| `PATCH /api/account/passkeys/<id>` | body `{name}` → passkey. Someone else's: 404. |
+| `DELETE /api/account/passkeys/<id>` | → 204; the sessions that passkey started end. Your last passkey → `409`. Someone else's: 404. |
+| Sessions | The cookie `__Host-thermocline` (Secure, HttpOnly, SameSite=Lax, Path=/) over HTTPS, `thermocline_session` on http://localhost, holds a random 256-bit token; the server keeps only its SHA-256 (`session`). 30 days (`SESSION_DAYS`) at most, a new one at each sign-in. |
+| Rate limit | `AUTH_RATE_LIMIT` (20 per 5 minutes) per address on the four public routes above → `429` with `Retry-After`. Behind the proxy the address comes from `X-Forwarded-For` (`THERMOCLINE_TRUST_PROXY=1`). |
+| `THERMOCLINE_ORIGIN` | Where the app is served: `https://thermocline.blue` in production; `http://localhost:<DEFAULT_PORT>` by default. The WebAuthn origin and RP ID, the links and the cookie follow from it (`auth/config.py`). An IP address is refused (passkeys need a name). |
+| `flask users invite EMAIL` | Prints a single-use invitation link, valid 7 days (`INVITE_DAYS`): `<ORIGIN>/invite#<token>`. The token is after `#`, so it never reaches a server log; only its hash is stored. Nothing is mailed: send the link yourself. |
+| `flask users recover ID` | The same for a recovery link (`<ORIGIN>/recover#<token>`) that adds a passkey to an enabled account. |
+| `flask users disable ID` / `enable ID` | A disabled account cannot sign in, and its sessions end at once. |
+| Audit | `auth_event`: `signin`, `signin_failed`, `signout`, `passkey_added`, `passkey_removed`, `invite_created`, `invite_used`, `recovery_created`, `recovery_used`, `account_disabled`, `account_enabled`, with the address (or `cli`). |
+| `THERMOCLINE_LOCAL_ACCOUNT=<id>` | Development only: the app acts as that account for a request from this machine (`127.0.0.1`, `::1`) carrying no proxy header (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`, `X-Real-IP`), if it exists and is not disabled, when no session cookie names an account (ADR 0058). Not a number → the app does not start. Never set on a server. |
 | `flask users create NAME [--admin]` | Creates an account; prints `created account <id>: NAME`. |
 | `flask users list` | One line per account: id, name, `(admin, disabled)` as they apply. |
 | `flask users rename ID NAME` | Renames an account; exit 1 if there is none. |
@@ -50,7 +68,7 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 | automatic | Once a day while the app serves requests (a request looks at most hourly); off when `TESTING`. Failures are logged, never shown as an error page. |
 | before every import | `flask import-shearwater` and `POST /import` back up first (label `pre-import`); a failed backup is logged and the import still runs. |
 | `GET /data` | "Your data" page (template `backup/data.html`, a logbook tab): the account's totals, the download below and the Subsurface export. An admin also sees the whole-database backups in `BACKUP_DIR` newest first, its size, and the database path to restore over. |
-| `GET /data/thermocline.sqlite3` | "My data" (ADR 0055): the signed-in account's own rows (its site notes included), its sites (added, dived or noted; `created_by` blank on a shared site someone else added) and the points of interest they link to, as a download named `thermocline-<YYYYmmdd-HHMMSS>-export.sqlite3` (`application/vnd.sqlite3`, `Cache-Control: no-store`). Made from a verified backup in a temporary folder, never in `BACKUP_DIR` (ADR 0034), with every other account's rows removed, rebuilt (VACUUM) so nothing removed lingers, and checked again. A copy that fails → `500` text, no file. |
+| `GET /data/thermocline.sqlite3` | "My data" (ADR 0055): the signed-in account's own rows (its site notes and passkeys included; no sessions, links, challenges or audit events), its sites (added, dived or noted; `created_by` blank on a shared site someone else added) and the points of interest they link to, as a download named `thermocline-<YYYYmmdd-HHMMSS>-export.sqlite3` (`application/vnd.sqlite3`, `Cache-Control: no-store`). Made from a verified backup in a temporary folder, never in `BACKUP_DIR` (ADR 0034), with every other account's rows removed, rebuilt (VACUUM) so nothing removed lingers, and checked again. A copy that fails → `500` text, no file. |
 
 Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import|export>.sqlite3`, each a verified SQLite
 copy (integrity check and per-table row counts); the newest `BACKUP_KEEP` (14) are kept.

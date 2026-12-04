@@ -110,7 +110,10 @@ OWNED_TABLES = (
     "setting",
     "photo",
     "site_note",
+    "passkey",
 )
+# Sign-in records are the server's (ADR 0056); none of them goes into anyone's copy.
+SERVER_TABLES = ("session", "auth_challenge", "invite", "auth_event")
 
 
 def make_personal_copy(
@@ -118,7 +121,8 @@ def make_personal_copy(
 ) -> Path:
     """A verified copy of ``owner``'s data alone ("my data", ADR 0055); returns its path.
 
-    The copy starts as a verified backup, then loses every other account's rows, every site
+    The copy starts as a verified backup, then loses the server's sign-in records (sessions,
+    links, challenges, the audit log), every other account's rows, every site
     that is not the owner's (created, dived or noted by them), who added the shared sites it
     keeps (ADR 0055: never shown), and every point of interest its sites don't link to. It
     is rebuilt with VACUUM, so nothing deleted lingers in its free pages, and checked again.
@@ -127,6 +131,8 @@ def make_personal_copy(
     try:
         with closing(sqlite3.connect(path)) as copy:
             copy.execute("PRAGMA foreign_keys = ON")
+            for table in SERVER_TABLES:
+                copy.execute(f"DELETE FROM {table}")
             for table in OWNED_TABLES:
                 copy.execute(f"DELETE FROM {table} WHERE user_id <> ?", (owner,))
             copy.execute(

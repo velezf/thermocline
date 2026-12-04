@@ -10,6 +10,7 @@ dependencies = [
     "flask>=3.1",
     "gunicorn>=27",
     "requests>=2.32",
+    "webauthn>=3.0.1",
     "websockets>=14",
 ]
 
