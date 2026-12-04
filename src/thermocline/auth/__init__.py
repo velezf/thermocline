@@ -1,26 +1,43 @@
 """Who is signed in: the one package that knows (ADR 0056). Owner of the ``users`` commands.
 
-Every route is private (ADR 0055): a request needs a signed-in account unless its endpoint
-is in ``PUBLIC_ENDPOINTS``. Anyone else gets 401, JSON under ``/api/``. Owned queries take
-the owner from ``current_owner()``, never from the request.
+Every request, in order:
 
-Until passkeys (ADR 0056), the only way in is the local account (ADR 0058):
-``LOCAL_ACCOUNT`` (``THERMOCLINE_LOCAL_ACCOUNT``) names it, and it applies only to a request
-from this machine that carries no proxy header, for an account that exists and is enabled.
+1. **Other sites are refused.** A state-changing request (POST, PUT, PATCH, DELETE) whose
+   ``Sec-Fetch-Site`` or ``Origin`` shows another site gets 403 (ADR 0056).
+2. **Sign-in and link routes are rate-limited** per address (``AUTH_RATE_LIMIT``); behind the
+   proxy the address is the visitor's (``TRUST_PROXY``, ADR 0054).
+3. **The account** comes from the session cookie (``sessions``), else from the local account
+   (ADR 0058: ``LOCAL_ACCOUNT``, for a request from this machine with no proxy header).
+4. **Every route is private** (ADR 0055) unless its endpoint is in ``PUBLIC_ENDPOINTS``:
+   anyone else gets 401, JSON under ``/api/``.
+
+Owned queries take the owner from ``current_owner()``, never from the request.
 """
 
 from __future__ import annotations
 
 import os
 import sqlite3
+from urllib.parse import urlsplit
 
 import click
 from flask import Flask, abort, current_app, g, request
 from flask.cli import AppGroup
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from thermocline.db import get_db
 
-PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon"})
+from . import audit, links, sessions
+from .config import check_origin, cookie_name
+from .ratelimit import RateLimiter
+from .routes import bp
+
+# Sign-in and invitation links, before anyone is signed in; rate-limited per address.
+RATE_LIMITED = frozenset(
+    {"auth.signin_options", "auth.signin_verify", "auth.link_options", "auth.link_verify"}
+)
+PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon"}) | RATE_LIMITED
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
 # Any of these means the request came through a proxy (Caddy adds X-Forwarded-For, ADR 0054).
 PROXY_HEADERS = ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-IP")
@@ -79,8 +96,37 @@ def cli_owner(user_id: int | None) -> int:
     )
 
 
+def _cross_site() -> bool:
+    """Does a header show the request came from another site? (Neither header: not a browser,
+    so not a forged request from someone's signed-in browser.)"""
+    fetch_site = request.headers.get("Sec-Fetch-Site")
+    if fetch_site is not None:
+        return fetch_site not in ("same-origin", "none")
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return False
+    return origin == "null" or urlsplit(origin).netloc != request.host
+
+
+def _session_account() -> sqlite3.Row | None:
+    token = request.cookies.get(cookie_name())
+    return sessions.find(get_db(), token) if token else None
+
+
 def _sign_in():
-    g.account = _local_account()
+    if request.method in UNSAFE_METHODS and _cross_site():
+        if request.path.startswith("/api/"):
+            return {"error": "a request from another site was refused"}, 403
+        return "A request from another site was refused.", 403
+    if request.endpoint in RATE_LIMITED:
+        limit, window = current_app.config["AUTH_RATE_LIMIT"]
+        wait = current_app.extensions["auth_rate"].hit(("auth", request.remote_addr), limit, window)
+        if wait:
+            retry = {"Retry-After": str(max(1, round(wait)))}
+            return {"error": "too many attempts; wait a little and try again"}, 429, retry
+    found = _session_account()
+    g.session_hash = found["token_hash"] if found else None
+    g.account = found or _local_account()
     if g.account is None and request.endpoint not in PUBLIC_ENDPOINTS:
         if request.path.startswith("/api/"):
             return {"error": "sign in first"}, 401
@@ -88,7 +134,7 @@ def _sign_in():
     return None
 
 
-users = AppGroup("users", help="Accounts (ADR 0055).")
+users = AppGroup("users", help="Accounts, invitations and recovery links (ADRs 0055, 0056).")
 
 
 @users.command("create")
@@ -126,6 +172,60 @@ def rename_user(user_id: int, name: str) -> None:
     click.echo(f"account {user_id} is now {name}")
 
 
+@users.command("invite")
+@click.argument("email")
+def invite_user(email: str) -> None:
+    """Make an invitation link (single-use, for a week) for a new account."""
+    db = get_db()
+    token = links.create(db, "invite", email=email)
+    audit.record(db, "invite_created", None, email)
+    db.commit()
+    days = current_app.config["INVITE_DAYS"]
+    click.echo(f"Invitation for {email}, valid for {days} days, once:")
+    click.echo(f"  {links.url('invite', token)}")
+
+
+@users.command("recover")
+@click.argument("user_id", type=int)
+def recover_user(user_id: int) -> None:
+    """Make a recovery link (single-use, for a week) that adds a passkey to an account."""
+    db = get_db()
+    if _account(user_id) is None:
+        raise click.ClickException(f"no enabled account {user_id} (see flask users list)")
+    token = links.create(db, "recovery", user_id=user_id)
+    audit.record(db, "recovery_created", user_id)
+    db.commit()
+    days = current_app.config["INVITE_DAYS"]
+    click.echo(f"Recovery link for account {user_id}, valid for {days} days, once:")
+    click.echo(f"  {links.url('recovery', token)}")
+
+
+def _set_disabled(user_id: int, disabled: bool) -> None:
+    db = get_db()
+    value = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')" if disabled else "NULL"
+    if db.execute(f"UPDATE user SET disabled_at = {value} WHERE id = ?", (user_id,)).rowcount != 1:
+        raise click.ClickException(f"no account {user_id}")
+    ended = sessions.end_all(db, user_id) if disabled else 0
+    audit.record(db, "account_disabled" if disabled else "account_enabled", user_id)
+    db.commit()
+    state = f"disabled ({ended} session(s) ended)" if disabled else "enabled"
+    click.echo(f"account {user_id} {state}")
+
+
+@users.command("disable")
+@click.argument("user_id", type=int)
+def disable_user(user_id: int) -> None:
+    """Disable an account: it cannot sign in, and its sessions end."""
+    _set_disabled(user_id, True)
+
+
+@users.command("enable")
+@click.argument("user_id", type=int)
+def enable_user(user_id: int) -> None:
+    """Enable a disabled account again."""
+    _set_disabled(user_id, False)
+
+
 def _local_setting(app: Flask) -> int | None:
     value = app.config.get("LOCAL_ACCOUNT", os.environ.get("THERMOCLINE_LOCAL_ACCOUNT"))
     if value in (None, ""):
@@ -139,6 +239,23 @@ def _local_setting(app: Flask) -> int | None:
 
 
 def init_app(app: Flask) -> None:
+    from thermocline import DEFAULT_PORT
+
     app.config["LOCAL_ACCOUNT"] = _local_setting(app)
+    app.config["ORIGIN"] = check_origin(
+        app.config.get("ORIGIN")
+        or os.environ.get("THERMOCLINE_ORIGIN")
+        or f"http://localhost:{DEFAULT_PORT}"
+    )
+    app.config.setdefault("SESSION_DAYS", 30)
+    app.config.setdefault("CHALLENGE_S", 300)
+    app.config.setdefault("INVITE_DAYS", 7)
+    app.config.setdefault("AUTH_RATE_LIMIT", (20, 300))  # attempts per address per 5 minutes
+    proxies = int(app.config.get("TRUST_PROXY", os.environ.get("THERMOCLINE_TRUST_PROXY") or 0))
+    app.config["TRUST_PROXY"] = proxies
+    if proxies:  # the visitor's address from X-Forwarded-For, set by that many proxies
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies)
+    app.extensions["auth_rate"] = RateLimiter()
     app.before_request(_sign_in)
+    app.register_blueprint(bp)
     app.cli.add_command(users)
