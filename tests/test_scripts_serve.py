@@ -7,6 +7,7 @@ its database are never started here.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -43,9 +44,10 @@ def listening(*words):
         proc.wait()
 
 
-def run(script, *args):
+def run(script, *args, env=None):
     return subprocess.run(
         ["bash", str(script), *map(str, args)],
+        env={**os.environ, **(env or {})},
         check=False,  # the tests read returncode
         capture_output=True,
         text=True,
@@ -81,6 +83,17 @@ def test_stop_stops_the_server_on_its_port():
         out = run(STOP, port)
         assert out.returncode == 0, out.stderr
         assert "stopped" in out.stdout
+        proc.wait(timeout=5)  # it really exited
+
+
+def test_a_narrow_terminal_does_not_hide_the_server():
+    """Linux's ps cuts each line to the terminal's width (COLUMNS; 80 on GitHub's runners), and
+    the server's words come last on a long command line. Both scripts must still see them."""
+    with listening(*LOOKS_LIKE_THE_SERVER) as (proc, port):
+        out = run(SERVE, port, env={"COLUMNS": "40"})
+        assert out.returncode == 0 and "already running" in out.stdout, out.stderr
+        out = run(STOP, port, env={"COLUMNS": "40"})
+        assert out.returncode == 0 and "stopped" in out.stdout, out.stderr
         proc.wait(timeout=5)  # it really exited
 
 

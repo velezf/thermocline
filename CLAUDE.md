@@ -17,6 +17,8 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | Dev server port | `DEFAULT_PORT` in `src/thermocline/__init__.py` |
 | libdivecomputer version | `LIBDC_COMMIT` in `scripts/build-libdc.sh` |
 | Feature packages loaded by the app | `FEATURES` in `src/thermocline/__init__.py` |
+| Checks every merge must pass | `.github/workflows/ci.yml` |
+| What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 
 ## Working here
 

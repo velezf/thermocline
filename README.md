@@ -18,3 +18,16 @@ one now). Your whole log can always leave: Logbook → Export for Subsurface (or
 `uv run flask --app thermocline export-subsurface log.ssrf`) writes a file Subsurface opens.
 See `docs/RESUME.md` for status and `docs/api.md` for
 the API.
+
+The hosted app (ADR 0054) runs as a container image: gunicorn serving the app, with
+libdivecomputer built in. The database lives in `/app/instance`, so mount a folder there:
+
+```sh
+docker build -t thermocline .
+scripts/smoke-image.sh thermocline        # what CI checks in every build
+docker run -p 8787:8787 -v "$PWD/instance:/app/instance" thermocline
+```
+
+CI (`.github/workflows/ci.yml`) runs pytest with libdivecomputer built, `ruff check`,
+`ruff format --check` and both `node --test` suites on every push and pull request. It also
+builds and smoke-tests the ARM image.
