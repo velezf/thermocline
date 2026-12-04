@@ -7,7 +7,10 @@ Live status for thermocline. Update as work lands.
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
 tests/js/map-ui/index.js`, `node --test 'tests/js/logbook/*.test.js'`, `ruff check`,
-`ruff format --check` since the one-time reformat of 2026-12-03).
+`ruff format --check` since the one-time reformat of 2026-12-03). Since 2026-12-04 CI
+(`.github/workflows/ci.yml`) runs those checks on every push and pull request, with
+libdivecomputer built, and builds and smoke-tests the ARM container image
+(`scripts/smoke-image.sh`).
 On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked tests run
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
 all 78 start in the site inbox (the export has no location text). The log can leave
@@ -86,6 +89,7 @@ ADR 0043).
 | Hosting plan (ADRs 0054–0057), AWS setup guide, least-privilege IAM policies | `docs/hosting-plan` | `docs/adr/`, `docs/aws-setup.md`, `infra/iam/` |
 | IAM policies paste as they are (`*` for the account, trust made by the console) | `fix/iam-paste-ready` | `infra/iam/`, `docs/aws-setup.md` |
 | One-time `ruff format` (45 files, formatting only) | `chore/ruff-format` | `src/`, `tests/` |
+| CI on GitHub Actions; the container image (gunicorn, libdivecomputer, an allowlist of what goes in) and its smoke test | `feat/ci` | `.github/workflows/`, `Dockerfile`, `gunicorn.conf.py`, `scripts/smoke-image.sh` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -153,21 +157,21 @@ The app is going online for invited friends:
 - **Sign-in:** passkeys, by invitation only, working on PCs and phones (ADR 0056).
 - **Social:** buddies, and dives done together (ADR 0057).
 
-Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03; the rest have not started.
+Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, stream 2 on 2026-12-04; the rest have not started.
 
 | # | Stream | What it delivers |
 |---|---|---|
 | 1 | `chore/ruff-format` | A one-time `ruff format`, so CI can enforce formatting (merged 2026-12-03) |
-| 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn |
+| 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn (merged 2026-12-04; the image is built and checked, not yet pushed anywhere) |
 | 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) |
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) |
 | 5 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), parsed in a separate process |
-| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow (ADR 0054) |
+| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054) |
 | 7 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
 | 8 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
 | 9 | `feat/pwa` | Web app manifest, so it installs on a phone |
 
-Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-03:
+Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
 
 - **Done.**
   - The five policies from `infra/iam/`.
@@ -176,8 +180,7 @@ Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-03:
   - The role `thermocline-operator`.
   - The CLI profile `thermocline`, tested: it reaches `assumed-role/thermocline-operator`
     with MFA.
-- **In progress.** `thermocline.blue` was submitted for registration in Route 53 on
-  2026-12-03; Frank confirms the contact-email link.
+  - `thermocline.blue`, registered in Route 53 with its hosted zone (Frank, 2026-12-04).
 - **Checked.** The account had no S3 buckets in any region (2026-12-03), so the account-wide
   Block Public Access breaks nothing. Frank turns it on in the console.
 - **Open.**
