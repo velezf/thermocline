@@ -84,6 +84,9 @@ def create_app(test_config: dict | None = None) -> Flask:
         module = importlib.import_module(name)
         module.init_app(app)
 
+    # After the features: migrating an older database needs the backup feature first.
+    db.upgrade(app)
+
     @app.errorhandler(404)
     @app.errorhandler(405)
     def http_error(err):

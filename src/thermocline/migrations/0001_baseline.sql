@@ -1,0 +1,209 @@
+-- Thermocline schema: the single authority for tables and columns.
+-- Units are SI everywhere in storage: metres, degrees Celsius, bar, seconds, kilograms,
+-- metres/second. Times are ISO 8601 strings. Dive start times are the computer's local
+-- wall-clock time (Shearwater logs carry no time zone); the column is named for that.
+-- Display units are a user setting (table `setting`), converted only at the edges.
+
+CREATE TABLE IF NOT EXISTS setting (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+-- One row per file imported (a Shearwater Cloud .db export, a Subsurface XML, ...).
+CREATE TABLE IF NOT EXISTS import_source (
+    id          INTEGER PRIMARY KEY,
+    sha256      TEXT NOT NULL,
+    filename    TEXT NOT NULL,
+    importer    TEXT NOT NULL,             -- 'shearwater-cloud-db', 'subsurface-xml', ...
+    imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    dives_added INTEGER NOT NULL DEFAULT 0,
+    dives_seen  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS trip (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    journal    TEXT NOT NULL DEFAULT '',   -- Markdown
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- A place: somewhere dived, or somewhere on the wishlist (or both).
+CREATE TABLE IF NOT EXISTS site (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    lat        REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
+    lon        REAL NOT NULL CHECK (lon BETWEEN -180 AND 180),
+    kind       TEXT NOT NULL DEFAULT 'other',  -- reef | wreck | shore | wall | quarry | spring | other
+    source     TEXT NOT NULL DEFAULT 'manual', -- manual | poi
+    poi_id     INTEGER REFERENCES poi(id) ON DELETE SET NULL,
+    wishlist   INTEGER NOT NULL DEFAULT 0,     -- 1 = "want to dive"
+    notes      TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    -- Where it is, for grouping Country > Area > Site (ADR 0033). Area is the dive
+    -- destination ("Key Largo", "Bonaire"); both are filled when the site is made.
+    area       TEXT NOT NULL DEFAULT '',
+    country    TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS dive (
+    id               INTEGER PRIMARY KEY,
+    -- Stable identity across re-imports: '<serial>:<libdivecomputer fingerprint hex>'.
+    fingerprint      TEXT NOT NULL UNIQUE,
+    computer_vendor  TEXT,
+    computer_model   TEXT,
+    computer_serial  TEXT,
+    dive_number      INTEGER,
+    start_local      TEXT NOT NULL,         -- ISO 8601, computer wall-clock, no offset
+    duration_s       INTEGER,
+    max_depth_m      REAL,
+    avg_depth_m      REAL,
+    min_temp_c       REAL,
+    max_temp_c       REAL,
+    surface_pressure_bar REAL,
+    dive_mode        TEXT,                  -- oc | ccr | gauge | freedive ...
+    gases_json       TEXT NOT NULL DEFAULT '[]',  -- [{"o2": 0.32, "he": 0.0}]
+    site_id          INTEGER REFERENCES site(id) ON DELETE SET NULL,
+    trip_id          INTEGER REFERENCES trip(id) ON DELETE SET NULL,
+    -- Free text the source carried, used to suggest a site (never authoritative).
+    source_location  TEXT,
+    source_site      TEXT,
+    -- Logbook fields (user-editable).
+    title            TEXT NOT NULL DEFAULT '',   -- your name for the dive, shown on its sheet
+    buddy            TEXT NOT NULL DEFAULT '',
+    divemaster       TEXT NOT NULL DEFAULT '',
+    rating           INTEGER CHECK (rating BETWEEN 0 AND 5),
+    visibility_m     REAL,
+    weight_kg        REAL,
+    suit             TEXT NOT NULL DEFAULT '',
+    tank             TEXT NOT NULL DEFAULT '',
+    start_pressure_bar REAL,
+    end_pressure_bar REAL,
+    entry            TEXT NOT NULL DEFAULT '',   -- boat | shore | ...
+    tags             TEXT NOT NULL DEFAULT '',   -- comma-separated
+    journal          TEXT NOT NULL DEFAULT '',   -- Markdown
+    import_source_id INTEGER REFERENCES import_source(id) ON DELETE SET NULL,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS dive_start ON dive(start_local);
+CREATE INDEX IF NOT EXISTS dive_site ON dive(site_id);
+
+-- A class or course (e.g. PADI Advanced Open Water Diver). It groups training dives and
+-- never merges them: each dive keeps its own record and profile. Separate from trips, so a
+-- course can sit inside a trip (ADR 0030).
+CREATE TABLE IF NOT EXISTS course (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    agency     TEXT NOT NULL DEFAULT '',   -- PADI | SSI | NAUI | ...
+    instructor TEXT NOT NULL DEFAULT '',
+    journal    TEXT NOT NULL DEFAULT '',   -- Markdown
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- Course membership: a dive is in at most one course (dive_id is the key).
+CREATE TABLE IF NOT EXISTS course_dive (
+    dive_id   INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(course_id);
+
+-- A combined dive: two or more logs of one dive (split by a brief surfacing, or the same dive
+-- on two computers) shown as one row on the logbook list. A grouping only: each part keeps its
+-- own dive row, samples, raw log and conditions snapshot, and removing it loses nothing
+-- (ADR 0051).
+CREATE TABLE IF NOT EXISTS combination (
+    id         INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- Combination parts: a dive is in at most one combination (dive_id is the key). A combination
+-- left with fewer than two parts (a part's dive deleted) is removed by the trigger.
+CREATE TABLE IF NOT EXISTS combination_dive (
+    dive_id        INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    combination_id INTEGER NOT NULL REFERENCES combination(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS combination_dive_combination ON combination_dive(combination_id);
+CREATE TRIGGER IF NOT EXISTS combination_needs_two_parts
+AFTER DELETE ON combination_dive
+WHEN (SELECT count(*) FROM combination_dive WHERE combination_id = OLD.combination_id) < 2
+BEGIN
+    DELETE FROM combination WHERE id = OLD.combination_id;
+END;
+
+-- Profile samples, one row per sample time.
+CREATE TABLE IF NOT EXISTS sample (
+    dive_id      INTEGER NOT NULL REFERENCES dive(id) ON DELETE CASCADE,
+    t_s          INTEGER NOT NULL,
+    depth_m      REAL,
+    temp_c       REAL,
+    pressure_bar REAL,          -- first transmitter, if any
+    ppo2         REAL,
+    cns          REAL,          -- fraction 0..1
+    ndl_s        INTEGER,       -- no-deco limit remaining, if reported
+    deco_stop_m  REAL,          -- current deco stop depth, if in deco
+    tts_s        INTEGER,
+    PRIMARY KEY (dive_id, t_s)
+) WITHOUT ROWID;
+
+-- The original bytes each dive was parsed from, so a better parser can re-run later.
+CREATE TABLE IF NOT EXISTS raw_log (
+    dive_id INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    format  TEXT NOT NULL,       -- 'shearwater-sw-pnf' (uncompressed computer log)
+    data    BLOB NOT NULL
+);
+
+-- Ocean conditions captured once for a dive's place and time, then kept fixed.
+CREATE TABLE IF NOT EXISTS conditions_snapshot (
+    dive_id              INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    captured_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    sst_c                REAL,
+    current_speed_ms     REAL,
+    current_dir_deg      REAL,  -- direction the current flows TOWARD, degrees true
+    chlorophyll_mg_m3    REAL,
+    kd490_per_m          REAL,  -- diffuse attenuation at 490 nm (water clarity proxy)
+    wave_height_m        REAL,
+    moon_phase           REAL,  -- 0 new, 0.5 full
+    moon_illumination    REAL,  -- 0..1
+    dhw_c_weeks          REAL,  -- NOAA Coral Reef Watch degree heating weeks
+    bleaching_alert      TEXT,  -- CRW alert label ('No Stress' .. 'Alert Level 5')
+    sources_json         TEXT NOT NULL DEFAULT '{}'  -- which dataset/date answered each value
+);
+
+-- Points of interest pulled from open datasets (dive spots, wrecks, dive shops).
+CREATE TABLE IF NOT EXISTS poi (
+    id          INTEGER PRIMARY KEY,
+    kind        TEXT NOT NULL,     -- divespot | wreck | obstruction | dive_shop
+    name        TEXT,
+    lat         REAL NOT NULL,
+    lon         REAL NOT NULL,
+    depth_m     REAL,
+    description TEXT NOT NULL DEFAULT '',
+    url         TEXT,
+    source      TEXT NOT NULL,     -- osm | noaa | wikidata | thediveapi | divecentres
+    source_ref  TEXT NOT NULL,     -- id within the source
+    fetched_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (source, source_ref)
+);
+CREATE INDEX IF NOT EXISTS poi_latlon ON poi(lat, lon);
+
+CREATE TABLE IF NOT EXISTS photo (
+    id       INTEGER PRIMARY KEY,
+    dive_id  INTEGER REFERENCES dive(id) ON DELETE CASCADE,
+    trip_id  INTEGER REFERENCES trip(id) ON DELETE CASCADE,
+    path     TEXT NOT NULL,      -- relative to instance/photos/
+    caption  TEXT NOT NULL DEFAULT '',
+    taken_at TEXT
+);
+
+-- Which way a site faces open water, for the dive outlook (ADR 0050): metres of sea along
+-- each bearing from the site, worked out from OpenStreetMap's water polygons. Worked out
+-- again when the site moves (outlook/exposure.py `MOVED_M`).
+CREATE TABLE IF NOT EXISTS site_exposure (
+    site_id      INTEGER PRIMARY KEY REFERENCES site(id) ON DELETE CASCADE,
+    lat          REAL NOT NULL,              -- the site's position when worked out
+    lon          REAL NOT NULL,
+    inland       INTEGER NOT NULL DEFAULT 0, -- 1 = no sea near it (lake, spring, quarry)
+    fetch_m_json TEXT NOT NULL DEFAULT '[]', -- metres per bearing: 0, 10, ... 350 degrees true
+    computed_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    source       TEXT NOT NULL               -- what it was worked out from
+);
