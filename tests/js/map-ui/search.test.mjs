@@ -147,3 +147,9 @@ test("planSearch: coordinates are never sent to place search", () => {
   assert.deepEqual(s.planSearch({ trigger: "enter", q: "19.3378, -81.3919", lastPlaceQuery: null }),
     { local: true, places: false });
 });
+
+test("search: a site someone else added is a shared site, not yours (ADR 0055)", () => {
+  const shared = [{ id: 9, name: "Salt Pier", lat: 12.08, lon: -68.28, area: "Bonaire", wishlist: 0, mine: false }];
+  const [group] = s.groupSearchResults({ sites: shared, pois: null, places: null }, "salt");
+  assert.equal(group.items[0].sub, "Shared site · Bonaire");
+});

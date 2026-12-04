@@ -292,3 +292,20 @@ def test_a_fully_used_log_migrates_to_exactly_the_schema_of_a_new_database(tmp_p
     new = connect(str(tmp_path / "new.sqlite3"))
     init_db(new)
     assert signature(old) == signature(new)
+
+
+def test_existing_sites_become_shared_sites_of_account_1_with_its_notes(tmp_path):
+    """Migration 3 (ADR 0055): the wishlist flag and notes move to account 1's site_note."""
+    path = tmp_path / "old.sqlite3"
+    conn = full_legacy_log(path)
+    conn.execute(
+        "INSERT INTO site (id, name, lat, lon, wishlist, notes) VALUES (2, 'Plain', 13, -69, 0, '')"
+    )
+    conn.commit()
+    init_db(conn, backup=Backups(path))
+    sites = conn.execute("SELECT id, name, created_by, visibility FROM site ORDER BY id").fetchall()
+    assert [tuple(r) for r in sites] == [(1, "Salt Pier", 1, "shared"), (2, "Plain", 1, "shared")]
+    notes = conn.execute("SELECT user_id, site_id, wishlist, notes FROM site_note").fetchall()
+    assert [tuple(r) for r in notes] == [(1, 1, 1, "n")]  # only sites that had a flag or notes
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(site)")}
+    assert not {"wishlist", "notes"} & columns

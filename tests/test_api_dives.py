@@ -83,8 +83,9 @@ def test_get_dive_has_all_columns_site_and_gases(client, conn, make_site, make_d
     assert body["gases"] == [{"o2": 0.32, "he": 0.0}]
     assert body["site"]["name"] == "Spiegel Grove"
     assert body["site"]["kind"] == "wreck"
-    site_columns = {r[1] for r in conn.execute("PRAGMA table_info(site)")}
-    assert site_columns <= set(body["site"])
+    site_columns = {r[1] for r in conn.execute("PRAGMA table_info(site)")} - {"created_by"}
+    assert site_columns | {"wishlist", "notes", "mine", "editable"} == set(body["site"])
+    assert "created_by" not in body["site"]  # who added a site isn't shown (ADR 0055)
 
 
 def test_get_dive_without_site(client, make_dive):

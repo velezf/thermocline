@@ -56,12 +56,18 @@ def conn(app):
 
 @pytest.fixture
 def make_site(conn):
-    def _make(name="Test Reef", lat=25.0, lon=-80.3, **kw):
-        cols = {"name": name, "lat": lat, "lon": lon, **kw}
+    def _make(name="Test Reef", lat=25.0, lon=-80.3, wishlist=None, notes=None, **kw):
+        """A site added by account 1; ``wishlist`` and ``notes`` become its note (ADR 0055)."""
+        cols = {"name": name, "lat": lat, "lon": lon, "created_by": 1, **kw}
         cur = conn.execute(
             f"INSERT INTO site ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
             tuple(cols.values()),
         )
+        if wishlist or notes:
+            conn.execute(
+                "INSERT INTO site_note (user_id, site_id, wishlist, notes) VALUES (1, ?, ?, ?)",
+                (cur.lastrowid, int(bool(wishlist)), notes or ""),
+            )
         conn.commit()
         return cur.lastrowid
 

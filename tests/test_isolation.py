@@ -35,6 +35,7 @@ OWNED = (
     "raw_log",
     "conditions_snapshot",
     "photo",
+    "site_note",
 )
 
 
@@ -45,7 +46,11 @@ def world(app, conn):
         f"""
         UPDATE user SET name = '{SECRET} name' WHERE id = 1;
         INSERT INTO user (id, name) VALUES (2, 'B');
-        INSERT INTO site (id, name, lat, lon) VALUES (1, 'Shared reef', 12.1, -68.3);
+        INSERT INTO site (id, name, lat, lon, created_by) VALUES (1, 'Shared reef', 12.1, -68.3, 1);
+        INSERT INTO site (id, name, lat, lon, created_by, visibility, area)
+            VALUES (2, '{SECRET} hideout', 12.2, -68.2, 1, 'private', '{SECRET} bay');
+        INSERT INTO site_note (user_id, site_id, wishlist, notes) VALUES (1, 1, 1, '{SECRET} note'),
+                                                                        (1, 2, 1, '');
         INSERT INTO import_source (id, user_id, sha256, filename, importer)
             VALUES (1, 1, 'h', '{SECRET}.db', 'x');
         INSERT INTO trip (id, user_id, name, journal) VALUES (1, 1, '{SECRET} trip', '{SECRET}');
@@ -78,10 +83,13 @@ def owned_by_a(conn) -> dict:
         t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t} WHERE user_id = 1")] for t in OWNED
     }
     rows["user"] = [tuple(r) for r in conn.execute("SELECT * FROM user WHERE id = 1")]
+    rows["site"] = [tuple(r) for r in conn.execute("SELECT * FROM site WHERE created_by = 1")]
     return rows
 
 
-A_IDS = {"dive_id": 1, "trip_id": 1, "course_id": 1, "combination_id": 1, "site_id": 1}
+# A's private site stands for site ids: it must answer as a missing one. The shared reef, which
+# A added, has its own tests below.
+A_IDS = {"dive_id": 1, "trip_id": 1, "course_id": 1, "combination_id": 1, "site_id": 2}
 NEW_DIVE = {"start_local": "2025-08-01T10:00", "duration_s": 600, "max_depth_m": 5}
 
 # (method, rule) -> request: "json" body, "query", "file" upload; "a_ids" for routes that
@@ -112,10 +120,10 @@ CASES: dict[tuple[str, str], dict] = {
     ("POST", "/api/dives/<int:dive_id>/site"): {"a_ids": True, "json": {"site_id": 1}},
     ("POST", "/api/dives/edit-bulk"): {"json": {"dive_ids": [1, 10], "changes": {"buddy": "x"}}},
     ("GET", "/api/dives/inbox"): {},
-    ("POST", "/api/dives/site-bulk"): {"json": {"dive_ids": [3, 10], "site_id": 1}},
+    ("POST", "/api/dives/site-bulk"): {"json": {"dive_ids": [10], "site_id": 2}},
     ("GET", "/api/geocode"): {"query": {"q": "Bonaire"}},
     ("GET", "/api/layers"): {},
-    ("GET", "/api/outlook/sites/<int:site_id>"): {},
+    ("GET", "/api/outlook/sites/<int:site_id>"): {"a_ids": True},
     ("GET", "/api/particles/<field>"): {"path": "/api/particles/currents"},
     ("GET", "/api/pois"): {"query": {"bbox": "-69,12,-68,13"}},
     ("POST", "/api/pois/fetch"): {"json": {"bbox": [-69, 12, -68, 13]}},
@@ -123,13 +131,13 @@ CASES: dict[tuple[str, str], dict] = {
     ("GET", "/api/settings"): {},
     ("PUT", "/api/settings"): {"json": {"units": "imperial"}},
     ("GET", "/api/sites"): {},
-    ("POST", "/api/sites"): {"json": {"name": "B's new site", "lat": 13.0, "lon": -69.0}},
+    ("POST", "/api/sites"): {"json": {"name": "B's new site", "lat": 12.2001, "lon": -68.2001}},
     ("GET", "/api/sites.geojson"): {},
-    ("PATCH", "/api/sites/<int:site_id>"): {"json": {"name": "Shared reef"}},
-    ("DELETE", "/api/sites/<int:site_id>"): {"path": f"/api/sites/{MISSING}"},
-    ("POST", "/api/sites/area"): {"json": {"site_ids": [1], "area": "Bonaire", "country": "BQ"}},
+    ("PATCH", "/api/sites/<int:site_id>"): {"a_ids": True, "json": {"notes": "x"}},
+    ("DELETE", "/api/sites/<int:site_id>"): {"a_ids": True},
+    ("POST", "/api/sites/area"): {"json": {"site_ids": [1, 2], "area": "Bonaire", "country": "BQ"}},
     ("POST", "/api/sites/fill-areas"): {},
-    ("GET", "/api/sites/nearby"): {"query": {"lat": 12.1, "lon": -68.3}},
+    ("GET", "/api/sites/nearby"): {"query": {"lat": 12.2, "lon": -68.2, "radius_m": 50000}},
     ("GET", "/api/suggest-view"): {"query": {"dive_id": 1}, "expect": 404},
     ("GET", "/api/trips"): {},
     ("POST", "/api/trips"): {"json": {"name": "B trip", "dive_ids": [1, 10]}},
@@ -224,3 +232,31 @@ def test_bs_bulk_change_naming_as_dive_changes_nothing_at_all(client, world):
     r = client.post("/api/dives/edit-bulk", json={"dive_ids": [1, 10], "changes": {"buddy": "x"}})
     assert r.status_code == 400 and r.get_json()["missing"] == [1]
     assert world.execute("SELECT buddy FROM dive WHERE id = 10").fetchone()[0] == ""
+
+
+def test_b_keeps_bs_own_note_on_as_shared_site_and_cannot_move_it(client, world):
+    before = owned_by_a(world)
+    r = client.patch("/api/sites/1", json={"wishlist": True, "notes": "B's note"})
+    assert r.status_code == 200 and r.get_json()["notes"] == "B's note"
+    assert SECRET.encode() not in r.get_data()  # A's note on the same site stays A's
+    for change in ({"name": "Renamed"}, {"lat": 13.5}, {"visibility": "private"}):
+        assert client.patch("/api/sites/1", json=change).status_code == 403, change
+    assert client.delete("/api/sites/1").status_code == 403
+    assert owned_by_a(world) == before
+
+
+def test_b_cannot_log_a_dive_at_as_private_site(client, world):
+    for body in ({"site_id": 2},):
+        assert client.post("/api/dives/10/site", json=body).status_code == 404
+    r = client.post("/api/dives/site-bulk", json={"dive_ids": [10], "site_id": 2})
+    assert r.status_code == 400
+    r = client.patch("/api/dives/10", json={"title": "x"})
+    assert r.status_code == 200
+    made = client.post("/api/dives", json={**NEW_DIVE, "site_id": 2})
+    assert made.status_code == 400
+    assert world.execute("SELECT site_id FROM dive WHERE id = 10").fetchone()[0] == 1
+
+
+def test_as_private_site_lends_b_no_area(client, world):
+    made = client.post("/api/sites", json={"name": "Near", "lat": 12.2001, "lon": -68.2001})
+    assert made.status_code == 201 and SECRET not in made.get_json()["area"]
