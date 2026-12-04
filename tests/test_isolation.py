@@ -185,6 +185,10 @@ CASES: dict[tuple[str, str], dict] = {
     ("POST", "/api/account/passkeys/verify"): {"json": {"challenge_id": "x", "credential": {}}},
     ("PATCH", "/api/account/passkeys/<int:passkey_id>"): {"a_ids": True, "json": {"name": "x"}},
     ("DELETE", "/api/account/passkeys/<int:passkey_id>"): {"a_ids": True},
+    ("GET", "/signin"): {},
+    ("GET", "/invite"): {},
+    ("GET", "/recover"): {},
+    ("GET", "/account"): {},
 }
 PUBLIC = {"static", "healthz", "favicon"}
 
