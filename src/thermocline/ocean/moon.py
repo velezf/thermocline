@@ -28,19 +28,14 @@ def moon_phase(when: datetime) -> tuple[float, float]:
     ``illumination`` is the lit fraction of the disc, 0..1.
     """
     t = (julian_day(when) - _J2000) / 36525.0
-    d = (
-        297.8501921 + 445267.1114034 * t - 0.0018819 * t**2
-        + t**3 / 545868 - t**4 / 113065000
-    )
+    d = 297.8501921 + 445267.1114034 * t - 0.0018819 * t**2 + t**3 / 545868 - t**4 / 113065000
     m = 357.5291092 + 35999.0502909 * t - 0.0001536 * t**2 + t**3 / 24490000
-    mp = (
-        134.9633964 + 477198.8675055 * t + 0.0087414 * t**2
-        + t**3 / 69699 - t**4 / 14712000
-    )
+    mp = 134.9633964 + 477198.8675055 * t + 0.0087414 * t**2 + t**3 / 69699 - t**4 / 14712000
     d, m, mp = (math.radians(x % 360.0) for x in (d, m, mp))
     # Phase angle i (Meeus 48.4), degrees: 0 at full moon, 180 at new moon.
     i = (
-        180.0 - math.degrees(d)
+        180.0
+        - math.degrees(d)
         - 6.289 * math.sin(mp)
         + 2.100 * math.sin(m)
         - 1.274 * math.sin(2 * d - mp)

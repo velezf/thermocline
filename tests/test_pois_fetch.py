@@ -52,12 +52,19 @@ class FakeSession:
             return response(200, load(NOAA_PAGES[(parts[-4], parts[-2])]))
         if host == "world-scuba-diving-sites-api.p.rapidapi.com":
             resp = response(200, load("thediveapi_cayman.json"))
-            resp.headers.update({"x-ratelimit-requests-remaining": "19", "x-ratelimit-requests-limit": "20"})
+            resp.headers.update(
+                {"x-ratelimit-requests-remaining": "19", "x-ratelimit-requests-limit": "20"}
+            )
             return resp
         if host == "world-dive-centres-api.p.rapidapi.com":
             resp = response(200, load("divecentres_cayman.json"))
-            resp.headers.update({"x-ratelimit-requests-remaining": "18", "x-ratelimit-requests-limit": "20",
-                                 "x-ratelimit-requests-reset": "2678157"})
+            resp.headers.update(
+                {
+                    "x-ratelimit-requests-remaining": "18",
+                    "x-ratelimit-requests-limit": "20",
+                    "x-ratelimit-requests-reset": "2678157",
+                }
+            )
             return resp
         raise AssertionError(f"unexpected host {host}")
 
@@ -205,7 +212,9 @@ def test_thediveapi_joins_the_default_sources_only_with_a_key(app, client, onlin
     assert resp.get_json()["fetched"]["divecentres"] == 3  # the same key; Sunset House once
     assert count(conn, "thediveapi") == 4
     shops = client.get("/api/pois?q=foster").get_json()["features"]
-    assert [(f["properties"]["kind"], f["properties"]["source"]) for f in shops] == [("dive_shop", "divecentres")]
+    assert [(f["properties"]["kind"], f["properties"]["source"]) for f in shops] == [
+        ("dive_shop", "divecentres")
+    ]
     feats = client.get("/api/pois?q=holiday").get_json()["features"]
     assert [f["properties"]["name"] for f in feats] == ["Holiday Inn Drop-Off"]
     assert feats[0]["properties"]["source"] == "thediveapi"
@@ -213,7 +222,9 @@ def test_thediveapi_joins_the_default_sources_only_with_a_key(app, client, onlin
 
 def test_fetch_passes_on_what_a_source_noted(app, client, online):
     app.config["RAPIDAPI_KEY"] = "test-key-not-real"
-    body = client.post("/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]}).get_json()
+    body = client.post(
+        "/api/pois/fetch", json={"bbox": KEY_LARGO, "sources": ["thediveapi"]}
+    ).get_json()
     assert body == {
         "fetched": {"thediveapi": 4},
         "notes": {"thediveapi": {"remaining": 19, "limit": 20, "capped": False, "period": None}},
@@ -241,8 +252,15 @@ def test_rapidapi_key_comes_from_the_environment(monkeypatch, tmp_path):
 
 def test_cli_fetches_and_prints_counts(runner, online, conn):
     result = runner.invoke(
-        args=["fetch-pois", "--bbox", "-80.45,24.95,-80.25,25.15", "--source", "osm",
-              "--source", "wikidata"]
+        args=[
+            "fetch-pois",
+            "--bbox",
+            "-80.45,24.95,-80.25,25.15",
+            "--source",
+            "osm",
+            "--source",
+            "wikidata",
+        ]
     )
 
     assert result.exit_code == 0, result.output

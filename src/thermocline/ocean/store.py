@@ -13,8 +13,16 @@ from . import particles
 from .conditions import compute_conditions
 
 MEASUREMENTS = (
-    "sst_c", "current_speed_ms", "current_dir_deg", "chlorophyll_mg_m3", "kd490_per_m",
-    "wave_height_m", "moon_phase", "moon_illumination", "dhw_c_weeks", "bleaching_alert",
+    "sst_c",
+    "current_speed_ms",
+    "current_dir_deg",
+    "chlorophyll_mg_m3",
+    "kd490_per_m",
+    "wave_height_m",
+    "moon_phase",
+    "moon_illumination",
+    "dhw_c_weeks",
+    "bleaching_alert",
 )
 USER_AGENT = "thermocline/0.1 (private dive log; ocean conditions)"
 
@@ -72,18 +80,14 @@ def row_to_conditions(row: sqlite3.Row) -> dict:
 
 
 def load_snapshot(conn: sqlite3.Connection, dive_id: int) -> dict | None:
-    row = conn.execute(
-        "SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)
-    ).fetchone()
+    row = conn.execute("SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)).fetchone()
     return None if row is None else row_to_conditions(row)
 
 
 def save_snapshot(conn: sqlite3.Connection, dive_id: int, cond: dict) -> dict:
     """Insert or replace the dive's snapshot; returns it as stored."""
     cols = ("dive_id", "captured_at", *MEASUREMENTS, "sources_json")
-    values = (
-        dive_id, utc_now(), *(cond[c] for c in MEASUREMENTS), json.dumps(cond["sources"])
-    )
+    values = (dive_id, utc_now(), *(cond[c] for c in MEASUREMENTS), json.dumps(cond["sources"]))
     conn.execute(
         f"INSERT OR REPLACE INTO conditions_snapshot ({', '.join(cols)}) "
         f"VALUES ({', '.join('?' * len(cols))})",
@@ -115,8 +119,12 @@ def capture(app: Flask, conn: sqlite3.Connection, place: sqlite3.Row) -> dict:
     """Compute and store the snapshot for one dive row from ``dive_place``."""
     day, when = dive_instant(place["start_local"])
     cond = compute_conditions(
-        place["lat"], place["lon"], day,
-        when=when, session=http_session(app), delay=request_delay(app),
+        place["lat"],
+        place["lon"],
+        day,
+        when=when,
+        session=http_session(app),
+        delay=request_delay(app),
         copernicus_currents=copernicus_currents(app),
     )
     return save_snapshot(conn, place["id"], cond)

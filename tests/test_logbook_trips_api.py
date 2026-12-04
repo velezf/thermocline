@@ -70,7 +70,9 @@ def test_create_rejects_malformed_dive_ids(client, three_dives, bad):
 
 
 def test_get_one_and_404(client, three_dives):
-    tid = client.post("/api/trips", json={"name": "A", "dive_ids": three_dives[:1]}).get_json()["id"]
+    tid = client.post("/api/trips", json={"name": "A", "dive_ids": three_dives[:1]}).get_json()[
+        "id"
+    ]
     r = client.get(f"/api/trips/{tid}")
     assert r.status_code == 200
     assert r.get_json()["dive_ids"] == three_dives[:1]

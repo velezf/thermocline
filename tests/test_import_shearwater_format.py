@@ -25,7 +25,9 @@ CORRUPT = "999999999999999999"
 
 def fixture_blob(dive_id):
     with sqlite3.connect(FIXTURE) as db:
-        (blob,) = db.execute("SELECT data_bytes_1 FROM log_data WHERE log_id=?", (dive_id,)).fetchone()
+        (blob,) = db.execute(
+            "SELECT data_bytes_1 FROM log_data WHERE log_id=?", (dive_id,)
+        ).fetchone()
     return blob
 
 
@@ -102,7 +104,10 @@ def test_read_cloud_db_fixture():
     assert a.dive_number == 26
     assert a.format == "sw-pnf"
     assert (a.location, a.site, a.buddy, a.notes) == (
-        "Test Location", "Test Site", "Test Buddy", "Test notes",
+        "Test Location",
+        "Test Site",
+        "Test Buddy",
+        "Test notes",
     )
     assert a.blob == fixture_blob(DIVE_A)
     assert by_id[DIVE_B].buddy == ""

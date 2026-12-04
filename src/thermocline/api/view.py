@@ -35,19 +35,24 @@ def suggest_view():
         (dive["start_local"], TRIP_WINDOW_DAYS, dive["start_local"]),
     ).fetchone()
     if trip is not None:
-        return jsonify({"lat": trip["lat"], "lon": trip["lon"], "zoom": TRIP_ZOOM,
-                        "reason": "trip"})
-    last = db.execute(
-        """
+        return jsonify(
+            {"lat": trip["lat"], "lon": trip["lon"], "zoom": TRIP_ZOOM, "reason": "trip"}
+        )
+    last = (
+        db.execute(
+            """
         SELECT s.lat, s.lon FROM dive d JOIN site s ON s.id = d.site_id
         ORDER BY d.start_local DESC, d.id DESC LIMIT 1
         """
-    ).fetchone() or db.execute(
-        "SELECT lat, lon FROM site ORDER BY created_at DESC, id DESC LIMIT 1"
-    ).fetchone()
+        ).fetchone()
+        or db.execute(
+            "SELECT lat, lon FROM site ORDER BY created_at DESC, id DESC LIMIT 1"
+        ).fetchone()
+    )
     if last is not None:
-        return jsonify({"lat": last["lat"], "lon": last["lon"], "zoom": LAST_SITE_ZOOM,
-                        "reason": "last_site"})
+        return jsonify(
+            {"lat": last["lat"], "lon": last["lon"], "zoom": LAST_SITE_ZOOM, "reason": "last_site"}
+        )
     return jsonify(WORLD_VIEW)
 
 

@@ -93,9 +93,7 @@ def test_dive_columns(conn):
 def test_samples(conn):
     import_shearwater_cloud(conn, FIXTURE, load_libdc=loader)
     dive_id = dive_row(conn, FP_A)["id"]
-    rows = conn.execute(
-        "SELECT * FROM sample WHERE dive_id=? ORDER BY t_s", (dive_id,)
-    ).fetchall()
+    rows = conn.execute("SELECT * FROM sample WHERE dive_id=? ORDER BY t_s", (dive_id,)).fetchall()
     assert len(rows) == 227
     first = rows[0]
     assert first["t_s"] == 10  # libdc reports milliseconds; stored as seconds
@@ -115,9 +113,13 @@ def test_samples(conn):
 def test_raw_log_is_uncompressed(conn):
     import_shearwater_cloud(conn, FIXTURE, load_libdc=loader)
     dive_id = dive_row(conn, FP_A)["id"]
-    fmt, data = conn.execute("SELECT format, data FROM raw_log WHERE dive_id=?", (dive_id,)).fetchone()
+    fmt, data = conn.execute(
+        "SELECT format, data FROM raw_log WHERE dive_id=?", (dive_id,)
+    ).fetchone()
     with sqlite3.connect(FIXTURE) as src:
-        (blob,) = src.execute("SELECT data_bytes_1 FROM log_data WHERE log_id=?", (DIVE_A,)).fetchone()
+        (blob,) = src.execute(
+            "SELECT data_bytes_1 FROM log_data WHERE log_id=?", (DIVE_A,)
+        ).fetchone()
     assert fmt == "shearwater-sw-pnf"
     assert bytes(data) == decompress_log(blob)
     assert len(data) == 10368
@@ -126,7 +128,9 @@ def test_raw_log_is_uncompressed(conn):
 @needs_libdc
 def test_import_source_row(conn):
     result = import_shearwater_cloud(conn, FIXTURE, filename="export.db", load_libdc=loader)
-    row = conn.execute("SELECT * FROM import_source WHERE id=?", (result.import_source_id,)).fetchone()
+    row = conn.execute(
+        "SELECT * FROM import_source WHERE id=?", (result.import_source_id,)
+    ).fetchone()
     assert row["sha256"] == hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
     assert row["filename"] == "export.db"
     assert row["importer"] == "shearwater-cloud-db"
@@ -206,7 +210,9 @@ def test_libdc_parse_failure_is_skipped(conn, tmp_path):
     junk[96] = 0xFF
     junk[96 + 13] = 9  # Peregrine, but the rest is nonsense
     blob = struct.pack("<I", len(junk)) + gzip.compress(bytes(junk))
-    newer = edited_copy(tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (blob, CORRUPT))
+    newer = edited_copy(
+        tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (blob, CORRUPT)
+    )
     result = import_shearwater_cloud(conn, newer, load_libdc=loader)
     assert result.added == 2
     assert [s.dive_number for s in result.skipped] == [999]
@@ -243,12 +249,16 @@ def test_missing_libdc_raises_and_rolls_back(conn, tmp_path):
 @needs_libdc
 def test_unknown_model_falls_back_to_petrel_parser(conn, tmp_path):
     with sqlite3.connect(FIXTURE) as src:
-        (blob,) = src.execute("SELECT data_bytes_1 FROM log_data WHERE log_id=?", (DIVE_A,)).fetchone()
+        (blob,) = src.execute(
+            "SELECT data_bytes_1 FROM log_data WHERE log_id=?", (DIVE_A,)
+        ).fetchone()
     log = bytearray(decompress_log(blob))
     final = max(o for o in range(0, len(log) // 32 * 32, 32) if log[o] == 0xFF)
     log[final + 13] = 200  # a model number this libdivecomputer doesn't know
     patched = struct.pack("<I", len(log)) + gzip.compress(bytes(log))
-    newer = edited_copy(tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (patched, DIVE_A))
+    newer = edited_copy(
+        tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (patched, DIVE_A)
+    )
     result = import_shearwater_cloud(conn, newer, load_libdc=loader)
     assert result.added == 2
     a = dive_row(conn, FP_A)

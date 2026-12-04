@@ -43,8 +43,14 @@ class FakeSession:
         self.calls = []
 
     def get(self, url, params=None, headers=None, timeout=None):
-        self.calls.append({"url": url, "params": dict(params or {}),
-                           "headers": dict(headers or {}), "timeout": timeout})
+        self.calls.append(
+            {
+                "url": url,
+                "params": dict(params or {}),
+                "headers": dict(headers or {}),
+                "timeout": timeout,
+            }
+        )
         r = self.responses.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -151,8 +157,9 @@ def test_geocode_upstream_failure_is_502(client, online, failure):
 
 
 def test_geocode_failure_is_not_cached(client, online):
-    session = online(requests.ConnectionError("down"),
-                     FakeResponse(load("nominatim_search_key_largo.json")))
+    session = online(
+        requests.ConnectionError("down"), FakeResponse(load("nominatim_search_key_largo.json"))
+    )
     assert client.get("/api/geocode?q=Key Largo").status_code == 502
     assert client.get("/api/geocode?q=Key Largo").status_code == 200
     assert len(session.calls) == 2

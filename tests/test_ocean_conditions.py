@@ -26,8 +26,16 @@ ALL_ROUTES = {
     "noaacrwhotspotDaily": "hotspot",
 }
 MEASUREMENTS = {
-    "sst_c", "current_speed_ms", "current_dir_deg", "chlorophyll_mg_m3", "kd490_per_m",
-    "wave_height_m", "moon_phase", "moon_illumination", "dhw_c_weeks", "bleaching_alert",
+    "sst_c",
+    "current_speed_ms",
+    "current_dir_deg",
+    "chlorophyll_mg_m3",
+    "kd490_per_m",
+    "wave_height_m",
+    "moon_phase",
+    "moon_illumination",
+    "dhw_c_weeks",
+    "bleaching_alert",
 }
 CONDITIONS_KEYS = MEASUREMENTS | {"dive_id", "captured_at", "sources"}
 
@@ -107,7 +115,9 @@ def test_dates_before_every_dataset_make_no_requests():
     cond, session = compute(day=date(1980, 1, 1))
     assert session.calls == []
     assert {k for k, v in cond.items() if v is not None} == {
-        "moon_phase", "moon_illumination", "sources",
+        "moon_phase",
+        "moon_illumination",
+        "sources",
     }
     assert "before" in cond["sources"]["sst_c"]["reason"]
 
@@ -121,7 +131,8 @@ def test_bleaching_alert_falls_back_to_dhw_and_hotspot_without_baa():
 
 def test_bleaching_alert_is_null_when_nothing_answers():
     routes = {
-        k: v for k, v in ALL_ROUTES.items()
+        k: v
+        for k, v in ALL_ROUTES.items()
         if k not in ("noaacrwbaa7dDaily", "noaacrwdhwDaily", "noaacrwhotspotDaily")
     }
     cond, _ = compute(routes)
@@ -327,7 +338,7 @@ def test_currents_come_from_copernicus_at_the_dive_hour_and_nearest_water():
     assert "Copernicus" in src["note"] and "nautical" in src["note"]
     assert cond["sources"]["current_dir_deg"] == src
     # asked once, around the site, at the dive's start in UTC (13:20 at UTC-5 -> 18:00)
-    (bbox, when), = reader.calls
+    ((bbox, when),) = reader.calls
     w, s, e, n = bbox
     assert w < LON < e and s < LAT < n and e - w <= 0.5 and n - s <= 0.5
     assert when.isoformat() == "2025-06-15T18:00:00+00:00"
@@ -375,7 +386,14 @@ def test_capture_reads_copernicus_with_the_login_in_the_config(
     body = client.post(f"/api/dives/{dive}/conditions").get_json()
     assert body["current_speed_ms"] == pytest.approx(0.2)
     assert body["sources"]["current_speed_ms"]["dataset"] == particles.CURRENTS.dataset
-    assert calls == [("currents", datetime(2025, 6, 15, 18, tzinfo=UTC), "diver@example.org", "not-a-real-password")]
+    assert calls == [
+        (
+            "currents",
+            datetime(2025, 6, 15, 18, tzinfo=UTC),
+            "diver@example.org",
+            "not-a-real-password",
+        )
+    ]
     assert "nesdisSSH1day" not in online.datasets()
 
 
@@ -395,7 +413,11 @@ def test_an_inland_site_gets_no_wave_height():
 
 
 def test_a_sea_temperature_outage_still_asks_for_waves():
-    failed = {**ALL_ROUTES, "jplMURSST41": "error_transient_503", "noaacrwsstDaily": "error_transient_503"}
+    failed = {
+        **ALL_ROUTES,
+        "jplMURSST41": "error_transient_503",
+        "noaacrwsstDaily": "error_transient_503",
+    }
     cond, _ = compute(failed)
     assert cond["sst_c"] is None
     assert cond["wave_height_m"] == pytest.approx(0.55)

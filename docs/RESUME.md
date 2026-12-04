@@ -6,7 +6,8 @@ Live status for thermocline. Update as work lands.
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
-tests/js/map-ui/index.js`, `node --test 'tests/js/logbook/*.test.js'`, `ruff check`).
+tests/js/map-ui/index.js`, `node --test 'tests/js/logbook/*.test.js'`, `ruff check`,
+`ruff format --check` since the one-time reformat of 2026-12-03).
 On Frank's Mac libdivecomputer is built at `LIBDC_COMMIT` and the libdc-marked tests run
 (no skips). Frank's Shearwater export imports end to end: 78 dives, a re-import adds 0,
 all 78 start in the site inbox (the export has no location text). The log can leave
@@ -83,6 +84,8 @@ ADR 0043).
 | A combined dive takes more logs ("29–32"); the logbook keeps its place after Combine and the batch actions (ADR 0053) | `feat/combine-extend` | `thermocline.logbook` |
 | Browser icon: a thermocline temperature profile, SVG with PNG copies for `/favicon.ico` and the home screen | `feat/favicon` | app factory, `templates/base.html` |
 | Hosting plan (ADRs 0054–0057), AWS setup guide, least-privilege IAM policies | `docs/hosting-plan` | `docs/adr/`, `docs/aws-setup.md`, `infra/iam/` |
+| IAM policies paste as they are (`*` for the account, trust made by the console) | `fix/iam-paste-ready` | `infra/iam/`, `docs/aws-setup.md` |
+| One-time `ruff format` (45 files, formatting only) | `chore/ruff-format` | `src/`, `tests/` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -150,11 +153,11 @@ The app is going online for invited friends:
 - **Sign-in:** passkeys, by invitation only, working on PCs and phones (ADR 0056).
 - **Social:** buddies, and dives done together (ADR 0057).
 
-Streams run in this order, each on its own branch. None has started.
+Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03; the rest have not started.
 
 | # | Stream | What it delivers |
 |---|---|---|
-| 1 | `chore/ruff-format` | A one-time `ruff format`, so CI can enforce formatting |
+| 1 | `chore/ruff-format` | A one-time `ruff format`, so CI can enforce formatting (merged 2026-12-03) |
 | 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn |
 | 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) |
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) |
@@ -164,11 +167,24 @@ Streams run in this order, each on its own branch. None has started.
 | 8 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
 | 9 | `feat/pwa` | Web app manifest, so it installs on a phone |
 
-Frank, in parallel:
+Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-03:
 
-- the AWS console steps in `docs/aws-setup.md`: the IAM user, role and policies from
-  `infra/iam/`, the cost tags, registering `thermocline.blue`;
-- a real Garmin dive file for stream 5.
+- **Done.**
+  - The five policies from `infra/iam/`.
+  - The user `thermocline-deployer`, with an MFA device and an access key in the CLI profile
+    `thermocline-user`.
+  - The role `thermocline-operator`.
+  - The CLI profile `thermocline`, tested: it reaches `assumed-role/thermocline-operator`
+    with MFA.
+- **In progress.** `thermocline.blue` was submitted for registration in Route 53 on
+  2026-12-03; Frank confirms the contact-email link.
+- **Checked.** The account had no S3 buckets in any region (2026-12-03), so the account-wide
+  Block Public Access breaks nothing. Frank turns it on in the console.
+- **Open.**
+  - The cost-center code and the budget alert email.
+  - The CDK bootstrap: `thermocline-bootstrap` stays attached to the role until it runs,
+    then is detached.
+  - A real Garmin dive file for stream 5.
 
 ## Follow-ups (not started)
 

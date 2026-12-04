@@ -28,8 +28,17 @@ TIMEOUT_S = 10
 AREA_KEYS = ("municipality", "city", "town", "island", "village", "hamlet", "locality")
 # Finest first: the first one present in the reverse result's address is the label.
 LABEL_KEYS = (
-    "locality", "hamlet", "village", "town", "city", "municipality",
-    "county", "state_district", "state", "region", "country",
+    "locality",
+    "hamlet",
+    "village",
+    "town",
+    "city",
+    "municipality",
+    "county",
+    "state_district",
+    "state",
+    "region",
+    "country",
 )
 
 
@@ -82,7 +91,10 @@ class Nominatim:
         """
         lat, lon = round(lat, 5), round(lon, 5)
         params = {
-            "lat": lat, "lon": lon, "format": "jsonv2", "zoom": REVERSE_ZOOM,
+            "lat": lat,
+            "lon": lon,
+            "format": "jsonv2",
+            "zoom": REVERSE_ZOOM,
             "accept-language": "en",
         }
         return self._cached(("place", lat, lon), lambda: _place(self._get("/reverse", params)))

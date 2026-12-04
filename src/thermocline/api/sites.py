@@ -113,8 +113,11 @@ def sites_geojson():
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
             "properties": {
-                "id": r["id"], "name": r["name"], "kind": r["kind"],
-                "wishlist": r["wishlist"], "dive_count": r["dive_count"],
+                "id": r["id"],
+                "name": r["name"],
+                "kind": r["kind"],
+                "wishlist": r["wishlist"],
+                "dive_count": r["dive_count"],
                 "last_dived": r["last_dived"],
             },
         }

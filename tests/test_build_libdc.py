@@ -44,11 +44,20 @@ def run_script(tmp_path: Path, fake_lib: str | None) -> subprocess.CompletedProc
     for name, body in SHIMS.items():
         (bin_dir / name).write_text(body)
         (bin_dir / name).chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-           "FAKE_LIB": fake_lib or ""}
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_LIB": fake_lib or "",
+    }
     # check=False: the tests assert on the exit status themselves.
-    return subprocess.run(["bash", str(root / "scripts" / "build-libdc.sh")], env=env,
-                          capture_output=True, text=True, timeout=60, check=False)
+    return subprocess.run(
+        ["bash", str(root / "scripts" / "build-libdc.sh")],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
 
 
 @pytest.mark.parametrize("lib", ["libdivecomputer.dylib", "libdivecomputer.so"])

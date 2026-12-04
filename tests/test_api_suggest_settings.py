@@ -95,8 +95,8 @@ def test_settings_put_and_persist(client, conn):
 
 
 @pytest.mark.parametrize(
-    "payload", [{}, {"units": "kelvin"}, {"units": None}, {"units": "metric", "theme": "dark"},
-                ["metric"]],
+    "payload",
+    [{}, {"units": "kelvin"}, {"units": None}, {"units": "metric", "theme": "dark"}, ["metric"]],
 )
 def test_settings_put_rejects_bad(client, payload):
     r = client.put("/api/settings", json=payload)

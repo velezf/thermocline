@@ -84,8 +84,16 @@ class VesselStore:
         with self._lock:
             vessel = self._vessels.get(mmsi)
             if vessel is None or self._expired(vessel, now):
-                vessel = {"mmsi": mmsi, "name": None, "ship_type": None, "lat": None,
-                          "lon": None, "sog_kn": None, "cog_deg": None, "heading_deg": None}
+                vessel = {
+                    "mmsi": mmsi,
+                    "name": None,
+                    "ship_type": None,
+                    "lat": None,
+                    "lon": None,
+                    "sog_kn": None,
+                    "cog_deg": None,
+                    "heading_deg": None,
+                }
                 self._vessels[mmsi] = vessel
             vessel.update(fields)
             vessel["updated"] = now

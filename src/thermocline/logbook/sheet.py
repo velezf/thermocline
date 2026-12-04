@@ -41,9 +41,7 @@ def gas_labels(gases_json: str | None) -> list[str]:
     if not isinstance(gases, list):
         return []
     return [
-        gas_label(g)
-        for g in gases
-        if isinstance(g, dict) and isinstance(g.get("o2"), (int, float))
+        gas_label(g) for g in gases if isinstance(g, dict) and isinstance(g.get("o2"), (int, float))
     ]
 
 
@@ -111,8 +109,14 @@ def minutes(seconds: float | None) -> str:
 # ---------------------------------------------------------------- moon
 
 MOON_NAMES = (
-    "New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
-    "Full moon", "Waning gibbous", "Last quarter", "Waning crescent",
+    "New moon",
+    "Waxing crescent",
+    "First quarter",
+    "Waxing gibbous",
+    "Full moon",
+    "Waning gibbous",
+    "Last quarter",
+    "Waning crescent",
 )
 
 
@@ -132,10 +136,7 @@ def moon_lit_path(phase: float, r: int = 10) -> str:
     limb_sweep = 1 if waxing else 0  # 1 = clockwise from the top = the right half
     terminator_right = p < 0.25 or 0.5 <= p < 0.75
     term_sweep = 0 if terminator_right else 1
-    return (
-        f"M0,-{r} A{r},{r} 0 0 {limb_sweep} 0,{r} "
-        f"A{rx:.2f},{r} 0 0 {term_sweep} 0,-{r} Z"
-    )
+    return f"M0,-{r} A{r},{r} 0 0 {limb_sweep} 0,{r} A{rx:.2f},{r} 0 0 {term_sweep} 0,-{r} Z"
 
 
 # ---------------------------------------------------------------- ocean
@@ -207,14 +208,17 @@ def sources_lines(sources_json: str | None, dive_day: str | None = None) -> list
         label = SOURCE_LABELS.get(key, key.replace("_", " ").capitalize())
         src = value if isinstance(value, dict) else {"dataset": str(value)}
         dataset, date_used = src.get("dataset"), src.get("date_used")
-        lines.setdefault((label, dataset, date_used), {
-            "label": label,
-            "dataset": dataset,
-            "url": _http_url(src.get("url")),
-            "date": date_used if date_used and date_used != dive_day else None,
-            "note": src.get("note"),
-            "reason": src.get("reason") if dataset is None else None,
-        })
+        lines.setdefault(
+            (label, dataset, date_used),
+            {
+                "label": label,
+                "dataset": dataset,
+                "url": _http_url(src.get("url")),
+                "date": date_used if date_used and date_used != dive_day else None,
+                "note": src.get("note"),
+                "reason": src.get("reason") if dataset is None else None,
+            },
+        )
 
     def rank(line: dict):
         known = line["label"] in order
@@ -240,7 +244,6 @@ def tag_list(tags: str | None) -> list[str]:
         if t and t.lower() not in seen:
             seen[t.lower()] = t
     return list(seen.values())
-
 
 
 def tag_counts(tags_per_dive) -> list[dict]:
@@ -277,7 +280,6 @@ def group_runs(order, group_of: dict) -> list[tuple]:
         else:
             runs.append((group, [dive_id]))
     return runs
-
 
 
 # ---------------------------------------------------------------- site areas

@@ -44,23 +44,51 @@ CMEMS_SURFACE = "-0.49402499198913574"  # shallowest model level (m), from the S
 
 # Nine evenly spaced stops sampled from each GIBS colour map.
 SST_COLORS = [
-    "#2b001a", "#7a0677", "#1e124e", "#214b9e", "#2ea3ef",
-    "#78d300", "#ffb400", "#e03e00", "#6b0200",
+    "#2b001a",
+    "#7a0677",
+    "#1e124e",
+    "#214b9e",
+    "#2ea3ef",
+    "#78d300",
+    "#ffb400",
+    "#e03e00",
+    "#6b0200",
 ]
 SST_ANOMALY_COLORS = [
-    "#6b00db", "#414be6", "#03f8fa", "#a4ff91", "#c2cab8",
-    "#ffde43", "#ff7100", "#ec004a", "#800000",
+    "#6b00db",
+    "#414be6",
+    "#03f8fa",
+    "#a4ff91",
+    "#c2cab8",
+    "#ffde43",
+    "#ff7100",
+    "#ec004a",
+    "#800000",
 ]
 # The model temperature's colour range: 68 to 90 °F, so warm reef water shows contrast (the
 # Caribbean at about 27 °C was one colour on 0-32 °C); colder water takes the first colour.
 SST_MODEL_RANGE_C = (20, 32.2222)  # (68 - 32) / 1.8, (90 - 32) / 1.8 (ADR 0049)
 THERMAL_COLORS = [  # Copernicus "thermal", evenly over the style's range
-    "#042333", "#19337c", "#563b9c", "#83508f", "#b15f82",
-    "#de7065", "#f99242", "#f9c441", "#e8fa5b",
+    "#042333",
+    "#19337c",
+    "#563b9c",
+    "#83508f",
+    "#b15f82",
+    "#de7065",
+    "#f99242",
+    "#f9c441",
+    "#e8fa5b",
 ]
 CHLOROPHYLL_COLORS = [  # logarithmic scale between min and max
-    "#93006c", "#3300cc", "#0050ff", "#00f5ff", "#00ff0f",
-    "#f8ff00", "#ff8700", "#ff0700", "#690000",
+    "#93006c",
+    "#3300cc",
+    "#0050ff",
+    "#00f5ff",
+    "#00ff0f",
+    "#f8ff00",
+    "#ff8700",
+    "#ff0700",
+    "#690000",
 ]
 
 # provider: "gibs" or "cmems". latency_days: how far behind "today" (UTC) the newest
@@ -80,7 +108,11 @@ LAYERS: list[dict] = [
         "latency_days": 2,
         "opacity": 0.7,
         "legend": {
-            "unit": "°C", "quantity": "temperature", "min": 0, "max": 32, "colors": SST_COLORS,
+            "unit": "°C",
+            "quantity": "temperature",
+            "min": 0,
+            "max": 32,
+            "colors": SST_COLORS,
         },
         "default_on": True,
         "attribution": f"{GIBS_ATTRIBUTION}; GHRSST MUR L4 v4.1 (NASA JPL)",

@@ -20,18 +20,28 @@ def geocoder(app):
 
     return _install
 
+
 # about 111 km per degree of latitude: 0.045 deg is ~5 km, 0.18 deg ~20 km
 KEY_LARGO = {"lat": 25.0, "lon": -80.4}
 BONAIRE_ADDRESS = {
-    "suburb": "Den Tera", "town": "Kralendijk", "municipality": "Bonaire",
-    "country": "Netherlands", "country_code": "nl",
+    "suburb": "Den Tera",
+    "town": "Kralendijk",
+    "municipality": "Bonaire",
+    "country": "Netherlands",
+    "country_code": "nl",
 }
 TOWN_ADDRESS = {
-    "town": "Key Largo", "county": "Monroe County", "state": "Florida",
-    "country": "United States", "country_code": "us",
+    "town": "Key Largo",
+    "county": "Monroe County",
+    "state": "Florida",
+    "country": "United States",
+    "country_code": "us",
 }
 COUNTY_ADDRESS = {
-    "county": "Monroe County", "state": "Florida", "country": "United States", "country_code": "us",
+    "county": "Monroe County",
+    "state": "Florida",
+    "country": "United States",
+    "country_code": "us",
 }
 OFFSHORE_ADDRESS = {"country": "United States", "country_code": "us"}
 
@@ -143,7 +153,8 @@ def test_a_new_site_made_while_placing_a_dive_is_filled_too(client, conn, make_s
     named(make_site)
     dive = make_dive()
     r = client.post(
-        f"/api/dives/{dive}/site", json={"new_site": {"name": "French Reef", "lat": 25.03, "lon": -80.4}}
+        f"/api/dives/{dive}/site",
+        json={"new_site": {"name": "French Reef", "lat": 25.03, "lon": -80.4}},
     )
     assert r.status_code == 200, r.get_json()
     assert place_of(conn, r.get_json()["site_id"]) == ("Key Largo", "United States")
@@ -168,7 +179,9 @@ def test_moving_a_site_a_little_keeps_its_area(client, make_site):
 
 def test_patch_sets_area_and_country_trimmed(client, make_site):
     site = make_site()
-    r = client.patch(f"/api/sites/{site}", json={"area": " Key Largo ", "country": " United States "})
+    r = client.patch(
+        f"/api/sites/{site}", json={"area": " Key Largo ", "country": " United States "}
+    )
     assert (r.get_json()["area"], r.get_json()["country"]) == ("Key Largo", "United States")
 
 
@@ -183,7 +196,10 @@ def test_area_and_country_must_be_strings(client, make_site, body):
 
 def test_set_area_on_several_sites(client, conn, make_site):
     a, b, c = make_site(name="A"), make_site(name="B", country="USA"), make_site(name="C")
-    r = client.post("/api/sites/area", json={"site_ids": [a, b], "area": " Key Largo ", "country": "United States"})
+    r = client.post(
+        "/api/sites/area",
+        json={"site_ids": [a, b], "area": " Key Largo ", "country": "United States"},
+    )
     assert r.status_code == 200 and r.get_json() == {"updated": 2}
     assert place_of(conn, a) == place_of(conn, b) == ("Key Largo", "United States")
     assert place_of(conn, c) == ("", "")
@@ -229,12 +245,19 @@ def test_fill_areas_fills_blanks_only_and_chains_through_neighbours(client, conn
     b = make_site(name="B", lat=25.045, lon=-80.4)  # ~5 km from A
     c = make_site(name="C", lat=25.17, lon=-80.4)  # ~14 km from B, ~19 km from A
     d = make_site(name="D", lat=40.0, lon=-75.0, area="Mine")  # alone; country stays blank offline
-    e = make_site(name="E", lat=24.8, lon=-80.4, area="Custom", country="Elsewhere")  # complete, out of range
+    e = make_site(
+        name="E", lat=24.8, lon=-80.4, area="Custom", country="Elsewhere"
+    )  # complete, out of range
     r = client.post("/api/sites/fill-areas")
     assert r.status_code == 200
     body = r.get_json()
     assert [s["id"] for s in body["filled"]] == [b, c]
-    assert body["filled"][0] == {"id": b, "name": "B", "area": "Key Largo", "country": "United States"}
+    assert body["filled"][0] == {
+        "id": b,
+        "name": "B",
+        "area": "Key Largo",
+        "country": "United States",
+    }
     assert body["remaining"] == 1  # D still has no country
     assert place_of(conn, c) == ("Key Largo", "United States")
     assert place_of(conn, d) == ("Mine", "")

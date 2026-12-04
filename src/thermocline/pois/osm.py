@@ -21,9 +21,7 @@ FEET = 0.3048
 _FACILITY_KEYS = ("club", "office", "building", "craft")
 _FACILITY_LEISURE = ("swimming_pool", "sports_centre", "fitness_centre", "sports_hall")
 
-_DEPTH = re.compile(
-    r"(-?\d+(?:[.,]\d+)?)\s*(m|metres?|meters?|ft|feet|foot|')?", re.IGNORECASE
-)
+_DEPTH = re.compile(r"(-?\d+(?:[.,]\d+)?)\s*(m|metres?|meters?|ft|feet|foot|')?", re.IGNORECASE)
 
 
 def build_query(bbox: Bbox) -> str:
@@ -87,9 +85,7 @@ def parse(payload: dict) -> list[dict]:
             website = tags.get("website") or tags.get("contact:website")
             if website:
                 description.append(website)
-        depth = parse_depth(
-            tags.get("scuba_diving:maxdepth") or tags.get("scuba_diving:depth")
-        )
+        depth = parse_depth(tags.get("scuba_diving:maxdepth") or tags.get("scuba_diving:depth"))
         records.append(
             {
                 "kind": kind,

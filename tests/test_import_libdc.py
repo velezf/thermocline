@@ -25,7 +25,9 @@ def lib():
 
 def real_log(dive_id="902036651750269772"):
     with sqlite3.connect(FIXTURE) as db:
-        (blob,) = db.execute("SELECT data_bytes_1 FROM log_data WHERE log_id=?", (dive_id,)).fetchone()
+        (blob,) = db.execute(
+            "SELECT data_bytes_1 FROM log_data WHERE log_id=?", (dive_id,)
+        ).fetchone()
     return decompress_log(blob)
 
 

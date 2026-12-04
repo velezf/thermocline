@@ -23,11 +23,15 @@ MAPLIBRE_CSS_SRI = "sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKk
 _ESRI = "https://services.arcgisonline.com/arcgis/rest/services"
 # blankTile=false: missing (inland) tiles answer 404 instead of a "not yet available" image.
 _NO_PLACEHOLDER = "?blankTile=false"
-ESRI_OCEAN_BASE_TILES = f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+ESRI_OCEAN_BASE_TILES = (
+    f"{_ESRI}/Ocean/World_Ocean_Base/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+)
 ESRI_OCEAN_REFERENCE_TILES = (
     f"{_ESRI}/Ocean/World_Ocean_Reference/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
 )
-ESRI_WORLD_IMAGERY_TILES = f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+ESRI_WORLD_IMAGERY_TILES = (
+    f"{_ESRI}/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}{_NO_PLACEHOLDER}"
+)
 # Over current imagery from z11 on the satellite basemap: the reefs current imagery lacks (ADR 0038).
 ESRI_WORLD_IMAGERY_CLARITY_TILES = (
     "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/"
@@ -41,9 +45,7 @@ ESRI_WORLD_TOPO_ATTRIBUTION = (
 )
 LAND_FALLBACK_MINZOOM = 10  # a map zoom: its 256-px tiles are z11, where ocean tiles stop
 ESRI_OCEAN_MAXZOOM = 13  # worldwide ~z10, US coasts ~z13 (service LODs go to 16, sparsely)
-ESRI_OCEAN_ATTRIBUTION = (
-    "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors"
-)
+ESRI_OCEAN_ATTRIBUTION = "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors"
 GEBCO_WMS_TILES = (
     "https://wms.gebco.net/mapserv?service=WMS&version=1.3.0&request=GetMap&layers=GEBCO_LATEST"
     "&styles=&format=image/png&crs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}"

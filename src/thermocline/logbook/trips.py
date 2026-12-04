@@ -33,9 +33,7 @@ def _api_error(err: ApiError):
 
 
 def dive_ids_for(db: sqlite3.Connection, trip_id: int) -> list[int]:
-    rows = db.execute(
-        "SELECT id FROM dive WHERE trip_id = ? ORDER BY start_local, id", (trip_id,)
-    )
+    rows = db.execute("SELECT id FROM dive WHERE trip_id = ? ORDER BY start_local, id", (trip_id,))
     return [r["id"] for r in rows]
 
 

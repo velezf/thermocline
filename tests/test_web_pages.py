@@ -12,18 +12,37 @@ PAGES = {
     "/": {
         "entry": "js/map/home.js",
         "body_class": "page-map",
-        "mounts": ["map", "layer-panel", "time-bar", "site-panel", "inbox-badge", "reef-controls",
-                   "ship-status", "toast", "open-windy"],
+        "mounts": [
+            "map",
+            "layer-panel",
+            "time-bar",
+            "site-panel",
+            "inbox-badge",
+            "reef-controls",
+            "ship-status",
+            "toast",
+            "open-windy",
+        ],
     },
     "/inbox": {
         "entry": "js/map/inbox.js",
         "body_class": "page-inbox",
-        "mounts": ["inbox-list", "picker-map", "place-search", "search-results",
-                   "inbox-title", "focus-back", "site-suggestions", "find-spots"],
+        "mounts": [
+            "inbox-list",
+            "picker-map",
+            "place-search",
+            "search-results",
+            "inbox-title",
+            "focus-back",
+            "site-suggestions",
+            "find-spots",
+        ],
     },
 }
 
-IMPORT_RE = re.compile(r"""(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']""")
+IMPORT_RE = re.compile(
+    r"""(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']"""
+)
 
 
 def _html(client, path):
@@ -171,7 +190,9 @@ def test_maplibre_pin_and_basemap_tiles_are_python_constants_matching_the_js():
         "/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false"
     )  # inland gaps answer 404, not a placeholder image (the logbook mini map uses it too)
     assert web.ESRI_OCEAN_REFERENCE_TILES.endswith("?blankTile=false")
-    assert web.ESRI_WORLD_TOPO_TILES.endswith("/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false")
+    assert web.ESRI_WORLD_TOPO_TILES.endswith(
+        "/World_Topo_Map/MapServer/tile/{z}/{y}/{x}?blankTile=false"
+    )
     assert web.ESRI_WORLD_IMAGERY_TILES.endswith("?blankTile=false")  # no "not yet available"
     assert web.ESRI_WORLD_IMAGERY_CLARITY_TILES.startswith("https://clarity.maptiles.arcgis.com/")
     assert "Esri" in web.ESRI_OCEAN_ATTRIBUTION
@@ -179,12 +200,26 @@ def test_maplibre_pin_and_basemap_tiles_are_python_constants_matching_the_js():
 
 def test_every_layer_section_has_a_toggle_for_its_body(client):
     html = _html(client, "/")
-    sections = re.findall(r'<section class="layer-group" data-group="(\w+)"[^>]*>(.*?)</section>', html, re.DOTALL)
-    assert [name for name, _ in sections] == ["basemap", "ocean", "reefs", "places", "ships", "dives"]
+    sections = re.findall(
+        r'<section class="layer-group" data-group="(\w+)"[^>]*>(.*?)</section>', html, re.DOTALL
+    )
+    assert [name for name, _ in sections] == [
+        "basemap",
+        "ocean",
+        "reefs",
+        "places",
+        "ships",
+        "dives",
+    ]
     for name, body in sections:
-        toggle = re.search(r'<h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="([\w-]+)">', body)
+        toggle = re.search(
+            r'<h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="([\w-]+)">',
+            body,
+        )
         assert toggle, f"{name}: no toggle button in its heading"
-        assert f'id="{toggle.group(1)}"' in body, f"{name}: the toggle controls nothing in its section"
+        assert f'id="{toggle.group(1)}"' in body, (
+            f"{name}: the toggle controls nothing in its section"
+        )
 
 
 def test_the_logbook_mini_map_fills_ocean_gaps_from_the_same_zoom_as_the_map():
