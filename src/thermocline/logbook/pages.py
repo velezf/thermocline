@@ -17,6 +17,8 @@ from flask import Blueprint, abort, render_template
 from .. import web
 from ..api.areas import AREA_NEAR_M
 from ..api.dives import DIVE_MODES, is_manual
+from ..api.siteaccess import my_site_rows, site_rows, visible_site
+from ..api.sites import my_dive_counts
 from ..auth import current_owner
 from ..db import get_db
 from . import combinations, sheet
@@ -101,7 +103,7 @@ def dive_sheet(dive_id: int):
         abort(404)
     site = trip = None
     if dive["site_id"] is not None:
-        site = db.execute("SELECT * FROM site WHERE id = ?", (dive["site_id"],)).fetchone()
+        site = visible_site(dive["site_id"])
     if dive["trip_id"] is not None:
         trip = db.execute(
             "SELECT id, name FROM trip WHERE id = ? AND user_id = ?", (dive["trip_id"], owner)
@@ -406,7 +408,7 @@ def combination_page(combination_id: int):
     first = whole.first
     site = trip = None
     if first["site_id"] is not None:
-        site = db.execute("SELECT * FROM site WHERE id = ?", (first["site_id"],)).fetchone()
+        site = visible_site(first["site_id"])
     owner = current_owner()
     if first["trip_id"] is not None:
         trip = db.execute(
@@ -454,21 +456,10 @@ def combination_page(combination_id: int):
 
 @bp.get("/sites")
 def sites_page():
-    db = get_db()
+    # your sites: created, dived or noted (ADR 0055); the catalog is search and the map
+    counts = my_dive_counts()
     rows = [
-        dict(r)
-        for r in db.execute(
-            """
-            SELECT site.*, MAX(dive.start_local) AS last_dived,
-                   -- a combination counts once (ADR 0051): -its id never equals a dive id
-                   COUNT(DISTINCT COALESCE(-combination_dive.combination_id, dive.id))
-                       AS dive_count
-            FROM site LEFT JOIN dive ON dive.site_id = site.id AND dive.user_id = ?
-            LEFT JOIN combination_dive ON combination_dive.dive_id = dive.id
-            GROUP BY site.id ORDER BY site.id
-            """,
-            (current_owner(),),
-        )
+        {**r, **counts.get(r["id"], {"dive_count": 0, "last_dived": None})} for r in my_site_rows()
     ]
     groups = sheet.site_groups(rows)
     # the named areas, for the "Set area" box: an existing name brings its country
@@ -493,6 +484,8 @@ def sites_page():
             "notes": r["notes"],
             "lat": r["lat"],
             "lon": r["lon"],
+            "editable": r["editable"],
+            "visibility": r["visibility"],
         }
         for r in rows
     ]
@@ -526,5 +519,5 @@ def dive_modes() -> tuple[str, ...]:
 @bp.get("/dives/new")
 def new_dive():
     """The form for a dive entered by hand; it saves through ``POST /api/dives`` (ADR 0052)."""
-    rows = [dict(r) for r in get_db().execute("SELECT id, name, area, country FROM site")]
+    rows = site_rows()  # the sites the account can log a dive at
     return render_template("logbook/dive_new.html", site_groups=sheet.site_groups(rows))

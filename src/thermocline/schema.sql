@@ -60,7 +60,8 @@ BEGIN
     WHERE user_id = OLD.user_id AND import_source_id = OLD.id;
 END;
 
--- A place: somewhere dived, or somewhere on the wishlist (or both).
+-- A place, in one catalog shared by everyone (ADR 0055): somewhere dived, or somewhere on a
+-- wishlist. Each person's wishlist flag and notes are their own, in site_note.
 CREATE TABLE IF NOT EXISTS site (
     id         INTEGER PRIMARY KEY,
     name       TEXT NOT NULL,
@@ -69,14 +70,45 @@ CREATE TABLE IF NOT EXISTS site (
     kind       TEXT NOT NULL DEFAULT 'other',  -- reef | wreck | shore | wall | quarry | spring | other
     source     TEXT NOT NULL DEFAULT 'manual', -- manual | poi
     poi_id     INTEGER REFERENCES poi(id) ON DELETE SET NULL,
-    wishlist   INTEGER NOT NULL DEFAULT 0,     -- 1 = "want to dive"
-    notes      TEXT NOT NULL DEFAULT '',
+    -- Who added it, never shown to anyone else; null only in a "my data" copy, for a site
+    -- someone else added. They (or an admin, for a shared site) change its place.
+    created_by INTEGER REFERENCES user(id),
+    -- shared: everyone signed in finds it and may log dives there; private: only its creator.
+    visibility TEXT NOT NULL DEFAULT 'shared' CHECK (visibility IN ('shared', 'private')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     -- Where it is, for grouping Country > Area > Site (ADR 0033). Area is the dive
     -- destination ("Key Largo", "Bonaire"); both are filled when the site is made.
     area       TEXT NOT NULL DEFAULT '',
     country    TEXT NOT NULL DEFAULT ''
 );
+
+-- A person's own note on a site: "want to dive" and their notes.
+CREATE TABLE IF NOT EXISTS site_note (
+    user_id  INTEGER NOT NULL REFERENCES user(id),
+    site_id  INTEGER NOT NULL REFERENCES site(id) ON DELETE CASCADE,
+    wishlist INTEGER NOT NULL DEFAULT 0,       -- 1 = "want to dive"
+    notes    TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (user_id, site_id)
+);
+CREATE TRIGGER IF NOT EXISTS site_note_needs_a_visible_site
+BEFORE INSERT ON site_note
+WHEN NOT EXISTS (
+    SELECT 1 FROM site
+    WHERE id = NEW.site_id AND (visibility = 'shared' OR created_by = NEW.user_id)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'a note can go only on a shared site or the person''s own private site');
+END;
+-- A site someone else dives or notes stays shared.
+CREATE TRIGGER IF NOT EXISTS site_stays_shared_while_others_use_it
+BEFORE UPDATE OF visibility ON site
+WHEN NEW.visibility = 'private' AND (
+    EXISTS (SELECT 1 FROM dive WHERE site_id = NEW.id AND user_id IS NOT NEW.created_by)
+    OR EXISTS (SELECT 1 FROM site_note WHERE site_id = NEW.id AND user_id IS NOT NEW.created_by)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'someone else dives or notes this site, so it stays shared');
+END;
 
 CREATE TABLE IF NOT EXISTS dive (
     id               INTEGER PRIMARY KEY,
@@ -125,6 +157,25 @@ CREATE TABLE IF NOT EXISTS dive (
     FOREIGN KEY (user_id, import_source_id) REFERENCES import_source(user_id, id)
 );
 CREATE INDEX IF NOT EXISTS dive_start ON dive(user_id, start_local);
+-- A dive's site is a shared one or its owner's own private one.
+CREATE TRIGGER IF NOT EXISTS dive_site_must_be_visible
+BEFORE INSERT ON dive
+WHEN NEW.site_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM site
+    WHERE id = NEW.site_id AND (visibility = 'shared' OR created_by = NEW.user_id)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'a dive can use only a shared site or its owner''s own private site');
+END;
+CREATE TRIGGER IF NOT EXISTS dive_site_must_stay_visible
+BEFORE UPDATE OF site_id ON dive
+WHEN NEW.site_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM site
+    WHERE id = NEW.site_id AND (visibility = 'shared' OR created_by = NEW.user_id)
+)
+BEGIN
+    SELECT RAISE(ABORT, 'a dive can use only a shared site or its owner''s own private site');
+END;
 CREATE INDEX IF NOT EXISTS dive_site ON dive(site_id);
 
 -- A class or course (e.g. PADI Advanced Open Water Diver). It groups training dives and

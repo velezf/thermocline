@@ -15,6 +15,7 @@ from ..db import get_db
 from .blueprint import ApiError, bp, is_int, json_body, reject_unknown
 from .geo import sites_within
 from .nominatim import NominatimError, get_nominatim
+from .siteaccess import editable_sql, site_rows
 
 # A site this close with an area lends it to a new or moved site.
 AREA_NEAR_M = 15_000.0
@@ -63,10 +64,17 @@ def set_area():
     ids = list(dict.fromkeys(ids))
     marks = ", ".join("?" * len(ids))
     db = get_db()
-    found = {r[0] for r in db.execute(f"SELECT id FROM site WHERE id IN ({marks})", ids)}
+    found = {r["id"]: r for r in site_rows(f"site.id IN ({marks})", tuple(ids))}
     missing = [i for i in ids if i not in found]
     if missing:
         raise ApiError("unknown site ids", missing=missing)
+    locked = [i for i in ids if not found[i]["editable"]]
+    if locked:
+        raise ApiError(
+            "only the person who added a shared site, or an admin, can set its area",
+            403,
+            locked=locked,
+        )
     sets = {"area": body["area"].strip()}
     if "country" in body:
         sets["country"] = body["country"].strip()
@@ -86,7 +94,10 @@ def fill_areas():
     """
     db = get_db()
     filled = []
-    rows = db.execute("SELECT * FROM site WHERE area = '' OR country = '' ORDER BY id").fetchall()
+    mine, params = editable_sql()  # only the sites the account may change (ADR 0055)
+    rows = db.execute(
+        f"SELECT * FROM site WHERE {mine} AND (area = '' OR country = '') ORDER BY id", params
+    ).fetchall()
     for row in rows:
         found = place_for(row["lat"], row["lon"], exclude_id=row["id"])
         sets = {k: found[k] for k in PLACE_FIELDS if not row[k] and found[k]}
@@ -100,7 +111,7 @@ def fill_areas():
             {"id": row["id"], "name": row["name"], **{k: row[k] for k in PLACE_FIELDS}, **sets}
         )
     db.commit()
-    remaining = db.execute("SELECT count(*) FROM site WHERE area = '' OR country = ''").fetchone()[
-        0
-    ]
+    remaining = db.execute(
+        f"SELECT count(*) FROM site WHERE {mine} AND (area = '' OR country = '')", params
+    ).fetchone()[0]
     return jsonify({"filled": filled, "remaining": remaining})

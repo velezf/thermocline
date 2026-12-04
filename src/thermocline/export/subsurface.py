@@ -182,12 +182,20 @@ def _dive(parent: ET.Element, d: sqlite3.Row, samples: list[sqlite3.Row]) -> Non
 
 
 def build_ssrf(conn: sqlite3.Connection, owner: int) -> tuple[bytes, int]:
-    """``(document, number of dives)``: ``owner``'s dives and trips, and the sites they use."""
+    """``(document, number of dives)``: ``owner``'s dives and trips, and their sites (created,
+    dived or noted by them, ADR 0055) with their own wishlist flag and notes."""
     conn.row_factory = sqlite3.Row
     root = ET.Element("divelog", program="thermocline", version="3")
     sites = ET.SubElement(root, "divesites")
     for s in conn.execute(
-        "SELECT * FROM site WHERE id IN (SELECT site_id FROM dive WHERE user_id = ?) ORDER BY id",
+        """
+        SELECT site.*, COALESCE(n.wishlist, 0) AS wishlist, COALESCE(n.notes, '') AS notes
+        FROM site LEFT JOIN site_note n ON n.site_id = site.id AND n.user_id = ?1
+        WHERE (site.visibility = 'shared' OR site.created_by = ?1)
+          AND (site.created_by = ?1 OR n.site_id IS NOT NULL
+               OR site.id IN (SELECT site_id FROM dive WHERE user_id = ?1))
+        ORDER BY site.id
+        """,
         (owner,),
     ):
         _site(sites, s)

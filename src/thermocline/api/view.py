@@ -49,7 +49,8 @@ def suggest_view():
             (current_owner(),),
         ).fetchone()
         or db.execute(
-            "SELECT lat, lon FROM site ORDER BY created_at DESC, id DESC LIMIT 1"
+            "SELECT lat, lon FROM site WHERE created_by = ? ORDER BY created_at DESC, id DESC LIMIT 1",
+            (current_owner(),),
         ).fetchone()
     )
     if last is not None:

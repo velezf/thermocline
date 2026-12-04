@@ -11,7 +11,7 @@ import { createPoiLayer, createSitesLayer } from "./overlays.js";
 import { createReefZones, REEF_MINZOOM, reefLegend } from "./reefs.js";
 import { outlookStrip } from "./outlook.js";
 import { createShips } from "./ships.js";
-import { deleteQuestion, newSiteBody, siteChanges } from "./siteedit.js";
+import { deleteQuestion, newSiteBody, NOT_YOURS, siteChanges } from "./siteedit.js";
 import { themeColors } from "./theme.js";
 import { createNotes, createToast, el, storage, store } from "./ui.js";
 import { wireFindSpots } from "./findspots.js";
@@ -293,11 +293,14 @@ function setupAddSite(sites, button) {
     const name = el("input", { type: "text", class: "field", placeholder: "Name this site", "aria-label": "Site name", maxlength: "120" });
     const kind = kindSelect("reef");
     const wish = el("input", { type: "checkbox", checked: true });
+    // shared by default, so friends diving the same place log the same site (ADR 0055)
+    const keep = el("input", { type: "checkbox" });
     const where = el("p", { class: "muted small" }, coords(lngLat.lat, lngLat.lng));
     const status = el("p", { class: "pop-status", hidden: true });
     const form = el("form", { class: "drop-form" },
       el("div", { class: "pop-kind" }, "New site"), name, kind,
-      el("label", { class: "check" }, wish, " On my wishlist"), where, status,
+      el("label", { class: "check" }, wish, " On my wishlist"),
+      el("label", { class: "check", title: "Only you will see it" }, keep, " Keep it private"), where, status,
       el("div", { class: "pop-actions" },
         el("button", { type: "submit", class: "btn btn-accent" }, "Save site"),
         el("button", { type: "button", class: "btn", onclick: stop }, "Cancel")));
@@ -323,7 +326,8 @@ function setupAddSite(sites, button) {
       const ll = marker.getLngLat();
       let body;
       try {
-        body = newSiteBody({ name: name.value, lat: ll.lat, lon: ll.lng, kind: kind.value, wishlist: wish.checked });
+        body = newSiteBody({ name: name.value, lat: ll.lat, lon: ll.lng, kind: kind.value, wishlist: wish.checked,
+          keepPrivate: keep.checked });
       } catch (err) {
         Object.assign(status, { textContent: err.message, hidden: false });
         status.dataset.tone = "error";
@@ -428,17 +432,21 @@ function setupSitePanel(sites, ocean) {
           } }, "Delete"),
           el("button", { type: "button", class: "btn", onclick: () => { confirm.hidden = true; } }, "Keep it")));
     });
+    // a shared site someone else added: only your wishlist and notes change here (ADR 0055)
+    const editable = row.editable !== false;
+    for (const input of [name, kind, area, country]) input.disabled = !editable;
     const form = el("form", { class: "site-edit" },
       el("button", { type: "button", class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
-      el("div", { class: "pop-kind" }, "Edit site"),
+      el("div", { class: "pop-kind" }, editable ? "Edit site" : "Your note on this shared site"),
       name, kind, el("div", { class: "row" }, area, country), areaNames,
       el("label", { class: "check" }, wish, " On my wishlist"), notesBox,
-      el("div", { class: "row" }, move, where),
+      editable ? el("div", { class: "row" }, move, where) : where,
+      editable ? null : el("p", { class: "muted small" }, NOT_YOURS),
       status,
       el("div", { class: "pop-actions" },
         el("button", { type: "submit", class: "btn btn-accent" }, "Save"),
         el("button", { type: "button", class: "btn", onclick: () => { endEdit?.(); open(feature); } }, "Cancel"),
-        remove),
+        editable ? remove : null),
       confirm);
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -453,7 +461,7 @@ function setupSitePanel(sites, ocean) {
       await reopen(p.id);
     });
     node.replaceChildren(form);
-    name.focus();
+    (editable ? name : notesBox).focus();
   }
 
   async function open(feature) {

@@ -22,8 +22,8 @@ from .blueprint import (
     json_body,
     query_int,
     reject_unknown,
-    row_dict,
 )
+from .siteaccess import visible_site
 
 SUMMARY_SQL = """
 SELECT d.id, d.dive_number, d.start_local, d.duration_s, d.max_depth_m, d.min_temp_c,
@@ -97,11 +97,7 @@ def get_dive_or_404(dive_id: int):
 def dive_json(dive_id: int) -> dict:
     """The ``Dive`` shape: all dive columns + ``site`` object or null + decoded ``gases``."""
     dive = dict(get_dive_or_404(dive_id))
-    site = None
-    if dive["site_id"] is not None:
-        site = row_dict(
-            get_db().execute("SELECT * FROM site WHERE id = ?", (dive["site_id"],)).fetchone()
-        )
+    site = visible_site(dive["site_id"]) if dive["site_id"] is not None else None
     try:
         gases = json.loads(dive["gases_json"] or "[]")
     except ValueError:
@@ -167,7 +163,7 @@ def _check_field(key: str, value) -> None:
         table = key.removesuffix("_id")
         if not is_int(value):
             raise ApiError(f"{key} must be an integer or null")
-        if table == "trip":  # the account's own trip; a shared site (until ADR 0055's privacy)
+        if table == "trip":  # the account's own trip; a site the account can see
             found = (
                 get_db()
                 .execute(
@@ -176,7 +172,7 @@ def _check_field(key: str, value) -> None:
                 .fetchone()
             )
         else:
-            found = get_db().execute("SELECT 1 FROM site WHERE id = ?", (value,)).fetchone()
+            found = visible_site(value)
         if found is None:
             raise ApiError(f"{table} {value} does not exist")
 

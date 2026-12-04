@@ -72,7 +72,12 @@ def data_page():
             "SELECT (SELECT count(*) FROM combination_dive WHERE user_id = ?1)"
             " - (SELECT count(*) FROM combination WHERE user_id = ?1)"
         ),
-        "sites": count("SELECT count(DISTINCT site_id) FROM dive WHERE user_id = ?"),
+        # your sites: created, dived or noted (ADR 0055)
+        "sites": count(
+            "SELECT count(*) FROM site WHERE created_by = ?1 "
+            "OR id IN (SELECT site_id FROM dive WHERE user_id = ?1) "
+            "OR id IN (SELECT site_id FROM site_note WHERE user_id = ?1)"
+        ),
         "trips": count("SELECT count(*) FROM trip WHERE user_id = ?"),
         "courses": count("SELECT count(*) FROM course WHERE user_id = ?"),
     }

@@ -101,7 +101,16 @@ def make_backup(
 
 # Tables of a person's own rows (ADR 0055). Deleting another owner's dives takes their
 # samples, raw logs, conditions, course and combination memberships and photos with them.
-OWNED_TABLES = ("dive", "trip", "course", "combination", "import_source", "setting", "photo")
+OWNED_TABLES = (
+    "dive",
+    "trip",
+    "course",
+    "combination",
+    "import_source",
+    "setting",
+    "photo",
+    "site_note",
+)
 
 
 def make_personal_copy(
@@ -110,7 +119,8 @@ def make_personal_copy(
     """A verified copy of ``owner``'s data alone ("my data", ADR 0055); returns its path.
 
     The copy starts as a verified backup, then loses every other account's rows, every site
-    the owner's dives don't use, and every point of interest those sites don't link to. It
+    that is not the owner's (created, dived or noted by them), who added the shared sites it
+    keeps (ADR 0055: never shown), and every point of interest its sites don't link to. It
     is rebuilt with VACUUM, so nothing deleted lingers in its free pages, and checked again.
     """
     path = make_backup(db_path, dest_dir, label=label, keep=1_000_000)
@@ -119,11 +129,14 @@ def make_personal_copy(
             copy.execute("PRAGMA foreign_keys = ON")
             for table in OWNED_TABLES:
                 copy.execute(f"DELETE FROM {table} WHERE user_id <> ?", (owner,))
-            copy.execute("DELETE FROM user WHERE id <> ?", (owner,))
             copy.execute(
-                "DELETE FROM site WHERE id NOT IN "
-                "(SELECT site_id FROM dive WHERE site_id IS NOT NULL)"
+                "DELETE FROM site WHERE created_by IS NOT ? "
+                "AND id NOT IN (SELECT site_id FROM dive WHERE site_id IS NOT NULL) "
+                "AND id NOT IN (SELECT site_id FROM site_note)",
+                (owner,),
             )
+            copy.execute("UPDATE site SET created_by = NULL WHERE created_by IS NOT ?", (owner,))
+            copy.execute("DELETE FROM user WHERE id <> ?", (owner,))
             copy.execute(
                 "DELETE FROM poi WHERE id NOT IN (SELECT poi_id FROM site WHERE poi_id IS NOT NULL)"
             )
