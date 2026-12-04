@@ -402,7 +402,9 @@ def test_bulk_rejects_bad_payloads(client, make_site, make_dive, payload_fn):
 
 
 def add_snapshot(conn, dive_id):
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.0)", (dive_id,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 27.0)", (dive_id,)
+    )
     conn.commit()
 
 

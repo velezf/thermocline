@@ -20,7 +20,8 @@ def export(client):
 def add_samples(conn, dive_id, rows):
     cols = "dive_id, t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s"
     conn.executemany(
-        f"INSERT INTO sample ({cols}) VALUES (?,?,?,?,?,?,?,?,?,?)", [(dive_id, *r) for r in rows]
+        f"INSERT INTO sample (user_id, {cols}) VALUES (1, ?,?,?,?,?,?,?,?,?,?)",
+        [(dive_id, *r) for r in rows],
     )
     conn.commit()
 
@@ -54,7 +55,7 @@ def test_route_downloads_an_ssrf_file(client):
     assert root.find("divesites") is not None and root.find("dives") is not None
 
 
-def test_sites_carry_gps_kind_wishlist_and_notes(client, make_site):
+def test_sites_carry_gps_kind_wishlist_and_notes(client, make_site, make_dive):
     sid = make_site(
         name="Spiegel Grove",
         lat=25.0667,
@@ -63,6 +64,7 @@ def test_sites_carry_gps_kind_wishlist_and_notes(client, make_site):
         wishlist=1,
         notes="Penetration & swim-throughs",
     )
+    make_dive(site_id=sid)  # the export carries the sites of your dives (ADR 0055)
     _, root = export(client)
     site = root.find("divesites/site")
     assert site.get("name") == "Spiegel Grove"
@@ -180,7 +182,9 @@ def test_air_has_no_o2_and_trimix_has_helium(client, make_dive):
 
 
 def test_trips_wrap_their_dives(client, conn, make_dive):
-    cur = conn.execute("INSERT INTO trip (name, journal) VALUES ('Bonaire 2025', 'Shore <3 & sun')")
+    cur = conn.execute(
+        "INSERT INTO trip (user_id, name, journal) VALUES (1, 'Bonaire 2025', 'Shore <3 & sun')"
+    )
     conn.commit()
     trip = cur.lastrowid
     make_dive(start_local="2025-03-02T09:00:00", trip_id=trip)

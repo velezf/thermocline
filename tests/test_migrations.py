@@ -69,10 +69,57 @@ def signature(conn: sqlite3.Connection) -> dict:
             ),
             "indexes": indexes,
         }
-    sig["triggers"] = sorted(
-        r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")
-    )
+    sig["triggers"] = {
+        name: " ".join(sql.replace("IF NOT EXISTS ", "").split())
+        for name, sql in conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+    }
     return sig
+
+
+def full_legacy_log(path: Path) -> sqlite3.Connection:
+    """A log from before migrations with a row in every personal table."""
+    conn = connect(str(path))
+    conn.executescript(resources.files(migrations).joinpath("0001_baseline.sql").read_text())
+    conn.executescript(
+        """
+        INSERT INTO setting (key, value) VALUES ('units', 'imperial');
+        INSERT INTO import_source (id, sha256, filename, importer) VALUES (1, 'h', 'f.db', 'x');
+        INSERT INTO trip (id, name) VALUES (1, 'Bonaire');
+        INSERT INTO site (id, name, lat, lon, wishlist, notes) VALUES (1, 'Salt Pier', 12.08, -68.28, 1, 'n');
+        INSERT INTO dive (id, fingerprint, start_local, site_id, trip_id, import_source_id, title)
+            VALUES (1, 'x:1', '2025-06-01T10:00', 1, 1, 1, 'First'),
+                   (2, 'x:2', '2025-06-01T14:00', 1, 1, 1, 'Second');
+        INSERT INTO course (id, name) VALUES (1, 'AOW');
+        INSERT INTO course_dive (dive_id, course_id) VALUES (1, 1);
+        INSERT INTO combination (id) VALUES (1);
+        INSERT INTO combination_dive (dive_id, combination_id) VALUES (1, 1), (2, 1);
+        INSERT INTO sample (dive_id, t_s, depth_m) VALUES (1, 0, 0.0), (1, 10, 5.0);
+        INSERT INTO raw_log (dive_id, format, data) VALUES (1, 'x', X'00');
+        INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (1, 27.5);
+        INSERT INTO photo (id, dive_id, path) VALUES (1, 1, 'p.jpg');
+        PRAGMA user_version = 0;
+        """
+    )
+    conn.commit()
+    return conn
+
+
+# Every table holding a person's rows (ADR 0055), listed here rather than taken from the
+# migration, so a table the migration forgot fails this test.
+PERSONAL = (
+    "setting",
+    "import_source",
+    "trip",
+    "dive",
+    "course",
+    "course_dive",
+    "combination",
+    "combination_dive",
+    "sample",
+    "raw_log",
+    "conditions_snapshot",
+    "photo",
+)
 
 
 def test_migrations_are_numbered_one_by_one_from_one():
@@ -172,7 +219,7 @@ def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(tmp_path, monkeypa
     _extra(
         monkeypatch,
         lambda c: c.execute(
-            "INSERT INTO dive (fingerprint, start_local, trip_id) VALUES ('x:2', '2025-06-02', 999)"
+            "INSERT INTO dive (user_id, fingerprint, start_local) VALUES (999, 'x:2', '2025-06-02')"
         ),
     )
     with pytest.raises(MigrationError, match="foreign key"):
@@ -220,3 +267,28 @@ def test_execute_script_runs_each_statement_and_refuses_an_unfinished_one():
     assert conn.execute("SELECT x FROM t").fetchall() == [(1,)]
     with pytest.raises(ValueError, match="unfinished"):
         migrations.execute_script(conn, "INSERT INTO t VALUES (2)")
+
+
+def test_an_existing_log_becomes_account_1_an_admin(tmp_path):
+    """Migration 2 (ADR 0055): every personal row goes to account 1, nothing is lost."""
+    path = tmp_path / "old.sqlite3"
+    conn = full_legacy_log(path)
+    before = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in PERSONAL}
+    init_db(conn, backup=Backups(path))
+    account = conn.execute("SELECT id, name, is_admin, disabled_at FROM user").fetchall()
+    assert [tuple(r) for r in account] == [(1, "Owner", 1, None)]
+    for table in PERSONAL:
+        owners = conn.execute(f"SELECT DISTINCT user_id FROM {table}").fetchall()
+        assert [r[0] for r in owners] == [1], table
+        assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == before[table], table
+    dive = conn.execute("SELECT title, trip_id, site_id FROM dive WHERE id = 1").fetchone()
+    assert tuple(dive) == ("First", 1, 1)
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_a_fully_used_log_migrates_to_exactly_the_schema_of_a_new_database(tmp_path):
+    old = full_legacy_log(tmp_path / "old.sqlite3")
+    init_db(old, backup=Backups(tmp_path / "old.sqlite3"))
+    new = connect(str(tmp_path / "new.sqlite3"))
+    init_db(new)
+    assert signature(old) == signature(new)

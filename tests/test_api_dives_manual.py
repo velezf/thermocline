@@ -58,7 +58,7 @@ def test_create_a_minimal_dive(client):
 
 def test_create_with_every_optional_field(client, conn, make_site):
     site = make_site(name="Blue Heron Bridge")
-    trip = conn.execute("INSERT INTO trip (name) VALUES ('Florida 2019')").lastrowid
+    trip = conn.execute("INSERT INTO trip (user_id, name) VALUES (1, 'Florida 2019')").lastrowid
     conn.commit()
     body = create(
         client,
@@ -287,7 +287,8 @@ def test_changing_the_start_drops_the_conditions_snapshot(client, conn, make_sit
 
     def snapshot():
         conn.execute(
-            "INSERT OR REPLACE INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 28)", (dive,)
+            "INSERT OR REPLACE INTO conditions_snapshot (dive_id, user_id, sst_c) VALUES (?, 1, 28)",
+            (dive,),
         )
         conn.commit()
 
@@ -308,7 +309,9 @@ def test_changing_the_start_drops_the_conditions_snapshot(client, conn, make_sit
 
 def test_a_refused_start_change_keeps_the_snapshot(client, conn, make_site):
     dive = create(client, site_id=make_site())["id"]
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 28)", (dive,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 28)", (dive,)
+    )
     conn.commit()
     r = client.patch(f"/api/dives/{dive}", json={"start_local": "2019-07-05T09:00", "rating": 9})
     assert r.status_code == 400
@@ -328,17 +331,24 @@ def test_batch_edit_still_refuses_core_fields(client):
 
 def test_delete_a_manual_dive_and_what_hangs_on_it(client, conn, make_site):
     site = make_site()
-    trip = conn.execute("INSERT INTO trip (name) VALUES ('Keys')").lastrowid
-    course = conn.execute("INSERT INTO course (name) VALUES ('Advanced Open Water')").lastrowid
+    trip = conn.execute("INSERT INTO trip (user_id, name) VALUES (1, 'Keys')").lastrowid
+    course = conn.execute(
+        "INSERT INTO course (user_id, name) VALUES (1, 'Advanced Open Water')"
+    ).lastrowid
     conn.commit()
     dive = create(client, site_id=site, trip_id=trip)["id"]
     keep = create(client, site_id=site, trip_id=trip)["id"]
-    conn.execute("INSERT INTO course_dive (dive_id, course_id) VALUES (?, ?)", (dive, course))
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 28)", (dive,))
     conn.execute(
-        "INSERT INTO sample (dive_id, t_s, depth_m) VALUES (?, 0, 0), (?, 60, 5)", (dive, dive)
+        "INSERT INTO course_dive (user_id, dive_id, course_id) VALUES (1, ?, ?)", (dive, course)
     )
-    conn.execute("INSERT INTO photo (dive_id, path) VALUES (?, 'a.jpg')", (dive,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 28)", (dive,)
+    )
+    conn.execute(
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m) VALUES (1, ?, 0, 0), (1, ?, 60, 5)",
+        (dive, dive),
+    )
+    conn.execute("INSERT INTO photo (user_id, dive_id, path) VALUES (1, ?, 'a.jpg')", (dive,))
     conn.commit()
 
     r = client.delete(f"/api/dives/{dive}")
@@ -385,8 +395,8 @@ def test_delete_is_refused_while_a_row_without_cascade_refers_to_the_dive(client
 def test_reimport_never_touches_manual_dives(client, conn):
     manual = create(client, buddy="Sam", journal="Paper log, page 3", dive_number=26)
     row = dict(conn.execute("SELECT * FROM dive WHERE id = ?", (manual["id"],)).fetchone())
-    first = import_shearwater_cloud(conn, FIXTURE, load_libdc=loader)
-    again = import_shearwater_cloud(conn, FIXTURE, load_libdc=loader)
+    first = import_shearwater_cloud(conn, FIXTURE, owner=1, load_libdc=loader)
+    again = import_shearwater_cloud(conn, FIXTURE, owner=1, load_libdc=loader)
     assert (first.added, again.added) == (2, 0)
     assert dict(conn.execute("SELECT * FROM dive WHERE id = ?", (manual["id"],)).fetchone()) == row
     assert dive_count(conn) == 3

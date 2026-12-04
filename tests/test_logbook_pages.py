@@ -25,14 +25,14 @@ def json_script(body, element_id):
 
 def add_samples(conn, dive_id, rows):
     conn.executemany(
-        "INSERT INTO sample (dive_id, t_s, depth_m, temp_c, ndl_s, deco_stop_m) VALUES (?,?,?,?,?,?)",
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m, temp_c, ndl_s, deco_stop_m) VALUES (1, ?,?,?,?,?,?)",
         [(dive_id, *r) for r in rows],
     )
     conn.commit()
 
 
 def add_conditions(conn, dive_id, **kw):
-    cols = {"dive_id": dive_id, **kw}
+    cols = {"dive_id": dive_id, "user_id": 1, **kw}
     conn.execute(
         f"INSERT INTO conditions_snapshot ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
         tuple(cols.values()),

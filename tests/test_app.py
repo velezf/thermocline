@@ -28,17 +28,31 @@ def test_schema_creates_every_table(conn):
     assert expected <= names
 
 
-def test_init_db_adds_course_tables_to_an_existing_database(app, conn, make_dive):
+def _log_from_before_migrations(path):
+    """A real log from before migrations: the baseline schema at version 0 (ADR 0055)."""
+    from importlib import resources
+
+    from thermocline import migrations
+    from thermocline.db import connect
+
+    conn = connect(str(path))
+    conn.executescript(resources.files(migrations).joinpath("0001_baseline.sql").read_text())
+    return conn
+
+
+def test_init_db_adds_course_tables_to_an_existing_database(tmp_path):
     """A log made before courses existed gains them at startup, keeping its dives."""
     from thermocline.db import init_db
 
-    dive = make_dive()
-    # A log from before migrations is version 0 (ADR 0055); migration 1 brings it up to date.
-    conn.executescript("DROP TABLE course_dive; DROP TABLE course; PRAGMA user_version = 0;")
+    conn = _log_from_before_migrations(tmp_path / "old.sqlite3")
+    conn.executescript(
+        "DROP TABLE course_dive; DROP TABLE course;"
+        "INSERT INTO dive (id, fingerprint, start_local) VALUES (7, 'x:7', '2025-06-01T10:00');"
+    )
     init_db(conn, backup=lambda label: None)
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"course", "course_dive"} <= names
-    assert conn.execute("SELECT id FROM dive").fetchone()[0] == dive
+    assert conn.execute("SELECT id FROM dive").fetchone()[0] == 7
 
 
 def test_init_db_is_idempotent(runner):
@@ -94,16 +108,17 @@ def test_instance_folder_is_at_the_repo_root(app):
     assert app.instance_path == str(REPO_ROOT / "instance")
 
 
-def test_init_db_adds_a_column_schema_sql_declares_to_an_existing_database(app, conn, make_dive):
+def test_init_db_adds_a_column_schema_sql_declares_to_an_existing_database(tmp_path):
     """A log made before dive titles existed gains the column at startup; rows keep their data."""
     from thermocline.db import init_db
 
-    dive = make_dive(buddy="Sam")
-    conn.execute("ALTER TABLE dive DROP COLUMN title")
-    conn.execute("PRAGMA user_version = 0")  # a log from before migrations (ADR 0055)
-    conn.commit()
+    conn = _log_from_before_migrations(tmp_path / "old.sqlite3")
+    conn.executescript(
+        "ALTER TABLE dive DROP COLUMN title;"
+        "INSERT INTO dive (id, fingerprint, start_local, buddy) VALUES (7, 'x:7', '2025-06-01', 'Sam');"
+    )
     init_db(conn, backup=lambda label: None)
-    row = conn.execute("SELECT title, buddy FROM dive WHERE id = ?", (dive,)).fetchone()
+    row = conn.execute("SELECT title, buddy FROM dive WHERE id = 7").fetchone()
     assert tuple(row) == ("", "Sam")
 
 

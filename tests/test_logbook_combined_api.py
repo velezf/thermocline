@@ -144,15 +144,19 @@ def test_read_unknown_is_404(client):
 def test_combining_and_splitting_never_touch_the_parts(client, conn, split):
     first, second = split
     conn.executemany(
-        "INSERT INTO sample (dive_id, t_s, depth_m) VALUES (?, ?, ?)",
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m) VALUES (1, ?, ?, ?)",
         [(first, 0, 0.0), (first, 10, 5.0), (second, 0, 0.0), (second, 10, 3.0)],
     )
     conn.executemany(
-        "INSERT INTO raw_log (dive_id, format, data) VALUES (?, 'shearwater-sw-pnf', ?)",
+        "INSERT INTO raw_log (user_id, dive_id, format, data) VALUES (1, ?, 'shearwater-sw-pnf', ?)",
         [(first, b"\x01\x02"), (second, b"\x03\x04")],
     )
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.1)", (first,))
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.3)", (second,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 27.1)", (first,)
+    )
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 27.3)", (second,)
+    )
     conn.commit()
 
     def snapshot():

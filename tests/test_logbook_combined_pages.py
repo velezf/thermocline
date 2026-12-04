@@ -90,7 +90,7 @@ def log(make_site, make_dive):
 
 def add_samples(conn, dive_id, depths):
     conn.executemany(
-        "INSERT INTO sample (dive_id, t_s, depth_m) VALUES (?, ?, ?)",
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m) VALUES (1, ?, ?, ?)",
         [(dive_id, i * STEP_S, d) for i, d in enumerate(depths)],
     )
     conn.commit()
@@ -460,7 +460,8 @@ def test_combined_view_conditions_note_says_whether_the_first_log_has_one(client
     )
     assert note and "None is captured" in note.group(1)
     conn.execute(
-        "INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.1)", (log["first"],)
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 27.1)",
+        (log["first"],),
     )
     conn.commit()
     note = re.search(

@@ -252,7 +252,9 @@ def test_capture_missing_fills_only_dives_with_a_site_and_no_snapshot(
     todo = make_dive(site_id=site, start_local="2025-06-15T09:00:00")
     done = make_dive(site_id=site, start_local="2025-06-16T09:00:00")
     make_dive(start_local="2025-06-17T09:00:00")  # no site
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 20.0)", (done,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 20.0)", (done,)
+    )
     conn.commit()
 
     result = runner.invoke(args=["capture-conditions", "--missing"])

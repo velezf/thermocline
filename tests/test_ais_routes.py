@@ -3,6 +3,7 @@ import math
 from pathlib import Path
 
 import pytest
+from conftest import signed_in
 
 from thermocline import create_app
 
@@ -16,13 +17,15 @@ def load(name):
 
 @pytest.fixture
 def keyed_app(tmp_path):
-    return create_app(
-        {
-            "TESTING": True,
-            "DATABASE": str(tmp_path / "test.sqlite3"),
-            "NETWORK_ENABLED": True,
-            "AISSTREAM_API_KEY": "secret-test-key",
-        }
+    return signed_in(
+        create_app(
+            {
+                "TESTING": True,
+                "DATABASE": str(tmp_path / "test.sqlite3"),
+                "NETWORK_ENABLED": True,
+                "AISSTREAM_API_KEY": "secret-test-key",
+            }
+        )
     )
 
 

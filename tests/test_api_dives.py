@@ -105,7 +105,7 @@ def test_get_dive_missing_404(client):
 def test_samples_in_time_order(client, conn, make_dive):
     d = make_dive()
     conn.executemany(
-        "INSERT INTO sample (dive_id, t_s, depth_m, temp_c, ndl_s) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m, temp_c, ndl_s) VALUES (1, ?, ?, ?, ?, ?)",
         [(d, 20, 5.0, 27.0, 999), (d, 0, 0.0, 28.0, None), (d, 10, 2.5, 27.5, None)],
     )
     conn.commit()
@@ -135,7 +135,7 @@ def test_samples_empty_and_missing(client, make_dive):
 
 def test_patch_updates_fields_and_updated_at(client, conn, make_dive):
     d = make_dive(updated_at="2000-01-01T00:00:00Z")
-    trip = conn.execute("INSERT INTO trip (name) VALUES ('Keys')").lastrowid
+    trip = conn.execute("INSERT INTO trip (user_id, name) VALUES (1, 'Keys')").lastrowid
     conn.commit()
     r = client.patch(
         f"/api/dives/{d}",
