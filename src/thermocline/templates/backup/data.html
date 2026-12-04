@@ -25,16 +25,15 @@
   <article class="sheet ledger data-sheet">
     <header class="ledger-head">
       <h1>Your data</h1>
-      <p class="data-total">{{ count(totals.dives, 'dive') }} · {{ count(totals.sites, 'site') }} · {{ count(totals.trips, 'trip') }} · {{ count(totals.courses, 'course') }} · {{ db_size }}</p>
+      <p class="data-total">{{ count(totals.dives, 'dive') }} · {{ count(totals.sites, 'site') }} · {{ count(totals.trips, 'trip') }} · {{ count(totals.courses, 'course') }}{% if operator %} · {{ operator.db_size }}{% endif %}</p>
     </header>
 
     <section class="data-section" aria-labelledby="download-h">
-      <h2 id="download-h">Download a backup</h2>
-      <p>Everything you've logged is in one SQLite file: dives and their profiles, sites and areas,
-        trips, courses, tags, titles and journals. Download a checked copy and keep it somewhere
-        other than this computer, such as iCloud Drive, a USB stick or another machine.</p>
-      <p><a class="btn" href="/data/thermocline.sqlite3">Download backup (.sqlite3)</a></p>
-      <p class="data-note">To restore one, stop Thermocline and copy the file over <code>{{ database }}</code>.</p>
+      <h2 id="download-h">Download your data</h2>
+      <p>Everything you've logged, in one SQLite file: your dives and their profiles, the sites
+        they're at, your trips, courses, tags, titles and journals. Download a checked copy and keep
+        it somewhere safe, such as iCloud Drive, a USB stick or another machine.</p>
+      <p><a class="btn" href="/data/thermocline.sqlite3">Download your data (.sqlite3)</a></p>
     </section>
 
     <section class="data-section" aria-labelledby="subsurface-h">
@@ -44,16 +43,18 @@
       <p><a class="btn btn-quiet" href="/export/subsurface.ssrf">Export for Subsurface (.ssrf)</a></p>
     </section>
 
+    {% if operator %}
     <section class="data-section" aria-labelledby="local-h">
-      <h2 id="local-h">Backups on this computer</h2>
-      <p>Thermocline makes one a day while you use it and one before every import, and keeps the
-        newest {{ keep }} in <code>{{ backup_dir }}</code>. They guard against mistakes, not against
-        losing this computer.</p>
-      {% if backups %}
+      <h2 id="local-h">Backups of the whole database</h2>
+      <p>Thermocline makes one a day while it is used and one before every import, and keeps the
+        newest {{ operator.keep }} in <code>{{ operator.backup_dir }}</code>. They guard against
+        mistakes, not against losing this computer. Only admins see this.</p>
+      <p class="data-note">To restore one, stop Thermocline and copy it over <code>{{ operator.database }}</code>.</p>
+      {% if operator.backups %}
       <table class="ledger-table backups-table">
         <thead><tr><th>Taken</th><th>Why</th><th class="num">Size</th></tr></thead>
         <tbody>
-          {% for b in backups %}
+          {% for b in operator.backups %}
           <tr class="backup-row"><td>{{ b.when }}</td><td>{{ b.kind }}</td><td class="num">{{ b.size }}</td></tr>
           {% endfor %}
         </tbody>
@@ -62,6 +63,7 @@
       <p class="empty-note">No backups yet. Run <code>flask backup</code> to make one now.</p>
       {% endif %}
     </section>
+    {% endif %}
   </article>
 </div>
 {% endblock %}

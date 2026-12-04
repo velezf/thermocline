@@ -3,29 +3,62 @@
 -- metres/second. Times are ISO 8601 strings. Dive start times are the computer's local
 -- wall-clock time (Shearwater logs carry no time zone); the column is named for that.
 -- Display units are a user setting (table `setting`), converted only at the edges.
+--
+-- Owners (ADR 0055): every row a person owns carries `user_id`, and so do its child rows.
+-- Each personal parent table has UNIQUE (user_id, id), and children reference
+-- (user_id, <parent>_id), so the database refuses a link across owners even when a query
+-- forgets to check. Changes to an existing database are migrations (src/thermocline/migrations/).
+
+-- Accounts. Sign-in is the auth package (ADR 0056; until passkeys, ADR 0058).
+CREATE TABLE IF NOT EXISTS user (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,             -- the account's own name for itself
+    is_admin    INTEGER NOT NULL DEFAULT 0,
+    disabled_at TEXT,                      -- set by an admin; a disabled account cannot sign in
+    created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
 
 CREATE TABLE IF NOT EXISTS setting (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
+    user_id INTEGER NOT NULL REFERENCES user(id),
+    key     TEXT NOT NULL,
+    value   TEXT NOT NULL,
+    PRIMARY KEY (user_id, key)
 );
 
 -- One row per file imported (a Shearwater Cloud .db export, a Subsurface XML, ...).
 CREATE TABLE IF NOT EXISTS import_source (
     id          INTEGER PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES user(id),
     sha256      TEXT NOT NULL,
     filename    TEXT NOT NULL,
     importer    TEXT NOT NULL,             -- 'shearwater-cloud-db', 'subsurface-xml', ...
     imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     dives_added INTEGER NOT NULL DEFAULT 0,
-    dives_seen  INTEGER NOT NULL DEFAULT 0
+    dives_seen  INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (user_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS trip (
     id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES user(id),
     name       TEXT NOT NULL,
     journal    TEXT NOT NULL DEFAULT '',   -- Markdown
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (user_id, id)
 );
+-- A trip's dives stay when it goes. (ON DELETE SET NULL on a two-column key would null the
+-- dive's owner too, so a trigger clears just trip_id.)
+CREATE TRIGGER IF NOT EXISTS trip_delete_keeps_dives
+BEFORE DELETE ON trip
+BEGIN
+    UPDATE dive SET trip_id = NULL WHERE user_id = OLD.user_id AND trip_id = OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS import_source_delete_keeps_dives
+BEFORE DELETE ON import_source
+BEGIN
+    UPDATE dive SET import_source_id = NULL
+    WHERE user_id = OLD.user_id AND import_source_id = OLD.id;
+END;
 
 -- A place: somewhere dived, or somewhere on the wishlist (or both).
 CREATE TABLE IF NOT EXISTS site (
@@ -47,8 +80,10 @@ CREATE TABLE IF NOT EXISTS site (
 
 CREATE TABLE IF NOT EXISTS dive (
     id               INTEGER PRIMARY KEY,
-    -- Stable identity across re-imports: '<serial>:<libdivecomputer fingerprint hex>'.
-    fingerprint      TEXT NOT NULL UNIQUE,
+    user_id          INTEGER NOT NULL REFERENCES user(id),
+    -- Stable identity across re-imports: '<serial>:<libdivecomputer fingerprint hex>', unique
+    -- within one person's log (UNIQUE below), so a re-import adds nothing (ADR 0005).
+    fingerprint      TEXT NOT NULL,
     computer_vendor  TEXT,
     computer_model   TEXT,
     computer_serial  TEXT,
@@ -63,7 +98,7 @@ CREATE TABLE IF NOT EXISTS dive (
     dive_mode        TEXT,                  -- oc | ccr | gauge | freedive ...
     gases_json       TEXT NOT NULL DEFAULT '[]',  -- [{"o2": 0.32, "he": 0.0}]
     site_id          INTEGER REFERENCES site(id) ON DELETE SET NULL,
-    trip_id          INTEGER REFERENCES trip(id) ON DELETE SET NULL,
+    trip_id          INTEGER,               -- the owner's trip (key below)
     -- Free text the source carried, used to suggest a site (never authoritative).
     source_location  TEXT,
     source_site      TEXT,
@@ -81,11 +116,15 @@ CREATE TABLE IF NOT EXISTS dive (
     entry            TEXT NOT NULL DEFAULT '',   -- boat | shore | ...
     tags             TEXT NOT NULL DEFAULT '',   -- comma-separated
     journal          TEXT NOT NULL DEFAULT '',   -- Markdown
-    import_source_id INTEGER REFERENCES import_source(id) ON DELETE SET NULL,
+    import_source_id INTEGER,               -- the owner's import (key below)
     created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (user_id, id),
+    UNIQUE (user_id, fingerprint),
+    FOREIGN KEY (user_id, trip_id) REFERENCES trip(user_id, id),
+    FOREIGN KEY (user_id, import_source_id) REFERENCES import_source(user_id, id)
 );
-CREATE INDEX IF NOT EXISTS dive_start ON dive(start_local);
+CREATE INDEX IF NOT EXISTS dive_start ON dive(user_id, start_local);
 CREATE INDEX IF NOT EXISTS dive_site ON dive(site_id);
 
 -- A class or course (e.g. PADI Advanced Open Water Diver). It groups training dives and
@@ -93,19 +132,24 @@ CREATE INDEX IF NOT EXISTS dive_site ON dive(site_id);
 -- course can sit inside a trip (ADR 0030).
 CREATE TABLE IF NOT EXISTS course (
     id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES user(id),
     name       TEXT NOT NULL,
     agency     TEXT NOT NULL DEFAULT '',   -- PADI | SSI | NAUI | ...
     instructor TEXT NOT NULL DEFAULT '',
     journal    TEXT NOT NULL DEFAULT '',   -- Markdown
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (user_id, id)
 );
 
 -- Course membership: a dive is in at most one course (dive_id is the key).
 CREATE TABLE IF NOT EXISTS course_dive (
-    dive_id   INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
-    course_id INTEGER NOT NULL REFERENCES course(id) ON DELETE CASCADE
+    dive_id   INTEGER PRIMARY KEY,
+    user_id   INTEGER NOT NULL REFERENCES user(id),
+    course_id INTEGER NOT NULL,
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id, course_id) REFERENCES course(user_id, id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(course_id);
+CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(user_id, course_id);
 
 -- A combined dive: two or more logs of one dive (split by a brief surfacing, or the same dive
 -- on two computers) shown as one row on the logbook list. A grouping only: each part keeps its
@@ -113,16 +157,22 @@ CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(course_id);
 -- (ADR 0051).
 CREATE TABLE IF NOT EXISTS combination (
     id         INTEGER PRIMARY KEY,
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+    user_id    INTEGER NOT NULL REFERENCES user(id),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    UNIQUE (user_id, id)
 );
 
 -- Combination parts: a dive is in at most one combination (dive_id is the key). A combination
 -- left with fewer than two parts (a part's dive deleted) is removed by the trigger.
 CREATE TABLE IF NOT EXISTS combination_dive (
-    dive_id        INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
-    combination_id INTEGER NOT NULL REFERENCES combination(id) ON DELETE CASCADE
+    dive_id        INTEGER PRIMARY KEY,
+    user_id        INTEGER NOT NULL REFERENCES user(id),
+    combination_id INTEGER NOT NULL,
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id, combination_id) REFERENCES combination(user_id, id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS combination_dive_combination ON combination_dive(combination_id);
+CREATE INDEX IF NOT EXISTS combination_dive_combination
+    ON combination_dive(user_id, combination_id);
 CREATE TRIGGER IF NOT EXISTS combination_needs_two_parts
 AFTER DELETE ON combination_dive
 WHEN (SELECT count(*) FROM combination_dive WHERE combination_id = OLD.combination_id) < 2
@@ -132,7 +182,8 @@ END;
 
 -- Profile samples, one row per sample time.
 CREATE TABLE IF NOT EXISTS sample (
-    dive_id      INTEGER NOT NULL REFERENCES dive(id) ON DELETE CASCADE,
+    dive_id      INTEGER NOT NULL,
+    user_id      INTEGER NOT NULL REFERENCES user(id),
     t_s          INTEGER NOT NULL,
     depth_m      REAL,
     temp_c       REAL,
@@ -142,19 +193,23 @@ CREATE TABLE IF NOT EXISTS sample (
     ndl_s        INTEGER,       -- no-deco limit remaining, if reported
     deco_stop_m  REAL,          -- current deco stop depth, if in deco
     tts_s        INTEGER,
-    PRIMARY KEY (dive_id, t_s)
+    PRIMARY KEY (dive_id, t_s),
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
 -- The original bytes each dive was parsed from, so a better parser can re-run later.
 CREATE TABLE IF NOT EXISTS raw_log (
-    dive_id INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    dive_id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES user(id),
     format  TEXT NOT NULL,       -- 'shearwater-sw-pnf' (uncompressed computer log)
-    data    BLOB NOT NULL
+    data    BLOB NOT NULL,
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE
 );
 
 -- Ocean conditions captured once for a dive's place and time, then kept fixed.
 CREATE TABLE IF NOT EXISTS conditions_snapshot (
-    dive_id              INTEGER PRIMARY KEY REFERENCES dive(id) ON DELETE CASCADE,
+    dive_id              INTEGER PRIMARY KEY,
+    user_id              INTEGER NOT NULL REFERENCES user(id),
     captured_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     sst_c                REAL,
     current_speed_ms     REAL,
@@ -166,7 +221,8 @@ CREATE TABLE IF NOT EXISTS conditions_snapshot (
     moon_illumination    REAL,  -- 0..1
     dhw_c_weeks          REAL,  -- NOAA Coral Reef Watch degree heating weeks
     bleaching_alert      TEXT,  -- CRW alert label ('No Stress' .. 'Alert Level 5')
-    sources_json         TEXT NOT NULL DEFAULT '{}'  -- which dataset/date answered each value
+    sources_json         TEXT NOT NULL DEFAULT '{}', -- which dataset/date answered each value
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE
 );
 
 -- Points of interest pulled from open datasets (dive spots, wrecks, dive shops).
@@ -188,11 +244,14 @@ CREATE INDEX IF NOT EXISTS poi_latlon ON poi(lat, lon);
 
 CREATE TABLE IF NOT EXISTS photo (
     id       INTEGER PRIMARY KEY,
-    dive_id  INTEGER REFERENCES dive(id) ON DELETE CASCADE,
-    trip_id  INTEGER REFERENCES trip(id) ON DELETE CASCADE,
+    user_id  INTEGER NOT NULL REFERENCES user(id),
+    dive_id  INTEGER,
+    trip_id  INTEGER,
     path     TEXT NOT NULL,      -- relative to instance/photos/
     caption  TEXT NOT NULL DEFAULT '',
-    taken_at TEXT
+    taken_at TEXT,
+    FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id, trip_id) REFERENCES trip(user_id, id) ON DELETE CASCADE
 );
 
 -- Which way a site faces open water, for the dive outlook (ADR 0050): metres of sea along

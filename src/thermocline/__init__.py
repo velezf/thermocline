@@ -23,6 +23,8 @@ DEFAULT_PORT = 8787
 FAVICON_MAX_AGE_S = 7 * 24 * 3600
 
 FEATURES = (
+    # First: its sign-in check runs before every other feature's request hooks (ADR 0055).
+    "thermocline.auth",
     "thermocline.backup",
     "thermocline.importers.cli",
     "thermocline.api",

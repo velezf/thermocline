@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import jsonify, request
 
+from ..auth import current_owner
 from ..db import get_db
 from .blueprint import ApiError, bp, json_body, query_int, reject_unknown
 from .dives import get_dive_or_404
@@ -28,11 +29,11 @@ def suggest_view():
         """
         SELECT s.lat, s.lon
         FROM dive d JOIN site s ON s.id = d.site_id
-        WHERE ABS(julianday(d.start_local) - julianday(?)) <= ?
+        WHERE d.user_id = ? AND ABS(julianday(d.start_local) - julianday(?)) <= ?
         ORDER BY ABS(julianday(d.start_local) - julianday(?)), d.id
         LIMIT 1
         """,
-        (dive["start_local"], TRIP_WINDOW_DAYS, dive["start_local"]),
+        (current_owner(), dive["start_local"], TRIP_WINDOW_DAYS, dive["start_local"]),
     ).fetchone()
     if trip is not None:
         return jsonify(
@@ -42,8 +43,10 @@ def suggest_view():
         db.execute(
             """
         SELECT s.lat, s.lon FROM dive d JOIN site s ON s.id = d.site_id
+        WHERE d.user_id = ?
         ORDER BY d.start_local DESC, d.id DESC LIMIT 1
-        """
+        """,
+            (current_owner(),),
         ).fetchone()
         or db.execute(
             "SELECT lat, lon FROM site ORDER BY created_at DESC, id DESC LIMIT 1"
@@ -57,7 +60,13 @@ def suggest_view():
 
 
 def _units() -> str:
-    row = get_db().execute("SELECT value FROM setting WHERE key = 'units'").fetchone()
+    row = (
+        get_db()
+        .execute(
+            "SELECT value FROM setting WHERE user_id = ? AND key = 'units'", (current_owner(),)
+        )
+        .fetchone()
+    )
     return row["value"] if row is not None and row["value"] in UNITS else DEFAULT_UNITS
 
 
@@ -74,9 +83,9 @@ def put_settings():
         raise ApiError(f"units must be one of: {', '.join(UNITS)}")
     db = get_db()
     db.execute(
-        "INSERT INTO setting (key, value) VALUES ('units', ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        (body["units"],),
+        "INSERT INTO setting (user_id, key, value) VALUES (?, 'units', ?) "
+        "ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        (current_owner(), body["units"]),
     )
     db.commit()
     return jsonify({"units": _units()})

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import jsonify
 
+from ..auth import current_owner
 from ..db import get_db
 from .areas import AREA_NEAR_M, fill_place, place_for
 from .blueprint import (
@@ -103,10 +104,11 @@ def sites_geojson():
                -- the logs of one combined dive count once (ADR 0051)
                COUNT(DISTINCT COALESCE('c' || cd.combination_id, 'd' || d.id)) AS dive_count,
                MAX(d.start_local) AS last_dived
-        FROM site s LEFT JOIN dive d ON d.site_id = s.id
+        FROM site s LEFT JOIN dive d ON d.site_id = s.id AND d.user_id = ?
              LEFT JOIN combination_dive cd ON cd.dive_id = d.id
         GROUP BY s.id ORDER BY s.id
-        """
+        """,
+        (current_owner(),),
     )
     features = [
         {
@@ -191,10 +193,11 @@ def _drop_snapshots_of_moved(db, dive_ids: list[int], site_id: int) -> None:
     another site loses it (ADR 0021), so the sheet and ``capture-conditions --missing``
     offer a fresh capture."""
     marks = ", ".join("?" * len(dive_ids))
+    owner = current_owner()
     db.execute(
-        "DELETE FROM conditions_snapshot WHERE dive_id IN "
-        f"(SELECT id FROM dive WHERE id IN ({marks}) AND site_id IS NOT ?)",
-        (*dive_ids, site_id),
+        "DELETE FROM conditions_snapshot WHERE user_id = ? AND dive_id IN "
+        f"(SELECT id FROM dive WHERE user_id = ? AND id IN ({marks}) AND site_id IS NOT ?)",
+        (owner, owner, *dive_ids, site_id),
     )
 
 
@@ -227,8 +230,8 @@ def assign_site(dive_id: int):
         site_id = _insert_site(fill_place(values, values["lat"], values["lon"]))
     _drop_snapshots_of_moved(db, [dive_id], site_id)
     db.execute(
-        f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id = ?",
-        (site_id, dive_id),
+        f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id = ? AND user_id = ?",
+        (site_id, dive_id, current_owner()),
     )
     db.commit()
     return jsonify(dive_json(dive_id))
@@ -248,14 +251,20 @@ def bulk_assign_site():
         raise ApiError(f"site {site_id} does not exist")
     wanted = sorted(set(dive_ids))
     marks = ", ".join("?" * len(wanted))
-    found = {r[0] for r in db.execute(f"SELECT id FROM dive WHERE id IN ({marks})", wanted)}
+    found = {
+        r[0]
+        for r in db.execute(
+            f"SELECT id FROM dive WHERE user_id = ? AND id IN ({marks})", (current_owner(), *wanted)
+        )
+    }
     missing = [i for i in wanted if i not in found]
     if missing:
         raise ApiError(f"unknown dive id(s): {', '.join(map(str, missing))}")
     _drop_snapshots_of_moved(db, wanted, site_id)
     cur = db.execute(
-        f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} WHERE id IN ({marks})",
-        (site_id, *wanted),
+        f"UPDATE dive SET site_id = ?, updated_at = {UTC_NOW_SQL} "
+        f"WHERE user_id = ? AND id IN ({marks})",
+        (site_id, current_owner(), *wanted),
     )
     db.commit()
     return jsonify({"updated": cur.rowcount})

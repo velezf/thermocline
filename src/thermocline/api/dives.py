@@ -10,6 +10,7 @@ from datetime import datetime
 
 from flask import jsonify, url_for
 
+from ..auth import current_owner
 from ..db import get_db
 from ..libdc import DIVEMODES
 from .blueprint import (
@@ -28,6 +29,7 @@ SUMMARY_SQL = """
 SELECT d.id, d.dive_number, d.start_local, d.duration_s, d.max_depth_m, d.min_temp_c,
        d.site_id, s.name AS site_name, s.lat, s.lon
 FROM dive d LEFT JOIN site s ON s.id = d.site_id
+WHERE d.user_id = ?
 """
 
 SAMPLE_COLUMNS = (
@@ -81,7 +83,12 @@ def is_manual(dive) -> bool:
 
 
 def get_dive_or_404(dive_id: int):
-    row = get_db().execute("SELECT * FROM dive WHERE id = ?", (dive_id,)).fetchone()
+    """The signed-in account's dive, or 404 (someone else's answers the same as a missing one)."""
+    row = (
+        get_db()
+        .execute("SELECT * FROM dive WHERE id = ? AND user_id = ?", (dive_id, current_owner()))
+        .fetchone()
+    )
     if row is None:
         raise ApiError("dive not found", 404)
     return row
@@ -109,11 +116,13 @@ def dive_json(dive_id: int) -> dict:
 def list_dives():
     site_id = query_int("site_id")
     if site_id is None:
-        rows = get_db().execute(SUMMARY_SQL + " ORDER BY d.start_local DESC, d.id DESC")
+        rows = get_db().execute(
+            SUMMARY_SQL + " ORDER BY d.start_local DESC, d.id DESC", (current_owner(),)
+        )
     else:
         rows = get_db().execute(
-            SUMMARY_SQL + " WHERE d.site_id = ? ORDER BY d.start_local DESC, d.id DESC",
-            (site_id,),
+            SUMMARY_SQL + " AND d.site_id = ? ORDER BY d.start_local DESC, d.id DESC",
+            (current_owner(), site_id),
         )
     return jsonify([dict(r) for r in rows])
 
@@ -121,7 +130,8 @@ def list_dives():
 @bp.get("/dives/inbox")
 def inbox():
     rows = get_db().execute(
-        SUMMARY_SQL + " WHERE d.site_id IS NULL ORDER BY d.start_local ASC, d.id ASC"
+        SUMMARY_SQL + " AND d.site_id IS NULL ORDER BY d.start_local ASC, d.id ASC",
+        (current_owner(),),
     )
     return jsonify([dict(r) for r in rows])
 
@@ -135,8 +145,9 @@ def get_dive(dive_id: int):
 def get_samples(dive_id: int):
     get_dive_or_404(dive_id)
     rows = get_db().execute(
-        f"SELECT {', '.join(SAMPLE_COLUMNS)} FROM sample WHERE dive_id = ? ORDER BY t_s",
-        (dive_id,),
+        f"SELECT {', '.join(SAMPLE_COLUMNS)} FROM sample "
+        "WHERE dive_id = ? AND user_id = ? ORDER BY t_s",
+        (dive_id, current_owner()),
     )
     return jsonify([dict(r) for r in rows])
 
@@ -156,7 +167,16 @@ def _check_field(key: str, value) -> None:
         table = key.removesuffix("_id")
         if not is_int(value):
             raise ApiError(f"{key} must be an integer or null")
-        found = get_db().execute(f"SELECT 1 FROM {table} WHERE id = ?", (value,)).fetchone()
+        if table == "trip":  # the account's own trip; a shared site (until ADR 0055's privacy)
+            found = (
+                get_db()
+                .execute(
+                    "SELECT 1 FROM trip WHERE id = ? AND user_id = ?", (value, current_owner())
+                )
+                .fetchone()
+            )
+        else:
+            found = get_db().execute("SELECT 1 FROM site WHERE id = ?", (value,)).fetchone()
         if found is None:
             raise ApiError(f"{table} {value} does not exist")
 
@@ -249,7 +269,11 @@ def create_dive():
     missing = [key for key in REQUIRED if body.get(key) is None]
     if missing:
         raise ApiError(f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} required")
-    columns = {"fingerprint": f"{MANUAL_PREFIX}{uuid.uuid4()}", **_columns(body, CREATABLE)}
+    columns = {
+        "user_id": current_owner(),
+        "fingerprint": f"{MANUAL_PREFIX}{uuid.uuid4()}",
+        **_columns(body, CREATABLE),
+    }
     _check_ranges(columns)
     db = get_db()
     cur = db.execute(
@@ -298,7 +322,11 @@ def bulk_edit_dives():
     wanted = sorted(set(dive_ids))
     marks = ", ".join("?" * len(wanted))
     found = {
-        r[0]: r[1] for r in db.execute(f"SELECT id, tags FROM dive WHERE id IN ({marks})", wanted)
+        r[0]: r[1]
+        for r in db.execute(
+            f"SELECT id, tags FROM dive WHERE user_id = ? AND id IN ({marks})",
+            (current_owner(), *wanted),
+        )
     }
     missing = [i for i in wanted if i not in found]
     if missing:
@@ -310,8 +338,8 @@ def bulk_edit_dives():
         if values:
             db.execute(
                 f"UPDATE dive SET {', '.join(f'{k} = ?' for k in values)}, updated_at = {UTC_NOW_SQL} "
-                "WHERE id = ?",
-                (*values.values(), dive_id),
+                "WHERE id = ? AND user_id = ?",
+                (*values.values(), dive_id, current_owner()),
             )
     db.commit()
     return jsonify({"updated": len(wanted)})
@@ -335,12 +363,15 @@ def patch_dive(dive_id: int):
     db = get_db()
     assignments = ", ".join(f"{k} = ?" for k in fields)
     db.execute(
-        f"UPDATE dive SET {assignments}, updated_at = {UTC_NOW_SQL} WHERE id = ?",
-        (*fields.values(), dive_id),
+        f"UPDATE dive SET {assignments}, updated_at = {UTC_NOW_SQL} WHERE id = ? AND user_id = ?",
+        (*fields.values(), dive_id, current_owner()),
     )
     if fields.get("start_local", dive["start_local"]) != dive["start_local"]:
         # the snapshot described the old day and hour (ADR 0052, as ADR 0021 for a new place)
-        db.execute("DELETE FROM conditions_snapshot WHERE dive_id = ?", (dive_id,))
+        db.execute(
+            "DELETE FROM conditions_snapshot WHERE dive_id = ? AND user_id = ?",
+            (dive_id, current_owner()),
+        )
     db.commit()
     return jsonify(dive_json(dive_id))
 
@@ -361,7 +392,7 @@ def delete_dive(dive_id: int):
         )
     db = get_db()
     try:
-        db.execute("DELETE FROM dive WHERE id = ?", (dive_id,))
+        db.execute("DELETE FROM dive WHERE id = ? AND user_id = ?", (dive_id, current_owner()))
         db.commit()
     except sqlite3.IntegrityError as err:
         db.rollback()

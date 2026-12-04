@@ -181,20 +181,25 @@ def _dive(parent: ET.Element, d: sqlite3.Row, samples: list[sqlite3.Row]) -> Non
         _sample(dc, s)
 
 
-def build_ssrf(conn: sqlite3.Connection) -> tuple[bytes, int]:
-    """``(document, number of dives)`` for every site, trip and dive in ``conn``."""
+def build_ssrf(conn: sqlite3.Connection, owner: int) -> tuple[bytes, int]:
+    """``(document, number of dives)``: ``owner``'s dives and trips, and the sites they use."""
     conn.row_factory = sqlite3.Row
     root = ET.Element("divelog", program="thermocline", version="3")
     sites = ET.SubElement(root, "divesites")
-    for s in conn.execute("SELECT * FROM site ORDER BY id"):
+    for s in conn.execute(
+        "SELECT * FROM site WHERE id IN (SELECT site_id FROM dive WHERE user_id = ?) ORDER BY id",
+        (owner,),
+    ):
         _site(sites, s)
     dives_el = ET.SubElement(root, "dives")
     samples: dict[int, list] = {}
-    for s in conn.execute("SELECT * FROM sample ORDER BY dive_id, t_s"):
+    for s in conn.execute("SELECT * FROM sample WHERE user_id = ? ORDER BY dive_id, t_s", (owner,)):
         samples.setdefault(s["dive_id"], []).append(s)
-    trips = {t["id"]: t for t in conn.execute("SELECT * FROM trip")}
+    trips = {t["id"]: t for t in conn.execute("SELECT * FROM trip WHERE user_id = ?", (owner,))}
     trip_els: dict[int, ET.Element] = {}
-    dives = conn.execute("SELECT * FROM dive ORDER BY start_local, id").fetchall()
+    dives = conn.execute(
+        "SELECT * FROM dive WHERE user_id = ? ORDER BY start_local, id", (owner,)
+    ).fetchall()
     for d in dives:
         parent = dives_el
         trip = trips.get(d["trip_id"])

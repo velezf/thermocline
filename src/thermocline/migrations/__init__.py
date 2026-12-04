@@ -31,22 +31,26 @@ class Migration:
     up: Callable[[sqlite3.Connection], None]
 
 
-def execute_script(conn: sqlite3.Connection, sql: str) -> None:
-    """Run ``sql`` one statement at a time, inside the caller's transaction.
-
-    ``executescript`` would commit first; ``sqlite3.complete_statement`` finds where each
-    statement ends, including a trigger's ``BEGIN ... END;``.
+def split_statements(sql: str) -> list[str]:
+    """The statements in ``sql``, each whole (``sqlite3.complete_statement`` finds where each
+    ends, including a trigger's ``BEGIN ... END;``). Raises ``ValueError`` on an unfinished one.
     """
-    statement = ""
+    statements, statement = [], ""
     for line in sql.splitlines(keepends=True):
         statement += line
         if sqlite3.complete_statement(statement):
-            conn.execute(statement)
+            statements.append(statement)
             statement = ""
-    if statement.strip() and not all(
-        part.strip().startswith("--") or not part.strip() for part in statement.splitlines()
-    ):
+    if any(part.strip() and not part.strip().startswith("--") for part in statement.splitlines()):
         raise ValueError(f"unfinished SQL statement: {statement.strip()[:80]}")
+    return statements
+
+
+def execute_script(conn: sqlite3.Connection, sql: str) -> None:
+    """Run ``sql`` one statement at a time, inside the caller's transaction (``executescript``
+    would commit first)."""
+    for statement in split_statements(sql):
+        conn.execute(statement)
 
 
 def _discover() -> list[Migration]:

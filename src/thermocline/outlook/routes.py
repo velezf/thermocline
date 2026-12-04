@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify
 
+from ..auth import current_owner
 from ..db import get_db
 from . import service
 
@@ -18,7 +19,7 @@ def site_outlook(site_id: int):
         return jsonify({"error": "site not found"}), 404
     if not current_app.config["NETWORK_ENABLED"]:
         return jsonify({"error": "network disabled"}), 503
-    payload = service.outlook(current_app._get_current_object(), conn, site)
+    payload = service.outlook(current_app._get_current_object(), conn, site, current_owner())
     resp = jsonify(payload)
     resp.headers["Cache-Control"] = "private, max-age=600"
     return resp

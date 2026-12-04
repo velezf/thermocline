@@ -11,6 +11,7 @@ import sqlite3
 
 from flask import Blueprint, jsonify
 
+from ..auth import current_owner
 from ..db import get_db
 from .trips import ApiError, clean_dive_ids, clean_name, json_object
 
@@ -33,9 +34,10 @@ def dive_ids_for(db: sqlite3.Connection, course_id: int) -> list[int]:
     rows = db.execute(
         """
         SELECT dive.id FROM course_dive JOIN dive ON dive.id = course_dive.dive_id
-        WHERE course_dive.course_id = ? ORDER BY dive.start_local, dive.id
+        WHERE course_dive.course_id = ? AND course_dive.user_id = ?
+        ORDER BY dive.start_local, dive.id
         """,
-        (course_id,),
+        (course_id, current_owner()),
     )
     return [r["id"] for r in rows]
 
@@ -46,7 +48,9 @@ def course_dict(db: sqlite3.Connection, row) -> dict:
 
 
 def load_course(db: sqlite3.Connection, course_id: int) -> sqlite3.Row:
-    row = db.execute("SELECT * FROM course WHERE id = ?", (course_id,)).fetchone()
+    row = db.execute(
+        "SELECT * FROM course WHERE id = ? AND user_id = ?", (course_id, current_owner())
+    ).fetchone()
     if row is None:
         raise ApiError(404, "course not found")
     return row
@@ -60,15 +64,18 @@ def all_courses(db: sqlite3.Connection) -> list[sqlite3.Row]:
         FROM course
         LEFT JOIN course_dive ON course_dive.course_id = course.id
         LEFT JOIN dive ON dive.id = course_dive.dive_id
+        WHERE course.user_id = ?
         GROUP BY course.id
         ORDER BY COALESCE(MIN(dive.start_local), course.created_at) DESC, course.id DESC
-        """
+        """,
+        (current_owner(),),
     ).fetchall()
 
 
 def course_of_dives(db: sqlite3.Connection) -> dict[int, int]:
     """``{dive_id: course_id}`` for every dive in a course."""
-    return {r["dive_id"]: r["course_id"] for r in db.execute("SELECT * FROM course_dive")}
+    rows = db.execute("SELECT * FROM course_dive WHERE user_id = ?", (current_owner(),))
+    return {r["dive_id"]: r["course_id"] for r in rows}
 
 
 # ---------------------------------------------------------------- validation
@@ -89,11 +96,13 @@ def _clean(body: dict, db: sqlite3.Connection) -> dict:
 
 
 def _set_membership(db: sqlite3.Connection, course_id: int, ids: list[int]) -> None:
-    db.execute("DELETE FROM course_dive WHERE course_id = ?", (course_id,))
-    # dive_id is the key, so REPLACE moves a dive out of any other course
+    owner = current_owner()
+    db.execute("DELETE FROM course_dive WHERE course_id = ? AND user_id = ?", (course_id, owner))
+    # dive_id is the key, so REPLACE moves a dive out of any other course (of the same owner:
+    # the dive's ids were checked against the owner, and the keys refuse anyone else's)
     db.executemany(
-        "INSERT OR REPLACE INTO course_dive (dive_id, course_id) VALUES (?, ?)",
-        [(i, course_id) for i in ids],
+        "INSERT OR REPLACE INTO course_dive (dive_id, user_id, course_id) VALUES (?, ?, ?)",
+        [(i, owner, course_id) for i in ids],
     )
 
 
@@ -113,8 +122,8 @@ def create_course():
     if "name" not in data:
         raise ApiError(400, "name must be a non-empty string")
     cur = db.execute(
-        "INSERT INTO course (name, agency, instructor, journal) VALUES (?, ?, ?, ?)",
-        (data["name"], *(data.get(k, "") for k in TEXT)),
+        "INSERT INTO course (user_id, name, agency, instructor, journal) VALUES (?, ?, ?, ?, ?)",
+        (current_owner(), data["name"], *(data.get(k, "") for k in TEXT)),
     )
     _set_membership(db, cur.lastrowid, data.get("dive_ids", []))
     db.commit()
@@ -134,7 +143,10 @@ def patch_course(course_id: int):
     data = _clean(json_object(EDITABLE), db)
     for col in ("name", *TEXT):
         if col in data:
-            db.execute(f"UPDATE course SET {col} = ? WHERE id = ?", (data[col], course_id))
+            db.execute(
+                f"UPDATE course SET {col} = ? WHERE id = ? AND user_id = ?",
+                (data[col], course_id, current_owner()),
+            )
     if "dive_ids" in data:
         _set_membership(db, course_id, data["dive_ids"])
     db.commit()
@@ -146,7 +158,8 @@ def delete_course(course_id: int):
     db = get_db()
     load_course(db, course_id)
     # course_dive cascades; delete explicitly too so it holds without the pragma
-    db.execute("DELETE FROM course_dive WHERE course_id = ?", (course_id,))
-    db.execute("DELETE FROM course WHERE id = ?", (course_id,))
+    owner = current_owner()
+    db.execute("DELETE FROM course_dive WHERE course_id = ? AND user_id = ?", (course_id, owner))
+    db.execute("DELETE FROM course WHERE id = ? AND user_id = ?", (course_id, owner))
     db.commit()
     return "", 204
