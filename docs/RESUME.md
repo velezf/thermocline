@@ -19,9 +19,16 @@ Several dives can be moved to an existing site or edited together from the logbo
 be titled, tagged (with PADI's specialty dives offered) and grouped into trips and courses,
 which head their runs of dives on the logbook list. Sites group Country → Area → Site on
 `/sites`, where a selected site can be edited. The logbook's Data tab (`/data`) downloads a
-verified copy of the whole database to keep somewhere else.
-ADRs 0001–0057 are accepted; 0025 in part (index: `docs/adr/README.md`). ADRs 0054–0057
-(2026-12-03) plan hosting for invited friends; see "Hosting plan".
+verified copy of your own data to keep somewhere else.
+Accounts (stream 3, merged 2026-12-04, ADR 0055): every personal row has an owner (the log
+from before is account 1, an admin), every route needs a signed-in account and shows only its
+own rows (`tests/test_isolation.py` calls every route as another account), and sites are a
+shared catalog with private ones and per-person wishlist and notes. Until passkeys, the Mac
+signs in as `THERMOCLINE_LOCAL_ACCOUNT` (ADR 0058, in `.env`). The database is versioned
+(`PRAGMA user_version`, `src/thermocline/migrations/`); Frank's was migrated 0 → 3 on
+2026-12-04 after a backup.
+ADRs 0001–0057 are accepted; 0025 in part; 0058 proposed (index: `docs/adr/README.md`).
+ADRs 0054–0058 plan hosting for invited friends; see "Hosting plan".
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
 handshake timing out), with live spells Frank saw.
@@ -90,6 +97,7 @@ ADR 0043).
 | IAM policies paste as they are (`*` for the account, trust made by the console) | `fix/iam-paste-ready` | `infra/iam/`, `docs/aws-setup.md` |
 | One-time `ruff format` (45 files, formatting only) | `chore/ruff-format` | `src/`, `tests/` |
 | CI on GitHub Actions; the container image (gunicorn, libdivecomputer, an allowlist of what goes in) and its smoke test | `feat/ci` | `.github/workflows/`, `Dockerfile`, `gunicorn.conf.py`, `scripts/smoke-image.sh` |
+| Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 
 Per-stream design notes, assumptions and limitations: `.claude/agent-notes/<stream>.md`
 (the first eight streams; later ones are described in their ADRs and commits).
@@ -157,13 +165,13 @@ The app is going online for invited friends:
 - **Sign-in:** passkeys, by invitation only, working on PCs and phones (ADR 0056).
 - **Social:** buddies, and dives done together (ADR 0057).
 
-Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, stream 2 on 2026-12-04; the rest have not started.
+Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, streams 2 and 3 on 2026-12-04; the rest have not started.
 
 | # | Stream | What it delivers |
 |---|---|---|
 | 1 | `chore/ruff-format` | A one-time `ruff format`, so CI can enforce formatting (merged 2026-12-03) |
 | 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn (merged 2026-12-04; the image is built and checked, not yet pushed anywhere) |
-| 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) |
+| 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) (merged 2026-12-04; sign-in until passkeys is ADR 0058's local account) |
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) |
 | 5 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), parsed in a separate process |
 | 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054) |
@@ -190,6 +198,14 @@ Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
   - A real Garmin dive file for stream 5.
 
 ## Follow-ups (not started)
+
+- Before friends join (ADR 0055 left these for later):
+  - Live ships: one watch area for the whole app (the last map moved sets it); ADR 0055 makes
+    each person's area a filter on the one aisstream connection (ADR 0013 to be revised).
+  - Settings hold only units; ADR 0055 also moves the map's home view to the account.
+  - Suggesting an edit to a shared site, and an admin tool for merging duplicates.
+  - The map shows your sites; other people's shared sites are found through search and the
+    pickers, with no layer of their own yet.
 
 - Garmin `.fit` import: needed before Garmin-diving friends can test (ADR 0025). Frank has
   no dive `.fit` files yet, and is getting one (2026-12-03).
