@@ -67,7 +67,8 @@ def test_serve_leaves_a_running_server_alone_and_says_where_it_is():
     with listening(*LOOKS_LIKE_THE_SERVER) as (proc, port):
         out = run(SERVE, port)
         assert out.returncode == 0, out.stderr
-        assert "already running" in out.stdout and f"http://127.0.0.1:{port}/" in out.stdout
+        # localhost, not 127.0.0.1: passkeys are tied to a name (ADR 0056)
+        assert "already running" in out.stdout and f"http://localhost:{port}/" in out.stdout
         assert proc.poll() is None
 
 

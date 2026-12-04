@@ -26,4 +26,6 @@ a { color: var(--accent); }
 .topbar nav { display: flex; gap: 16px; }
 .topbar nav a { color: var(--muted); text-decoration: none; }
 .topbar nav a:hover { color: var(--foam); }
+.topbar .account { margin-left: auto; color: var(--muted); text-decoration: none; }
+.topbar .account:hover { color: var(--foam); }
 main { height: calc(100% - var(--topbar-h)); }

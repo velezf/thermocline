@@ -1,0 +1,26 @@
+/* The sign-in pages (templates/auth/): one card on the deep background. Colours: base.css :root. */
+.auth-page main { display: flex; justify-content: center; align-items: flex-start; overflow: auto; }
+.auth-card { margin: 8vh 16px 32px; max-width: 34rem; width: 100%; padding: 28px; background: var(--deep);
+  border: 1px solid #ffffff1a; border-radius: var(--radius); line-height: 1.5; }
+.auth-card h1 { margin: 0 0 10px; font-size: 1.5rem; }
+.auth-card h2 { margin: 22px 0 8px; font-size: 1.1rem; }
+.auth-card p { margin: 0 0 12px; }
+.auth-card label { display: block; margin: 0 0 12px; color: var(--muted); }
+.auth-card input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px;
+  border-radius: 6px; border: 1px solid #ffffff2a; background: var(--abyss); color: var(--foam); font: inherit; }
+.auth-card .btn { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--shallow); background: var(--mid);
+  color: var(--foam); font: inherit; cursor: pointer; }
+.auth-card .btn:disabled { opacity: .5; cursor: progress; }
+.auth-card .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--abyss); font-weight: 600; }
+.auth-card .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--abyss); }
+.auth-card .btn-quiet { background: none; border-color: #ffffff2a; padding: 4px 10px; }
+.auth-note { color: var(--muted); font-size: .9rem; }
+.auth-status { padding: 8px 10px; border-radius: 6px; background: var(--mid); }
+.auth-status[data-tone="error"] { background: color-mix(in srgb, var(--danger) 25%, var(--deep)); }
+.passkeys { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.passkeys th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; }
+.passkeys td { padding: 6px; border-top: 1px solid #ffffff14; vertical-align: middle; }
+.passkeys .passkey-name-input { display: inline-block; width: 11em; margin: 0 6px 0 0; padding: 4px 6px; }
+.badge { font-size: .75rem; padding: 1px 6px; border-radius: 999px; background: var(--shallow); }
+.add-row { display: flex; gap: 8px; align-items: center; }
+.add-row input { margin: 0; }

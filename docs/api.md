@@ -10,8 +10,9 @@ Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that 
 network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
 
 **Every route needs a signed-in account** (ADR 0055) except `GET /healthz`, `GET /favicon.ico`,
-`/static/` and the sign-in and link routes below. Without one: `401 {"error": "sign in first"}`
-under `/api/`, a short 401 page elsewhere, for unknown paths too. **A state-changing request
+`/static/` and the sign-in and link routes and pages below. Without one: `401 {"error": "sign in
+first"}` under `/api/`; a page request (GET) goes to `/signin?next=<path>` and back after signing
+in; any other request gets a short 401 page. Unknown paths answer the same way. **A state-changing request
 (POST, PUT, PATCH, DELETE) from another site is refused** with 403: `Sec-Fetch-Site` other than
 `same-origin`, or else an `Origin` whose host is not the request's (ADR 0056). Every route shows and changes only the signed-in account's
 own rows. Sites are a shared catalog: a shared site is everyone's to find and dive, a private
@@ -23,6 +24,9 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 
 | Route / command / setting | Shape |
 |---|---|
+| `GET /signin` | Public. "Sign in with a passkey", one button and no username (template `auth/signin.html`, `static/js/auth/pages.js`); on Windows Firefox it suggests Edge or Chrome. Afterwards it goes to `next` when that is a path on this site, else `/`. Signed in already → `/`. `Cache-Control: no-store`, as on every page here. |
+| `GET /invite` / `GET /recover` | Public. Open an invitation (your name, then "Create my passkey"; the page says the operator can read the database, ADR 0055) or a recovery link ("Add the passkey"). The token is read from after `#` in the browser and posted to `/api/auth/link/...`; then `/`. |
+| `GET /account` | Your account (template `auth/account.html`, linked by your name in the top bar): your passkeys with when each was added and last used, a "synced" mark, Rename, Remove (never the last), **Add a passkey**, and **Sign out**. |
 | `POST /api/auth/signin/options` | Public, rate-limited. → `{challenge_id, options}`: WebAuthn request options (PublicKeyCredentialRequestOptionsJSON) for a discoverable passkey, no `allowCredentials`, `userVerification: "required"`. The challenge is single-use and lasts `CHALLENGE_S` (300 s). |
 | `POST /api/auth/signin/verify` | Public, rate-limited. body `{challenge_id, credential}` (AuthenticationResponseJSON) → `{account: {id, name}}` and a new session cookie; `401 {"error"}` for anything that does not check out (unknown passkey, disabled account, wrong origin or RP ID, no user verification, used or expired challenge), each recorded as `signin_failed`. |
 | `POST /api/auth/link/options` | Public, rate-limited. body `{token, name}` (an invitation needs `name`, 1–60 characters; a recovery link names its account) → `{challenge_id, options, kind: "invite"|"recovery", name}`: WebAuthn creation options (PublicKeyCredentialCreationOptionsJSON), `residentKey` and `userVerification` required, a recovery excluding the account's passkeys. An unknown, used or expired link, or a recovery link for a disabled account, all answer `404 {"error"}` alike. |

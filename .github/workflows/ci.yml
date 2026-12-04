@@ -71,6 +71,7 @@ jobs:
           node-version: "26"
       - run: node --test tests/js/map-ui/*.test.mjs
       - run: node --test tests/js/logbook/*.test.js
+      - run: node --test tests/js/auth/*.test.mjs
 
   # ARM, like the instance. Built and checked here; pushing it to a registry comes with the
   # deploy workflow (feat/infra).

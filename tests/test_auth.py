@@ -32,8 +32,10 @@ def test_without_the_setting_nobody_is_signed_in(app, client):
     app.config["LOCAL_ACCOUNT"] = None
     r = client.get(PRIVATE_API)
     assert r.status_code == 401 and r.is_json and "error" in r.get_json()
-    page = client.get(PRIVATE_PAGE)
-    assert page.status_code == 401 and not page.is_json and b"sign in" in page.data.lower()
+    page = client.get(PRIVATE_PAGE)  # a page goes to sign-in and comes back (ADR 0056)
+    assert page.status_code == 302 and page.headers["Location"].startswith("/signin?next=")
+    form_post = client.post("/import")
+    assert form_post.status_code == 401 and not form_post.is_json
 
 
 @pytest.mark.parametrize("addr", ["10.0.0.5", "172.18.0.3", "192.168.1.20", "2001:db8::1"])
@@ -68,7 +70,8 @@ def test_the_public_allowlist_needs_nobody(app, client):
         "auth.link_options",
         "auth.link_verify",
     }
-    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"} | signing_in
+    pages = {"auth.signin_page", "auth.invite_page", "auth.recover_page"}
+    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"} | signing_in | pages
     assert client.get("/healthz").status_code == 200
     assert client.get("/favicon.ico").status_code == 200
     assert client.get("/static/icons/thermocline.svg").status_code == 200

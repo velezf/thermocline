@@ -15,7 +15,9 @@ case "${1:-}" in
     ;;
 esac
 PORT="${1:-$(default_port)}"
-URL="http://127.0.0.1:$PORT/"
+# localhost, not 127.0.0.1: passkeys are tied to a name (ADR 0056); the health check below
+# talks to the address Flask binds.
+URL="http://localhost:$PORT/"
 
 pid="$(listener "$PORT")"
 if [ -n "$pid" ]; then
