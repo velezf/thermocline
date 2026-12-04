@@ -12,8 +12,18 @@ def test_healthz(client):
 def test_schema_creates_every_table(conn):
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     expected = {
-        "setting", "import_source", "trip", "site", "dive", "sample",
-        "raw_log", "conditions_snapshot", "poi", "photo", "course", "course_dive",
+        "setting",
+        "import_source",
+        "trip",
+        "site",
+        "dive",
+        "sample",
+        "raw_log",
+        "conditions_snapshot",
+        "poi",
+        "photo",
+        "course",
+        "course_dive",
     }
     assert expected <= names
 

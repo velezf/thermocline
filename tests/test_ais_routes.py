@@ -202,7 +202,15 @@ def test_vessels_geojson_and_status_count(keyed, service):
     assert fc["type"] == "FeatureCollection"
     assert {f["properties"]["mmsi"] for f in fc["features"]} == {368207620, 367555010}
     props = fc["features"][0]["properties"]
-    assert set(props) == {"mmsi", "name", "sog_kn", "cog_deg", "heading_deg", "ship_type", "updated"}
+    assert set(props) == {
+        "mmsi",
+        "name",
+        "sog_kn",
+        "cog_deg",
+        "heading_deg",
+        "ship_type",
+        "updated",
+    }
     assert keyed.get("/api/ais/status").get_json()["vessels"] == 2
 
 

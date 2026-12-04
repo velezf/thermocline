@@ -23,10 +23,10 @@ BASE_URL = "https://encdirect.noaa.gov/arcgis/rest/services/encdirect"
 # (service, layer id, kind, category field). The approach band (1:50k-1:150k) is the
 # most detailed offshore; the coastal band (1:150k-1:600k) covers further out.
 LAYERS = (
-    ("enc_approach", 39, "wreck", "CATWRK"),       # Approach.Wreck_point
+    ("enc_approach", 39, "wreck", "CATWRK"),  # Approach.Wreck_point
     ("enc_approach", 36, "obstruction", "CATOBS"),  # Approach.Obstruction_point
-    ("enc_coastal", 33, "wreck", "CATWRK"),        # Coastal.Wreck_point
-    ("enc_coastal", 30, "obstruction", "CATOBS"),   # Coastal.Obstruction_point
+    ("enc_coastal", 33, "wreck", "CATWRK"),  # Coastal.Wreck_point
+    ("enc_coastal", 30, "obstruction", "CATOBS"),  # Coastal.Obstruction_point
 )
 PAGE_SIZE = 1000  # the services' maxRecordCount
 MAX_PAGES = 50
@@ -136,8 +136,9 @@ def merge_nearby(records: list[dict]) -> list[dict]:
     return kept
 
 
-def _fetch_layer(bbox: Bbox, session, service: str, layer: int, kind: str, field: str,
-                 page_size: int) -> list[dict]:
+def _fetch_layer(
+    bbox: Bbox, session, service: str, layer: int, kind: str, field: str, page_size: int
+) -> list[dict]:
     url = f"{BASE_URL}/{service}/MapServer/{layer}/query"
     records: list[dict] = []
     offset = 0

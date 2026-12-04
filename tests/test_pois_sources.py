@@ -105,8 +105,16 @@ def test_osm_parse_maps_kinds_names_depths_and_urls():
 
 @pytest.mark.parametrize(
     ("raw", "metres"),
-    [("30", 30.0), ("30 m", 30.0), ("18.5m", 18.5), ("100 ft", 30.48), ("60'", 18.288),
-     ("deep", None), ("", None), ("12;40", 12.0)],
+    [
+        ("30", 30.0),
+        ("30 m", 30.0),
+        ("18.5m", 18.5),
+        ("100 ft", 30.48),
+        ("60'", 18.288),
+        ("deep", None),
+        ("", None),
+        ("12;40", 12.0),
+    ],
 )
 def test_osm_depth_parsing(raw, metres):
     got = osm.parse_depth(raw)
@@ -185,9 +193,7 @@ def test_noaa_parse_named_wreck_fields():
     assert vigilant["depth_m"] is None
     assert vigilant["source"] == "noaa"
     # Truncated S-57 category text is expanded; INFORM and chart cell are kept.
-    assert "wreck showing any portion of hull or superstructure" in vigilant[
-        "description"
-    ].lower()
+    assert "wreck showing any portion of hull or superstructure" in vigilant["description"].lower()
     assert "58ft F/V" in vigilant["description"]
     assert "US3AK12M" in vigilant["description"]
     assert vigilant["source_ref"] == "wreck:59.16335,-151.56502"
@@ -206,14 +212,22 @@ def test_noaa_fetch_pages_all_layers_and_merges_duplicate_charting():
 
     # Paging: offsets 0, 3, 6 on each approach layer; one page on each coastal layer.
     offsets = sorted(
-        (urlsplit(u).path.split("/")[-4], urlsplit(u).path.split("/")[-2],
-         kw["params"]["resultOffset"])
+        (
+            urlsplit(u).path.split("/")[-4],
+            urlsplit(u).path.split("/")[-2],
+            kw["params"]["resultOffset"],
+        )
         for _, u, kw in session.calls
     )
     assert offsets == [
-        ("enc_approach", "36", 0), ("enc_approach", "36", 3), ("enc_approach", "36", 6),
-        ("enc_approach", "39", 0), ("enc_approach", "39", 3), ("enc_approach", "39", 6),
-        ("enc_coastal", "30", 0), ("enc_coastal", "33", 0),
+        ("enc_approach", "36", 0),
+        ("enc_approach", "36", 3),
+        ("enc_approach", "36", 6),
+        ("enc_approach", "39", 0),
+        ("enc_approach", "39", 3),
+        ("enc_approach", "39", 6),
+        ("enc_coastal", "30", 0),
+        ("enc_coastal", "33", 0),
     ]
     _, _, kw = session.calls[0]
     params = kw["params"]
@@ -235,9 +249,7 @@ def test_noaa_fetch_pages_all_layers_and_merges_duplicate_charting():
 
 
 def test_noaa_arcgis_error_body_is_a_source_error():
-    session = FakeSession(
-        noaa_router({("enc_approach", "39", "0"): "noaa_error_400.json"})
-    )
+    session = FakeSession(noaa_router({("enc_approach", "39", "0"): "noaa_error_400.json"}))
     with pytest.raises(SourceError, match="Invalid or missing input parameters"):
         noaa.fetch(KEY_LARGO, session, page_size=3)
 
@@ -297,7 +309,6 @@ def test_wikidata_timeout_is_a_source_error():
         wikidata.fetch(KEY_LARGO, session)
 
 
-
 # ---------------------------------------------------------------- TheDiveAPI (RapidAPI)
 # thediveapi_cayman.json is trimmed from a live response (2026-12-01, Grand Cayman bbox).
 
@@ -306,10 +317,17 @@ TEST_KEY = "test-key-not-real"
 
 
 def tda_site(i, lat=19.3, lon=-81.3):
-    return {"id": f"site-{i}", "name": f"Site {i}", "latitude": lat, "longitude": lon,
-            "region": "North America, Cayman Islands, Grand Cayman",
-            "location": "Grand Cayman, Cayman Islands", "ocean": "Caribbean Sea",
-            "description": "…", "description_updated_at": None}
+    return {
+        "id": f"site-{i}",
+        "name": f"Site {i}",
+        "latitude": lat,
+        "longitude": lon,
+        "region": "North America, Cayman Islands, Grand Cayman",
+        "location": "Grand Cayman, Cayman Islands",
+        "ocean": "Caribbean Sea",
+        "description": "…",
+        "description_updated_at": None,
+    }
 
 
 def test_thediveapi_parse_unescapes_names_and_keeps_the_place():
@@ -337,9 +355,16 @@ def test_thediveapi_fetch_asks_the_bbox_endpoint_with_the_rapidapi_headers():
     assert len(records) == 4
     assert len(session.calls) == 1  # under the 200 cap: one request
     method, url, kw = session.calls[0]
-    assert (method, url) == ("GET", "https://world-scuba-diving-sites-api.p.rapidapi.com/divesites/gps")
-    assert kw["params"] == {"southWestLat": 19.25, "southWestLng": -81.45,
-                            "northEastLat": 19.40, "northEastLng": -81.05}
+    assert (method, url) == (
+        "GET",
+        "https://world-scuba-diving-sites-api.p.rapidapi.com/divesites/gps",
+    )
+    assert kw["params"] == {
+        "southWestLat": 19.25,
+        "southWestLng": -81.45,
+        "northEastLat": 19.40,
+        "northEastLng": -81.05,
+    }
     assert kw["headers"]["X-RapidAPI-Key"] == TEST_KEY
     assert kw["headers"]["X-RapidAPI-Host"] == "world-scuba-diving-sites-api.p.rapidapi.com"
     assert kw["headers"]["User-Agent"] == USER_AGENT
@@ -353,8 +378,11 @@ def test_thediveapi_full_answer_is_split_into_quarters_within_a_request_budget()
         if p["northEastLat"] - p["southWestLat"] > 0.1:  # the whole box: a full, capped page
             return response(200, {"success": True, "data": [tda_site(i) for i in range(200)]})
         # each quarter: two sites of its own, plus one already seen (merged by id)
-        tag = f'{p["southWestLat"]:.3f},{p["southWestLng"]:.3f}'
-        return response(200, {"success": True, "data": [tda_site(f"{tag}-a"), tda_site(f"{tag}-b"), tda_site(0)]})
+        tag = f"{p['southWestLat']:.3f},{p['southWestLng']:.3f}"
+        return response(
+            200,
+            {"success": True, "data": [tda_site(f"{tag}-a"), tda_site(f"{tag}-b"), tda_site(0)]},
+        )
 
     session = FakeSession(route)
     records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
@@ -363,7 +391,11 @@ def test_thediveapi_full_answer_is_split_into_quarters_within_a_request_budget()
     assert len(records) == 200 + 8  # duplicates by id kept once
     quarters = [c[2]["params"] for c in session.calls[1:]]
     assert {(q["southWestLat"], q["southWestLng"]) for q in quarters} == {
-        (19.25, -81.45), (19.25, -81.25), (19.325, -81.45), (19.325, -81.25)}
+        (19.25, -81.45),
+        (19.25, -81.25),
+        (19.325, -81.45),
+        (19.325, -81.25),
+    }
     assert len(session.calls) <= thediveapi.MAX_REQUESTS
 
 
@@ -380,7 +412,13 @@ def test_thediveapi_needs_a_key_and_asks_nothing_without_one():
     "status, body, match",
     [
         (403, {"message": "You are not subscribed to this API."}, "403"),
-        (429, {"message": "You have exceeded the DAILY quota for Requests on your current plan, BASIC."}, "429"),
+        (
+            429,
+            {
+                "message": "You have exceeded the DAILY quota for Requests on your current plan, BASIC."
+            },
+            "429",
+        ),
         (200, {"success": False, "error": "Invalid query parameter."}, "Invalid query"),
         (200, {"success": True, "data": "nope"}, "unexpected"),
     ],
@@ -405,7 +443,9 @@ def with_headers(resp, headers):
 def test_thediveapi_reports_requests_left_and_that_one_press_was_enough():
     from thermocline.pois import thediveapi
 
-    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), QUOTA))
+    session = FakeSession(
+        lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), QUOTA)
+    )
     records = thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
     assert records.notes == {"remaining": 17, "limit": 20, "capped": False, "period": None}
 
@@ -423,10 +463,14 @@ def test_thediveapi_says_when_the_area_had_more_than_one_press_brings():
 def test_thediveapi_used_up_and_refused_keys_say_so():
     from thermocline.pois import thediveapi
 
-    quota = FakeSession(lambda m, u, kw: response(429, {"message": "You have exceeded the DAILY quota"}))
+    quota = FakeSession(
+        lambda m, u, kw: response(429, {"message": "You have exceeded the DAILY quota"})
+    )
     with pytest.raises(SourceError, match="used up"):
         thediveapi.fetch(GRAND_CAYMAN, quota, key=TEST_KEY)
-    refused = FakeSession(lambda m, u, kw: response(403, {"message": "You are not subscribed to this API."}))
+    refused = FakeSession(
+        lambda m, u, kw: response(403, {"message": "You are not subscribed to this API."})
+    )
     with pytest.raises(SourceError, match="refused"):
         thediveapi.fetch(GRAND_CAYMAN, refused, key=TEST_KEY)
 
@@ -434,8 +478,11 @@ def test_thediveapi_used_up_and_refused_keys_say_so():
 # ---------------------------------------------------------------- World Dive Centres (RapidAPI)
 # divecentres_cayman.json is trimmed from a live response (2026-12-01, Grand Cayman bbox).
 
-MONTHLY = {"x-ratelimit-requests-remaining": "18", "x-ratelimit-requests-limit": "20",
-           "x-ratelimit-requests-reset": "2678157"}
+MONTHLY = {
+    "x-ratelimit-requests-remaining": "18",
+    "x-ratelimit-requests-limit": "20",
+    "x-ratelimit-requests-reset": "2678157",
+}
 
 
 def test_divecentres_parse_gives_dive_shops_and_merges_listings_of_one_place():
@@ -444,10 +491,16 @@ def test_divecentres_parse_gives_dive_shops_and_merges_listings_of_one_place():
     records = divecentres.parse(load("divecentres_cayman.json"))
 
     assert sorted(r["name"] for r in records) == [
-        "CAYMAN AGGRESSOR V", "Don Foster's Dive Cayman, Ltd.", "Sunset House"]  # Sunset House once
+        "CAYMAN AGGRESSOR V",
+        "Don Foster's Dive Cayman, Ltd.",
+        "Sunset House",
+    ]  # Sunset House once
     foster = next(r for r in records if r["name"].startswith("Don Foster"))
     assert foster["kind"] == "dive_shop" and foster["source"] == "divecentres"
-    assert foster["description"] == "PADI 5 Star Dive Resort · Georgetown, Grand Cayman, Cayman Islands"
+    assert (
+        foster["description"]
+        == "PADI 5 Star Dive Resort · Georgetown, Grand Cayman, Cayman Islands"
+    )
     assert foster["source_ref"] == "1f1a687b-eb8b-4477-a030-d086dfec939a"
     assert foster["depth_m"] is None and foster["url"] is None
 
@@ -455,14 +508,20 @@ def test_divecentres_parse_gives_dive_shops_and_merges_listings_of_one_place():
 def test_divecentres_asks_once_per_fetch_with_the_rapidapi_headers():
     from thermocline.pois import divecentres
 
-    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("divecentres_cayman.json")), MONTHLY))
+    session = FakeSession(
+        lambda m, u, kw: with_headers(response(200, load("divecentres_cayman.json")), MONTHLY)
+    )
     records = divecentres.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
 
     assert len(session.calls) == 1
     method, url, kw = session.calls[0]
     assert (method, url) == ("GET", "https://world-dive-centres-api.p.rapidapi.com/divecentres/gps")
-    assert kw["params"] == {"southWestLat": 19.25, "southWestLng": -81.45,
-                            "northEastLat": 19.40, "northEastLng": -81.05}
+    assert kw["params"] == {
+        "southWestLat": 19.25,
+        "southWestLng": -81.45,
+        "northEastLat": 19.40,
+        "northEastLng": -81.05,
+    }
     assert kw["headers"]["X-RapidAPI-Key"] == TEST_KEY
     assert kw["headers"]["X-RapidAPI-Host"] == "world-dive-centres-api.p.rapidapi.com"
     assert records.notes == {"remaining": 18, "limit": 20, "capped": False, "period": "month"}
@@ -471,9 +530,21 @@ def test_divecentres_asks_once_per_fetch_with_the_rapidapi_headers():
 def test_divecentres_full_answer_is_capped_not_split():
     from thermocline.pois import divecentres
 
-    full = {"success": True, "data": [
-        {"id": f"c{i}", "name": f"Shop {i}", "type": "PADI Dive Center", "location": "Somewhere",
-         "latitude": 19.3 + i * 0.001, "longitude": -81.3, "number": i} for i in range(200)]}
+    full = {
+        "success": True,
+        "data": [
+            {
+                "id": f"c{i}",
+                "name": f"Shop {i}",
+                "type": "PADI Dive Center",
+                "location": "Somewhere",
+                "latitude": 19.3 + i * 0.001,
+                "longitude": -81.3,
+                "number": i,
+            }
+            for i in range(200)
+        ],
+    }
     session = FakeSession(lambda m, u, kw: with_headers(response(200, full), MONTHLY))
     records = divecentres.fetch(GRAND_CAYMAN, session, key=TEST_KEY)
     assert len(session.calls) == 1  # the free plan is 20 requests a month: never more than one
@@ -483,7 +554,9 @@ def test_divecentres_full_answer_is_capped_not_split():
 def test_divecentres_needs_the_key_and_says_when_the_month_is_used_up():
     from thermocline.pois import divecentres
 
-    session = FakeSession(lambda m, u, kw: response(429, {"message": "You have exceeded the MONTHLY quota"}))
+    session = FakeSession(
+        lambda m, u, kw: response(429, {"message": "You have exceeded the MONTHLY quota"})
+    )
     with pytest.raises(SourceError, match="RAPIDAPI_KEY"):
         divecentres.fetch(GRAND_CAYMAN, session, key=None)
     assert session.calls == []
@@ -496,5 +569,7 @@ def test_rapidapi_quota_period_comes_from_the_reset_header():
     from thermocline.pois import thediveapi
 
     daily = dict(QUOTA, **{"x-ratelimit-requests-reset": "85552"})
-    session = FakeSession(lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), daily))
+    session = FakeSession(
+        lambda m, u, kw: with_headers(response(200, load("thediveapi_cayman.json")), daily)
+    )
     assert thediveapi.fetch(GRAND_CAYMAN, session, key=TEST_KEY).notes["period"] == "day"

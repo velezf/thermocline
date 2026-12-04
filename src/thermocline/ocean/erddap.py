@@ -110,10 +110,7 @@ def build_url(
         f"[({_num(lat0)}):1:({_num(lat1)})][({_num(lon0)}):1:({_num(lon1)})]"
     )
     query = ",".join(var + constraint for var in src.variables)
-    return (
-        f"{src.server}/griddap/{src.dataset}.json?"
-        + urllib.parse.quote(query, safe="(),:")
-    )
+    return f"{src.server}/griddap/{src.dataset}.json?" + urllib.parse.quote(query, safe="(),:")
 
 
 _MESSAGE = re.compile(r'message="(.*)";', re.DOTALL)
@@ -136,11 +133,7 @@ def _get(session, url: str, timeout: float):
 
 
 def _valid(value) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _parse_time(text: str) -> datetime:

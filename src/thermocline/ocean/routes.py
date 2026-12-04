@@ -95,7 +95,9 @@ def particle_field(field: str):
         user, password = login
 
         def compute():
-            return particles.fetch_regional(src, when, bbox, opener, username=user, password=password)
+            return particles.fetch_regional(
+                src, when, bbox, opener, username=user, password=password
+            )
     else:
 
         def compute():

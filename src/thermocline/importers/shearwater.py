@@ -97,7 +97,9 @@ def log_identity(log: bytes) -> LogIdentity:
     final = final_record_offset(log)
     if final is None or final + FINAL_MODEL_OFFSET >= len(log):
         raise CorruptLog("log has no final record (serial number unknown)")
-    serial = int.from_bytes(log[final + FINAL_SERIAL_OFFSET : final + FINAL_SERIAL_OFFSET + 4], "big")
+    serial = int.from_bytes(
+        log[final + FINAL_SERIAL_OFFSET : final + FINAL_SERIAL_OFFSET + 4], "big"
+    )
     fingerprint = log[FINGERPRINT_OFFSET : FINGERPRINT_OFFSET + FINGERPRINT_SIZE]
     return LogIdentity(
         serial=f"{serial:08x}",

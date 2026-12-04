@@ -31,7 +31,15 @@ FROM dive d LEFT JOIN site s ON s.id = d.site_id
 """
 
 SAMPLE_COLUMNS = (
-    "t_s", "depth_m", "temp_c", "pressure_bar", "ppo2", "cns", "ndl_s", "deco_stop_m", "tts_s",
+    "t_s",
+    "depth_m",
+    "temp_c",
+    "pressure_bar",
+    "ppo2",
+    "cns",
+    "ndl_s",
+    "deco_stop_m",
+    "tts_s",
 )
 
 # User-editable columns (docs/api.md, PATCH /api/dives/<id>), grouped by validation rule.
@@ -49,8 +57,15 @@ MANUAL_PREFIX = "manual:"
 # What a dive computer records. Only a manual dive changes these after it is created.
 CORE_FIELDS = frozenset(
     {
-        "start_local", "duration_s", "max_depth_m", "avg_depth_m", "min_temp_c", "max_temp_c",
-        "dive_mode", "gases", "dive_number",
+        "start_local",
+        "duration_s",
+        "max_depth_m",
+        "avg_depth_m",
+        "min_temp_c",
+        "max_temp_c",
+        "dive_mode",
+        "gases",
+        "dive_number",
     }
 )
 REQUIRED = ("start_local", "duration_s", "max_depth_m")
@@ -270,7 +285,9 @@ def bulk_edit_dives():
     if not isinstance(dive_ids, list) or not dive_ids or not all(map(is_int, dive_ids)):
         raise ApiError("dive_ids must be a non-empty list of integers")
     if not isinstance(changes, dict) or not changes:
-        raise ApiError(f"changes must name at least one of: {', '.join(sorted(BULK_FIELDS | {'add_tags'}))}")
+        raise ApiError(
+            f"changes must name at least one of: {', '.join(sorted(BULK_FIELDS | {'add_tags'}))}"
+        )
     add_tags = changes.get("add_tags")
     if add_tags is not None and not isinstance(add_tags, str):
         raise ApiError("add_tags must be a string")
@@ -280,7 +297,9 @@ def bulk_edit_dives():
     db = get_db()
     wanted = sorted(set(dive_ids))
     marks = ", ".join("?" * len(wanted))
-    found = {r[0]: r[1] for r in db.execute(f"SELECT id, tags FROM dive WHERE id IN ({marks})", wanted)}
+    found = {
+        r[0]: r[1] for r in db.execute(f"SELECT id, tags FROM dive WHERE id IN ({marks})", wanted)
+    }
     missing = [i for i in wanted if i not in found]
     if missing:
         raise ApiError(f"unknown dive id(s): {', '.join(map(str, missing))}", missing=missing)

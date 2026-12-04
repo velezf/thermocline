@@ -8,8 +8,21 @@ from thermocline.ocean.layers import LAYERS, build_layers
 
 TODAY = date(2026, 11, 29)
 LAYER_KEYS = {
-    "id", "name", "group", "type", "tiles", "tileSize", "minzoom", "maxzoom",
-    "attribution", "opacity", "time", "date", "valid", "legend", "default_on",
+    "id",
+    "name",
+    "group",
+    "type",
+    "tiles",
+    "tileSize",
+    "minzoom",
+    "maxzoom",
+    "attribution",
+    "opacity",
+    "time",
+    "date",
+    "valid",
+    "legend",
+    "default_on",
 }
 
 
@@ -18,8 +31,21 @@ def by_id(layers):
 
 
 PARTICLE_KEYS = {
-    "id", "name", "group", "type", "field", "url", "speed", "attribution", "opacity", "time",
-    "date", "legend", "default_on", "regional", "water_only",
+    "id",
+    "name",
+    "group",
+    "type",
+    "field",
+    "url",
+    "speed",
+    "attribution",
+    "opacity",
+    "time",
+    "date",
+    "legend",
+    "default_on",
+    "regional",
+    "water_only",
 }
 
 
@@ -37,9 +63,17 @@ def test_every_layer_has_the_contract_shape():
         assert tile.startswith("https://")
         assert layer["time"] in ("daily", "6-hourly", "hourly", None)
         if layer["legend"] is not None:
-            assert {"unit", "min", "max", "colors"} <= set(layer["legend"]) <= {
-                "unit", "min", "max", "colors", "quantity",
-            }
+            assert (
+                {"unit", "min", "max", "colors"}
+                <= set(layer["legend"])
+                <= {
+                    "unit",
+                    "min",
+                    "max",
+                    "colors",
+                    "quantity",
+                }
+            )
             assert layer["legend"]["min"] < layer["legend"]["max"]
             assert all(c.startswith("#") for c in layer["legend"]["colors"])
 
@@ -103,7 +137,9 @@ def test_latest_copernicus_layers_show_this_hour():
     layers = by_id(build_layers(None, today=TODAY, now=NOW))
     for lid in ("currents", "currents_arrows", "sst_model"):
         assert "TIME=2026-11-29T22:00:00Z" in layers[lid]["tiles"][0], lid
-        assert layers[lid]["date"] == "2026-11-29" and layers[lid]["valid"] == "2026-11-29T22:00:00Z"
+        assert (
+            layers[lid]["date"] == "2026-11-29" and layers[lid]["valid"] == "2026-11-29T22:00:00Z"
+        )
     assert layers["sst"]["valid"] is None  # satellite days have no hour
 
 

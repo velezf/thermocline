@@ -31,7 +31,11 @@ def test_list_is_empty_at_first(client):
 
 def test_create_course_with_dives(client, conn, three_dives):
     course = create(
-        client, name="Advanced Open Water Diver", agency="PADI", instructor="Kim", dive_ids=three_dives
+        client,
+        name="Advanced Open Water Diver",
+        agency="PADI",
+        instructor="Kim",
+        dive_ids=three_dives,
     )
     assert course["name"] == "Advanced Open Water Diver"
     assert course["agency"] == "PADI" and course["instructor"] == "Kim"
@@ -110,18 +114,28 @@ def test_patch_fields(client):
     course = create(client, name="AOW")
     r = client.patch(
         f"/api/courses/{course['id']}",
-        json={"name": " Advanced Open Water Diver ", "agency": "PADI", "instructor": "Kim", "journal": "**Done**"},
+        json={
+            "name": " Advanced Open Water Diver ",
+            "agency": "PADI",
+            "instructor": "Kim",
+            "journal": "**Done**",
+        },
     )
     got = r.get_json()
     assert (got["name"], got["agency"], got["instructor"], got["journal"]) == (
-        "Advanced Open Water Diver", "PADI", "Kim", "**Done**",
+        "Advanced Open Water Diver",
+        "PADI",
+        "Kim",
+        "**Done**",
     )
 
 
 def test_patch_rejects_unknown_dive_ids_and_changes_nothing(client, conn, three_dives):
     a, b, _ = three_dives
     course = create(client, name="AOW", dive_ids=[a])
-    r = client.patch(f"/api/courses/{course['id']}", json={"name": "Renamed", "dive_ids": [b, 9999]})
+    r = client.patch(
+        f"/api/courses/{course['id']}", json={"name": "Renamed", "dive_ids": [b, 9999]}
+    )
     assert r.status_code == 400 and r.get_json()["missing"] == [9999]
     got = client.get(f"/api/courses/{course['id']}").get_json()
     assert got["name"] == "AOW" and got["dive_ids"] == [a]

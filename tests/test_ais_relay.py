@@ -238,7 +238,9 @@ def test_jitter_is_added_to_the_backoff():
 
 def test_service_errors_and_garbage_do_not_kill_the_relay(caplog):
     store = VesselStore()
-    ws = FakeWebSocket([b'{"error": "Api Key Is Not Valid"}', b"\xff\xfe", raw("position_report.json")])
+    ws = FakeWebSocket(
+        [b'{"error": "Api Key Is Not Valid"}', b"\xff\xfe", raw("position_report.json")]
+    )
     relay = make_relay(FakeConnector(ws), store)
     relay.set_bbox(KEYS_BBOX)
     with caplog.at_level(logging.DEBUG, logger="thermocline.ais"):

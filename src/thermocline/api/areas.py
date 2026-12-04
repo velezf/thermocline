@@ -86,9 +86,7 @@ def fill_areas():
     """
     db = get_db()
     filled = []
-    rows = db.execute(
-        "SELECT * FROM site WHERE area = '' OR country = '' ORDER BY id"
-    ).fetchall()
+    rows = db.execute("SELECT * FROM site WHERE area = '' OR country = '' ORDER BY id").fetchall()
     for row in rows:
         found = place_for(row["lat"], row["lon"], exclude_id=row["id"])
         sets = {k: found[k] for k in PLACE_FIELDS if not row[k] and found[k]}
@@ -98,9 +96,11 @@ def fill_areas():
             f"UPDATE site SET {', '.join(f'{k} = ?' for k in sets)} WHERE id = ?",
             (*sets.values(), row["id"]),
         )
-        filled.append({"id": row["id"], "name": row["name"], **{k: row[k] for k in PLACE_FIELDS}, **sets})
+        filled.append(
+            {"id": row["id"], "name": row["name"], **{k: row[k] for k in PLACE_FIELDS}, **sets}
+        )
     db.commit()
-    remaining = db.execute(
-        "SELECT count(*) FROM site WHERE area = '' OR country = ''"
-    ).fetchone()[0]
+    remaining = db.execute("SELECT count(*) FROM site WHERE area = '' OR country = ''").fetchone()[
+        0
+    ]
     return jsonify({"filled": filled, "remaining": remaining})

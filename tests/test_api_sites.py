@@ -53,8 +53,13 @@ def test_create_site_full(client, poi):
     r = client.post(
         "/api/sites",
         json={
-            "name": "Duane", "lat": 24.99, "lon": -80.38, "kind": "wreck", "wishlist": True,
-            "poi_id": poi, "notes": "USCG cutter",
+            "name": "Duane",
+            "lat": 24.99,
+            "lon": -80.38,
+            "kind": "wreck",
+            "wishlist": True,
+            "poi_id": poi,
+            "notes": "USCG cutter",
         },
     )
     assert r.status_code == 201
@@ -96,7 +101,8 @@ def test_create_site_rejects_bad_payloads(client, payload):
 
 def test_spring_is_a_site_kind(client, make_site):
     r = client.post(
-        "/api/sites", json={"name": "Blue Grotto", "lat": 29.3879, "lon": -82.4857, "kind": "spring"}
+        "/api/sites",
+        json={"name": "Blue Grotto", "lat": 29.3879, "lon": -82.4857, "kind": "spring"},
     )
     assert r.status_code == 201, r.get_json()
     assert r.get_json()["kind"] == "spring"
@@ -180,8 +186,12 @@ def test_geojson_lon_lat_order_and_dive_stats(client, make_site, make_dive):
     assert f["type"] == "Feature"
     assert f["geometry"] == {"type": "Point", "coordinates": [-80.2, 25.1]}
     assert f["properties"] == {
-        "id": dived, "name": "Dived", "kind": "reef", "wishlist": 0,
-        "dive_count": 2, "last_dived": "2025-02-03T14:30:00",
+        "id": dived,
+        "name": "Dived",
+        "kind": "reef",
+        "wishlist": 0,
+        "dive_count": 2,
+        "last_dived": "2025-02-03T14:30:00",
     }
     w = by_id[wish]["properties"]
     assert w["dive_count"] == 0 and w["last_dived"] is None and w["wishlist"] == 1
@@ -189,7 +199,8 @@ def test_geojson_lon_lat_order_and_dive_stats(client, make_site, make_dive):
 
 def test_geojson_empty(client):
     assert client.get("/api/sites.geojson").get_json() == {
-        "type": "FeatureCollection", "features": [],
+        "type": "FeatureCollection",
+        "features": [],
     }
 
 
@@ -221,8 +232,15 @@ def test_nearby_across_antimeridian(client, make_site):
 
 
 @pytest.mark.parametrize(
-    "qs", ["", "lat=1", "lat=x&lon=1", "lat=95&lon=1", "lat=1&lon=1&radius_m=-5",
-           "lat=1&lon=1&radius_m=nan"],
+    "qs",
+    [
+        "",
+        "lat=1",
+        "lat=x&lon=1",
+        "lat=95&lon=1",
+        "lat=1&lon=1&radius_m=-5",
+        "lat=1&lon=1&radius_m=nan",
+    ],
 )
 def test_nearby_bad_params(client, qs):
     r = client.get(f"/api/sites/nearby?{qs}")
@@ -256,8 +274,15 @@ def test_assign_new_site_far_from_others(client, make_site, make_dive, poi):
     d = make_dive()
     r = client.post(
         f"/api/dives/{d}/site",
-        json={"new_site": {"name": "Fresh", "lat": BASE_LAT + 0.002, "lon": BASE_LON,
-                           "kind": "wreck", "poi_id": poi}},
+        json={
+            "new_site": {
+                "name": "Fresh",
+                "lat": BASE_LAT + 0.002,
+                "lon": BASE_LON,
+                "kind": "wreck",
+                "poi_id": poi,
+            }
+        },
     )
     assert r.status_code == 200
     site = r.get_json()["site"]
@@ -272,8 +297,10 @@ def test_assign_new_site_nearby_conflict(client, make_site, make_dive):
     d = make_dive()
     r = client.post(
         f"/api/dives/{d}/site",
-        json={"new_site": {"name": "Dup", "lat": BASE_LAT + 0.001, "lon": BASE_LON},
-              "force": False},
+        json={
+            "new_site": {"name": "Dup", "lat": BASE_LAT + 0.001, "lon": BASE_LON},
+            "force": False,
+        },
     )
     assert r.status_code == 409
     body = r.get_json()
@@ -419,9 +446,7 @@ def test_refused_nearby_move_keeps_the_snapshot(client, conn, make_site, make_di
     assert has_snapshot(conn, d)
 
 
-def test_bulk_move_drops_snapshots_only_for_dives_that_moved(
-    client, conn, make_site, make_dive
-):
+def test_bulk_move_drops_snapshots_only_for_dives_that_moved(client, conn, make_site, make_dive):
     reef, quarry = make_site(name="Reef"), make_site(name="Quarry", lat=39.9, lon=-75.0)
     moved, stayed = make_dive(site_id=reef), make_dive(site_id=quarry)
     add_snapshot(conn, moved)
@@ -441,7 +466,9 @@ def test_moving_a_site_far_drops_its_dives_snapshots(client, conn, make_site, ma
     other = make_dive(site_id=make_site(name="Elsewhere", lat=10.0, lon=10.0))
     for d in (a, b, other):
         add_snapshot(conn, d)
-    r = client.patch(f"/api/sites/{reef}", json={"name": "Dutch Springs", "lat": 40.7, "lon": -75.3})
+    r = client.patch(
+        f"/api/sites/{reef}", json={"name": "Dutch Springs", "lat": 40.7, "lon": -75.3}
+    )
     assert r.status_code == 200 and r.get_json()["lat"] == 40.7
     assert not has_snapshot(conn, a) and not has_snapshot(conn, b)
     assert has_snapshot(conn, other)

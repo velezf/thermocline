@@ -45,15 +45,33 @@ def day(make_site, make_dive):
     """Two dives on one day at a site, and one dive with no site the next week."""
     site = make_site(name="Salt Pier", lat=12.0833, lon=-68.2833, kind="shore")
     first = make_dive(
-        dive_number=41, start_local="2025-03-01T09:00:00", duration_s=3000, site_id=site,
+        dive_number=41,
+        start_local="2025-03-01T09:00:00",
+        duration_s=3000,
+        site_id=site,
     )
     second = make_dive(
-        dive_number=42, start_local="2025-03-01T11:30:00", duration_s=2700, site_id=site,
-        max_depth_m=21.4, avg_depth_m=11.2, min_temp_c=26.5, max_temp_c=27.5,
-        gases_json='[{"o2": 0.32, "he": 0.0}]', tank="AL80", start_pressure_bar=200,
-        end_pressure_bar=60, weight_kg=4.0, suit="3mm shorty", entry="shore",
-        visibility_m=25.0, buddy="Sam Reyes", divemaster="Ana", rating=4,
-        tags="macro, seahorse", journal="# Tarpon\n\n<script>alert(1)</script>",
+        dive_number=42,
+        start_local="2025-03-01T11:30:00",
+        duration_s=2700,
+        site_id=site,
+        max_depth_m=21.4,
+        avg_depth_m=11.2,
+        min_temp_c=26.5,
+        max_temp_c=27.5,
+        gases_json='[{"o2": 0.32, "he": 0.0}]',
+        tank="AL80",
+        start_pressure_bar=200,
+        end_pressure_bar=60,
+        weight_kg=4.0,
+        suit="3mm shorty",
+        entry="shore",
+        visibility_m=25.0,
+        buddy="Sam Reyes",
+        divemaster="Ana",
+        rating=4,
+        tags="macro, seahorse",
+        journal="# Tarpon\n\n<script>alert(1)</script>",
     )
     later = make_dive(dive_number=43, start_local="2025-03-08T10:00:00", duration_s=1800)
     return {"site": site, "first": first, "second": second, "later": later}
@@ -94,8 +112,18 @@ def test_dive_sheet_editable_fields_name_their_contract_keys(client, day):
     body = page(client, f"/dives/{day['second']}")
     editable = set(re.findall(r'data-field="([a-z_]+)"', body))
     assert editable == {
-        "title", "buddy", "divemaster", "rating", "visibility_m", "weight_kg", "suit", "tank",
-        "start_pressure_bar", "end_pressure_bar", "entry", "tags",
+        "title",
+        "buddy",
+        "divemaster",
+        "rating",
+        "visibility_m",
+        "weight_kg",
+        "suit",
+        "tank",
+        "start_pressure_bar",
+        "end_pressure_bar",
+        "entry",
+        "tags",
     }
 
 
@@ -117,14 +145,24 @@ def test_prev_next_navigation(client, day):
 
 
 def test_samples_are_embedded_as_json(client, conn, day):
-    add_samples(conn, day["second"], [(10, 5.0, 27.0, None, None), (0, 0.0, 27.5, None, None),
-                                      (20, 12.5, None, 0, 3.0)])
+    add_samples(
+        conn,
+        day["second"],
+        [(10, 5.0, 27.0, None, None), (0, 0.0, 27.5, None, None), (20, 12.5, None, 0, 3.0)],
+    )
     body = page(client, f"/dives/{day['second']}")
     samples = json_script(body, "dive-samples")
     assert [s["t_s"] for s in samples] == [0, 10, 20]
     assert samples[2] == {
-        "t_s": 20, "depth_m": 12.5, "temp_c": None, "pressure_bar": None, "ppo2": None,
-        "cns": None, "ndl_s": 0, "deco_stop_m": 3.0, "tts_s": None,
+        "t_s": 20,
+        "depth_m": 12.5,
+        "temp_c": None,
+        "pressure_bar": None,
+        "ppo2": None,
+        "cns": None,
+        "ndl_s": 0,
+        "deco_stop_m": 3.0,
+        "tts_s": None,
     }
 
 
@@ -149,9 +187,18 @@ def test_journal_is_escaped(client, day):
 
 def test_conditions_panel_from_snapshot(client, conn, day):
     add_conditions(
-        conn, day["second"], sst_c=27.1, current_speed_ms=0.3, current_dir_deg=270,
-        chlorophyll_mg_m3=0.12, kd490_per_m=0.04, wave_height_m=0.8, moon_phase=0.5,
-        moon_illumination=1.0, dhw_c_weeks=2.5, bleaching_alert="Bleaching Watch",
+        conn,
+        day["second"],
+        sst_c=27.1,
+        current_speed_ms=0.3,
+        current_dir_deg=270,
+        chlorophyll_mg_m3=0.12,
+        kd490_per_m=0.04,
+        wave_height_m=0.8,
+        moon_phase=0.5,
+        moon_illumination=1.0,
+        dhw_c_weeks=2.5,
+        bleaching_alert="Bleaching Watch",
         sources_json='{"sst_c": {"dataset": "NOAA OISST", "date_used": "2025-03-01"}}',
     )
     body = page(client, f"/dives/{day['second']}")
@@ -172,20 +219,43 @@ def test_conditions_sources_are_a_short_list_under_a_summary(client, conn, day):
     one tidy line per value inside a collapsed <details>, never as raw text."""
     sst_url = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplMURSST41.json?sst%5B(MARK)%5D"
     sources = {
-        "sst_c": {"dataset": "jplMURSST41", "date_used": "2025-03-01", "url": sst_url,
-                  "lat": 12.08, "lon": -68.28},
-        "chlorophyll_mg_m3": {"dataset": "chlaGapfilled", "date_used": "2025-02-27",
-                              "url": "https://example.org/chl", "lat": 12.1, "lon": -68.3},
-        "kd490_per_m": {"dataset": None, "date_used": None, "url": None,
-                        "reason": "no valid value (land, cloud or ice)",
-                        "tried": [{"dataset": "kd", "reason": "no valid value", "url": None}]},
-        "bleaching_alert": {"dataset": "noaacrwbaa7dDaily", "date_used": "2025-03-01",
-                            "url": "https://example.org/baa", "method": "baa_to_alert (CRW)",
-                            "inputs": {"baa": 0.0, "dhw": 0.0},
-                            "input_sources": {"baa": {"dataset": "noaacrwbaa7dDaily"}}},
+        "sst_c": {
+            "dataset": "jplMURSST41",
+            "date_used": "2025-03-01",
+            "url": sst_url,
+            "lat": 12.08,
+            "lon": -68.28,
+        },
+        "chlorophyll_mg_m3": {
+            "dataset": "chlaGapfilled",
+            "date_used": "2025-02-27",
+            "url": "https://example.org/chl",
+            "lat": 12.1,
+            "lon": -68.3,
+        },
+        "kd490_per_m": {
+            "dataset": None,
+            "date_used": None,
+            "url": None,
+            "reason": "no valid value (land, cloud or ice)",
+            "tried": [{"dataset": "kd", "reason": "no valid value", "url": None}],
+        },
+        "bleaching_alert": {
+            "dataset": "noaacrwbaa7dDaily",
+            "date_used": "2025-03-01",
+            "url": "https://example.org/baa",
+            "method": "baa_to_alert (CRW)",
+            "inputs": {"baa": 0.0, "dhw": 0.0},
+            "input_sources": {"baa": {"dataset": "noaacrwbaa7dDaily"}},
+        },
     }
-    add_conditions(conn, day["second"], sst_c=27.1, captured_at="2025-03-02T08:00:00Z",
-                   sources_json=json.dumps(sources))
+    add_conditions(
+        conn,
+        day["second"],
+        sst_c=27.1,
+        captured_at="2025-03-02T08:00:00Z",
+        sources_json=json.dumps(sources),
+    )
     body = page(client, f"/dives/{day['second']}")
     m = re.search(r'<details class="sources">(.*?)</details>', body, re.DOTALL)
     assert m, "sources belong in a collapsed <details>"
@@ -274,7 +344,7 @@ def test_logbook_empty(client):
 
 def test_logbook_lists_newest_first_with_totals(client, day):
     body = page(client, "/logbook")
-    rows = body[body.index("<tbody"):]
+    rows = body[body.index("<tbody") :]
     positions = [rows.index(f'href="/dives/{day[k]}"') for k in ("later", "second", "first")]
     assert positions == sorted(positions)
     assert "Salt Pier" in body
@@ -286,9 +356,7 @@ def test_logbook_lists_newest_first_with_totals(client, day):
 
 def test_logbook_needs_site_opens_the_picker_on_that_dive(client, day):
     body = page(client, "/logbook")
-    assert re.findall(r'class="needs-site" href="([^"]*)"', body) == [
-        f"/inbox?dive={day['later']}"
-    ]
+    assert re.findall(r'class="needs-site" href="([^"]*)"', body) == [f"/inbox?dive={day['later']}"]
 
 
 def test_logbook_rows_can_be_selected_for_batch_edit(client, day):
@@ -324,7 +392,11 @@ def test_trips_list_page(client, day):
 def test_trip_page(client, day):
     tid = client.post(
         "/api/trips",
-        json={"name": "Bonaire", "journal": "Great **week**", "dive_ids": [day["later"], day["first"]]},
+        json={
+            "name": "Bonaire",
+            "journal": "Great **week**",
+            "dive_ids": [day["later"], day["first"]],
+        },
     ).get_json()["id"]
     body = page(client, f"/trips/{tid}")
     assert "Bonaire" in body
@@ -356,13 +428,20 @@ def test_logbook_rows_show_tags_as_filter_chips(client, day):
     assert m
     row = m.group(0)
     assert 'data-tags="macro, seahorse"' in row
-    assert re.findall(r'<button type="button" class="tag[^"]*" data-tag="([^"]+)"', row) == ["macro", "seahorse"]
+    assert re.findall(r'<button type="button" class="tag[^"]*" data-tag="([^"]+)"', row) == [
+        "macro",
+        "seahorse",
+    ]
     assert 'id="tag-filter"' in body
 
 
 def test_logbook_and_sheet_embed_your_tags_by_use(client, day, make_dive):
     make_dive(tags="Macro, night")
-    want = [{"tag": "macro", "count": 2}, {"tag": "night", "count": 1}, {"tag": "seahorse", "count": 1}]
+    want = [
+        {"tag": "macro", "count": 2},
+        {"tag": "night", "count": 1},
+        {"tag": "seahorse", "count": 1},
+    ]
     assert json_script(page(client, "/logbook"), "tag-data") == want
     assert json_script(page(client, f"/dives/{day['first']}"), "tag-data") == want
 
@@ -387,7 +466,12 @@ def test_subnav_links_courses(client, day):
 
 def test_courses_list_page(client, day):
     assert "No courses yet" in page(client, "/courses")
-    make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["first"], day["later"]])
+    make_course(
+        client,
+        name="Advanced Open Water Diver",
+        agency="PADI",
+        dive_ids=[day["first"], day["later"]],
+    )
     body = page(client, "/courses")
     assert "Advanced Open Water Diver" in body and "PADI" in body
     assert "1 – 8 Mar 2025" in body and "2 dives" in body
@@ -396,8 +480,12 @@ def test_courses_list_page(client, day):
 
 def test_course_page(client, day):
     cid = make_course(
-        client, name="Advanced Open Water Diver", agency="PADI", instructor="Kim",
-        journal="Deep and *navigation*", dive_ids=[day["later"], day["first"]],
+        client,
+        name="Advanced Open Water Diver",
+        agency="PADI",
+        instructor="Kim",
+        journal="Deep and *navigation*",
+        dive_ids=[day["later"], day["first"]],
     )
     body = page(client, f"/courses/{cid}")
     assert "Advanced Open Water Diver" in body and "Kim" in body and "PADI" in body
@@ -406,7 +494,10 @@ def test_course_page(client, day):
     b = body.index(f'href="/dives/{day["later"]}"')
     assert a < b
     data = json_script(body, "course-data")
-    assert data["journal"] == "Deep and *navigation*" and data["dive_ids"] == [day["first"], day["later"]]
+    assert data["journal"] == "Deep and *navigation*" and data["dive_ids"] == [
+        day["first"],
+        day["later"],
+    ]
     assert "js/logbook/course.js" in body
     # every dive is offered in the membership picker
     picks = re.findall(r'<input type="checkbox" value="(\d+)"', body)
@@ -424,7 +515,12 @@ def test_course_cards_show_each_dive_s_tags(client, day):
 
 
 def test_logbook_groups_a_course_s_dives_under_one_header(client, day):
-    cid = make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["first"], day["second"]])
+    cid = make_course(
+        client,
+        name="Advanced Open Water Diver",
+        agency="PADI",
+        dive_ids=[day["first"], day["second"]],
+    )
     body = page(client, "/logbook")
     headers = re.findall(r'<tr class="course-row"[^>]*>.*?</tr>', body, re.DOTALL)
     assert len(headers) == 1
@@ -433,8 +529,10 @@ def test_logbook_groups_a_course_s_dives_under_one_header(client, day):
     # newest first: the ungrouped later dive, then the header, then the course's two dives
     pos = body.index
     assert (
-        pos(f'data-id="{day["later"]}"') < pos('class="course-row"')
-        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+        pos(f'data-id="{day["later"]}"')
+        < pos('class="course-row"')
+        < pos(f'data-id="{day["second"]}"')
+        < pos(f'data-id="{day["first"]}"')
     )
     grouped = re.findall(r'<tr class="in-course"[^>]*data-id="(\d+)"', body)
     assert sorted(map(int, grouped)) == sorted([day["first"], day["second"]])
@@ -459,7 +557,9 @@ def test_logbook_offers_add_to_course(client, day):
 
 
 def test_course_is_linked_from_the_sheet(client, day):
-    cid = make_course(client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["second"]])
+    cid = make_course(
+        client, name="Advanced Open Water Diver", agency="PADI", dive_ids=[day["second"]]
+    )
     body = page(client, f"/dives/{day['second']}")
     assert f'href="/courses/{cid}"' in body and "Advanced Open Water Diver" in body
     assert f'href="/courses/{cid}"' not in page(client, f"/dives/{day['first']}")
@@ -492,8 +592,10 @@ def test_logbook_groups_a_trip_s_dives_under_one_header(client, day):
     # newest first: the later dive (no trip), then the header, then the trip's two dives
     pos = body.index
     assert (
-        pos(f'data-id="{day["later"]}"') < pos('class="trip-row"')
-        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+        pos(f'data-id="{day["later"]}"')
+        < pos('class="trip-row"')
+        < pos(f'data-id="{day["second"]}"')
+        < pos(f'data-id="{day["first"]}"')
     )
     assert "data-trip-run" in row_tag(body, day["first"])
     assert "data-trip-run" in row_tag(body, day["second"])
@@ -518,8 +620,11 @@ def test_logbook_nests_a_course_inside_its_trip(client, day):
     assert body.count('<tr class="course-row"') == 1
     pos = body.index
     assert (
-        pos('class="trip-row"') < pos(f'data-id="{day["later"]}"') < pos('class="course-row"')
-        < pos(f'data-id="{day["second"]}"') < pos(f'data-id="{day["first"]}"')
+        pos('class="trip-row"')
+        < pos(f'data-id="{day["later"]}"')
+        < pos('class="course-row"')
+        < pos(f'data-id="{day["second"]}"')
+        < pos(f'data-id="{day["first"]}"')
     )
     course_header = re.search(r'<tr class="course-row"[^>]*>', body).group(0)
     assert "data-trip-run" in course_header
@@ -574,7 +679,9 @@ def test_logbook_filter_finds_a_dive_by_title(client, conn, day):
 def test_dive_cards_show_the_title(client, conn, day):
     conn.execute("UPDATE dive SET title = ? WHERE id = ?", ("Navigation", day["first"]))
     conn.commit()
-    tid = client.post("/api/trips", json={"name": "Bonaire", "dive_ids": [day["first"]]}).get_json()["id"]
+    tid = client.post(
+        "/api/trips", json={"name": "Bonaire", "dive_ids": [day["first"]]}
+    ).get_json()["id"]
     assert '<span class="card-title">Navigation</span>' in page(client, f"/trips/{tid}")
 
 
@@ -583,7 +690,9 @@ def test_dive_cards_show_the_title(client, conn, day):
 
 @pytest.fixture
 def areas(make_site, make_dive):
-    kl = make_site(name="Molasses Reef", lat=25.01, lon=-80.38, area="Key Largo", country="United States")
+    kl = make_site(
+        name="Molasses Reef", lat=25.01, lon=-80.38, area="Key Largo", country="United States"
+    )
     make_site(name="French Reef", lat=25.03, lon=-80.35, area="Key Largo", country="United States")
     bon = make_site(name="Salt Pier", lat=12.08, lon=-68.28, area="Bonaire", country="Netherlands")
     loose = make_site(name="Lake Allure", lat=39.9, lon=-76.17, country="United States")
@@ -630,15 +739,23 @@ def test_sites_page_offers_edit_for_a_selected_site(client, areas, conn):
     )
     conn.commit()
     body = page(client, "/sites")
-    bar = re.search(r'<form class="batch-bar[^"]*" id="area-bar".*?</form>', body, re.DOTALL).group(0)
+    bar = re.search(r'<form class="batch-bar[^"]*" id="area-bar".*?</form>', body, re.DOTALL).group(
+        0
+    )
     assert 'id="site-edit-open"' in bar and ">Edit</button>" in bar
     assert 'id="site-form"' in body
     sites = {s["id"]: s for s in json_script(body, "site-data")}
     assert len(sites) == 4
     assert sites[areas["kl"]] == {
-        "id": areas["kl"], "name": "Molasses Reef", "kind": "reef", "area": "Key Largo",
-        "country": "United States", "wishlist": True, "notes": "Mooring 21",
-        "lat": 25.01, "lon": -80.38,
+        "id": areas["kl"],
+        "name": "Molasses Reef",
+        "kind": "reef",
+        "area": "Key Largo",
+        "country": "United States",
+        "wishlist": True,
+        "notes": "Mooring 21",
+        "lat": 25.01,
+        "lon": -80.38,
     }
     loose = sites[areas["loose"]]
     assert loose["area"] == "" and loose["kind"] == "other" and loose["wishlist"] is False

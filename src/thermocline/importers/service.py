@@ -210,8 +210,16 @@ def _insert_dive(conn, dive, ident, parsed: libdc.ParsedDive, log: bytes, source
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         [
             (
-                dive_id, s.t_s, s.depth_m, s.temp_c, s.pressure_bar, s.ppo2, s.cns,
-                s.ndl_s, s.deco_stop_m, s.tts_s,
+                dive_id,
+                s.t_s,
+                s.depth_m,
+                s.temp_c,
+                s.pressure_bar,
+                s.ppo2,
+                s.cns,
+                s.ndl_s,
+                s.deco_stop_m,
+                s.tts_s,
             )
             for s in parsed.samples
         ],

@@ -33,9 +33,14 @@ BAA_LABELS = {
     4: "Alert Level 2",
 }
 ALERT_RANK = [
-    "No Stress", "Bleaching Watch", "Bleaching Warning",
-    "Alert Level 1", "Alert Level 2", "Alert Level 3",
-    "Alert Level 4", "Alert Level 5",
+    "No Stress",
+    "Bleaching Watch",
+    "Bleaching Warning",
+    "Alert Level 1",
+    "Alert Level 2",
+    "Alert Level 3",
+    "Alert Level 4",
+    "Alert Level 5",
 ]
 
 

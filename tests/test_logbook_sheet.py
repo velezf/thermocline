@@ -81,9 +81,18 @@ def test_moon_path_quarters_have_a_straight_terminator():
 
 @pytest.mark.parametrize(
     "phase, name",
-    [(0.0, "New moon"), (0.02, "New moon"), (0.98, "New moon"), (0.13, "Waxing crescent"),
-     (0.25, "First quarter"), (0.37, "Waxing gibbous"), (0.5, "Full moon"),
-     (0.62, "Waning gibbous"), (0.75, "Last quarter"), (0.87, "Waning crescent")],
+    [
+        (0.0, "New moon"),
+        (0.02, "New moon"),
+        (0.98, "New moon"),
+        (0.13, "Waxing crescent"),
+        (0.25, "First quarter"),
+        (0.37, "Waxing gibbous"),
+        (0.5, "Full moon"),
+        (0.62, "Waning gibbous"),
+        (0.75, "Last quarter"),
+        (0.87, "Waning crescent"),
+    ],
 )
 def test_moon_name(phase, name):
     assert sheet.moon_name(phase) == name
@@ -99,8 +108,16 @@ def test_clarity_label(kd, label):
 
 @pytest.mark.parametrize(
     "alert, level",
-    [("No Stress", 0), ("Bleaching Watch", 1), ("Bleaching Warning", 2), ("Alert Level 1", 3),
-     ("Alert Level 2", 4), ("Alert Level 5", 7), (None, None), ("weird", None)],
+    [
+        ("No Stress", 0),
+        ("Bleaching Watch", 1),
+        ("Bleaching Warning", 2),
+        ("Alert Level 1", 3),
+        ("Alert Level 2", 4),
+        ("Alert Level 5", 7),
+        (None, None),
+        ("weird", None),
+    ],
 )
 def test_bleaching_level(alert, level):
     assert sheet.bleaching_level(alert) == level
@@ -115,44 +132,67 @@ U_CHL = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/chlaGapfilled.json?chlo
 U_KD = "https://coastwatch.pfeg.noaa.gov/erddap/griddap/kd490.json?kd_490%5B(x)%5D"
 U_BAA = "https://coastwatch.noaa.gov/erddap/griddap/noaacrwbaa7dDaily.json?bleaching%5B(x)%5D"
 CURRENT = {
-    "dataset": "nesdisSSH1day", "date_used": "2024-05-18", "url": U_SSH,
-    "lat": 25.125, "lon": -80.375, "note": "geostrophic velocity from satellite altimetry",
+    "dataset": "nesdisSSH1day",
+    "date_used": "2024-05-18",
+    "url": U_SSH,
+    "lat": 25.125,
+    "lon": -80.375,
+    "note": "geostrophic velocity from satellite altimetry",
 }
 MOON = {
-    "dataset": "local astronomy", "date_used": "2024-05-18", "url": None,
-    "time_used": "2024-05-18T14:47:00", "note": "computed locally (Meeus)",
+    "dataset": "local astronomy",
+    "date_used": "2024-05-18",
+    "url": None,
+    "time_used": "2024-05-18T14:47:00",
+    "note": "computed locally (Meeus)",
 }
 SNAPSHOT_SOURCES = {
     "bleaching_alert": {
-        "dataset": "noaacrwbaa7dDaily", "date_used": "2024-05-18", "url": U_BAA,
+        "dataset": "noaacrwbaa7dDaily",
+        "date_used": "2024-05-18",
+        "url": U_BAA,
         "method": "baa_to_alert (CRW 5-level)",
         "inputs": {"baa": 0.0, "dhw": 0.0, "hotspot": -0.23},
         "input_sources": {"baa": {"dataset": "noaacrwbaa7dDaily", "url": U_BAA}},
     },
     "chlorophyll_mg_m3": {
-        "dataset": "chlaGapfilled", "date_used": "2024-05-16", "url": U_CHL,
-        "lat": 25.04, "lon": -80.375,
+        "dataset": "chlaGapfilled",
+        "date_used": "2024-05-16",
+        "url": U_CHL,
+        "lat": 25.04,
+        "lon": -80.375,
         "tried": [{"dataset": "chlaNRT", "reason": "HTML error page", "url": U_CHL}],
     },
     "current_dir_deg": dict(CURRENT),
     "current_speed_ms": dict(CURRENT),
     "kd490_per_m": {
-        "dataset": None, "date_used": None, "url": U_KD,
+        "dataset": None,
+        "date_used": None,
+        "url": U_KD,
         "reason": "no valid value within 2 cells and 2 days (land, cloud or ice)",
         "tried": [{"dataset": "kd490", "reason": "no valid value", "url": U_KD}],
     },
     "moon_illumination": dict(MOON),
     "moon_phase": dict(MOON),
     "sst_c": {
-        "dataset": "jplMURSST41", "date_used": "2024-05-18", "url": U_SST,
-        "lat": 25.01, "lon": -80.38,
+        "dataset": "jplMURSST41",
+        "date_used": "2024-05-18",
+        "url": U_SST,
+        "lat": 25.01,
+        "lon": -80.38,
     },
 }
 
 
 def line(label, dataset, url=None, date=None, note=None, reason=None):
-    return {"label": label, "dataset": dataset, "url": url, "date": date, "note": note,
-            "reason": reason}
+    return {
+        "label": label,
+        "dataset": dataset,
+        "url": url,
+        "date": date,
+        "note": note,
+        "reason": reason,
+    }
 
 
 def test_sources_lines_one_line_per_value_in_sheet_order():
@@ -178,17 +218,20 @@ def test_sources_lines_dates_only_values_from_another_day():
 
 
 def test_sources_lines_link_only_http_urls():
-    raw = json.dumps({
-        "sst_c": {"dataset": "a", "date_used": "2024-05-18", "url": "javascript:alert(1)"},
-        "wave_height_m": {"dataset": "b", "date_used": "2024-05-18", "url": "http://x.org/q"},
-    })
+    raw = json.dumps(
+        {
+            "sst_c": {"dataset": "a", "date_used": "2024-05-18", "url": "javascript:alert(1)"},
+            "wave_height_m": {"dataset": "b", "date_used": "2024-05-18", "url": "http://x.org/q"},
+        }
+    )
     got = sheet.sources_lines(raw, "2024-05-18")
     assert [g["url"] for g in got] == [None, "http://x.org/q"]
 
 
 def test_sources_lines_strings_unknown_keys_and_garbage():
-    raw = json.dumps({"tide_m": {"dataset": "tides", "date_used": "2024-05-18"},
-                      "moon_phase": "computed"})
+    raw = json.dumps(
+        {"tide_m": {"dataset": "tides", "date_used": "2024-05-18"}, "moon_phase": "computed"}
+    )
     assert sheet.sources_lines(raw, "2024-05-18") == [
         line("Moon", "computed"),
         line("Tide m", "tides"),
@@ -254,7 +297,11 @@ def test_group_runs_groups_consecutive_dives_of_one_trip_or_course():
     order = [10, 9, 8, 7, 6, 5]
     course_of = {9: 1, 8: 1, 6: 1, 5: 2}
     assert sheet.group_runs(order, course_of) == [
-        (None, [10]), (1, [9, 8]), (None, [7]), (1, [6]), (2, [5]),
+        (None, [10]),
+        (1, [9, 8]),
+        (None, [7]),
+        (1, [6]),
+        (2, [5]),
     ]
     assert sheet.group_runs([], {}) == []
     assert sheet.group_runs([3, 2], {}) == [(None, [3, 2])]
@@ -265,19 +312,40 @@ def test_group_runs_groups_consecutive_dives_of_one_trip_or_course():
 
 def test_site_groups_country_then_area_then_site():
     rows = [
-        {"id": 1, "name": "Molasses Reef", "area": "Key Largo", "country": "United States", "dive_count": 6},
-        {"id": 2, "name": "Christ of the Abyss", "area": "key largo", "country": "United States", "dive_count": 2},
-        {"id": 3, "name": "Salt Pier", "area": "Bonaire", "country": "Netherlands", "dive_count": 4},
+        {
+            "id": 1,
+            "name": "Molasses Reef",
+            "area": "Key Largo",
+            "country": "United States",
+            "dive_count": 6,
+        },
+        {
+            "id": 2,
+            "name": "Christ of the Abyss",
+            "area": "key largo",
+            "country": "United States",
+            "dive_count": 2,
+        },
+        {
+            "id": 3,
+            "name": "Salt Pier",
+            "area": "Bonaire",
+            "country": "Netherlands",
+            "dive_count": 4,
+        },
         {"id": 4, "name": "Lake Allure", "area": "", "country": "United States", "dive_count": 6},
         {"id": 5, "name": "Mystery", "area": "", "country": "", "dive_count": 0},
     ]
     groups = sheet.site_groups(rows)
     assert [(g["country"], g["sites"], g["dives"]) for g in groups] == [
-        ("Netherlands", 1, 4), ("United States", 3, 14), ("", 1, 0),
+        ("Netherlands", 1, 4),
+        ("United States", 3, 14),
+        ("", 1, 0),
     ]
     us = groups[1]
     # areas in name order, one spelling (the first seen), "no area" last; sites by name
     assert [(a["area"], [s["name"] for s in a["sites"]], a["dives"]) for a in us["areas"]] == [
-        ("Key Largo", ["Christ of the Abyss", "Molasses Reef"], 8), ("", ["Lake Allure"], 6),
+        ("Key Largo", ["Christ of the Abyss", "Molasses Reef"], 8),
+        ("", ["Lake Allure"], 6),
     ]
     assert sheet.site_groups([]) == []

@@ -25,7 +25,15 @@ from .trips import all_trips
 bp = Blueprint("logbook", __name__)
 
 SAMPLE_COLS = (
-    "t_s", "depth_m", "temp_c", "pressure_bar", "ppo2", "cns", "ndl_s", "deco_stop_m", "tts_s",
+    "t_s",
+    "depth_m",
+    "temp_c",
+    "pressure_bar",
+    "ppo2",
+    "cns",
+    "ndl_s",
+    "deco_stop_m",
+    "tts_s",
 )
 
 LIST_SQL = """
@@ -45,8 +53,11 @@ def metric(value, kind: str, digits: int | None = None) -> str:
     if value is None:
         return "—"
     unit, default = {
-        "depth": ("m", 1), "temp": ("°C", 0), "pressure": ("bar", 0),
-        "weight": ("kg", 1), "knots": ("m/s", 1),
+        "depth": ("m", 1),
+        "temp": ("°C", 0),
+        "pressure": ("bar", 0),
+        "weight": ("kg", 1),
+        "knots": ("m/s", 1),
     }[kind]
     d = default if digits is None else digits
     return f"{value:.{d}f} {unit}"
@@ -100,9 +111,7 @@ def dive_sheet(dive_id: int):
             (dive_id,),
         )
     ]
-    cond = db.execute(
-        "SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)
-    ).fetchone()
+    cond = db.execute("SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)).fetchone()
     used = None
     if dive["start_pressure_bar"] is not None and dive["end_pressure_bar"] is not None:
         used = dive["start_pressure_bar"] - dive["end_pressure_bar"]

@@ -112,4 +112,3 @@ def test_post_with_no_new_dives_redirects_home(client):
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/")
     assert not resp.headers["Location"].endswith("/inbox")
-

@@ -35,57 +35,111 @@ SST = [
 CHLOROPHYLL = [
     # DINEOF gap-filled (no cloud holes), 9 km, S-NPP + NOAA-20, science quality.
     GridSource(
-        "nesdisVHNnoaaSNPPnoaa20chlaGapfilledDaily", ("chlor_a",), PFEG, 0.0833333,
-        date(2018, 5, 30), cells=1, days=2, extra_dims=SURFACE,
+        "nesdisVHNnoaaSNPPnoaa20chlaGapfilledDaily",
+        ("chlor_a",),
+        PFEG,
+        0.0833333,
+        date(2018, 5, 30),
+        cells=1,
+        days=2,
+        extra_dims=SURFACE,
     ),
     # NOAA-20 VIIRS near real time, 4 km (S-NPP ended 2026-11-02).
     GridSource(
-        "nesdisVHNnoaa20chlaDaily", ("chlor_a",), PFEG, 0.0375, date(2021, 8, 26),
-        days=2, extra_dims=SURFACE,
+        "nesdisVHNnoaa20chlaDaily",
+        ("chlor_a",),
+        PFEG,
+        0.0375,
+        date(2021, 8, 26),
+        days=2,
+        extra_dims=SURFACE,
     ),
     GridSource(
         "erdMH1chla1day_R2022NRT", ("chlorophyll",), PFEG, 0.0416667, date(2022, 3, 1), days=2
     ),
     GridSource(
-        "erdMH1chla1day", ("chlorophyll",), PFEG, 0.0416667, date(2003, 1, 1),
-        end=date(2022, 7, 24), days=2,
+        "erdMH1chla1day",
+        ("chlorophyll",),
+        PFEG,
+        0.0416667,
+        date(2003, 1, 1),
+        end=date(2022, 7, 24),
+        days=2,
     ),
     GridSource(
-        "erdMH1chla8day_R2022NRT", ("chlorophyll",), PFEG, 0.0416667, date(2022, 3, 2),
-        cells=1, days=8,
+        "erdMH1chla8day_R2022NRT",
+        ("chlorophyll",),
+        PFEG,
+        0.0416667,
+        date(2022, 3, 2),
+        cells=1,
+        days=8,
     ),
     GridSource(
-        "erdMH1chla8day", ("chlorophyll",), PFEG, 0.0416667, date(2003, 1, 5),
-        end=date(2022, 5, 21), cells=1, days=8,
+        "erdMH1chla8day",
+        ("chlorophyll",),
+        PFEG,
+        0.0416667,
+        date(2003, 1, 5),
+        end=date(2022, 5, 21),
+        cells=1,
+        days=8,
     ),
 ]
 KD490 = [
     # DINEOF gap-filled Kd490, 9 km, VIIRS + Sentinel-3A OLCI.
     GridSource(
-        "nesdisNPPN20S3AkdSCIDINEOFDaily", ("kd_490",), PFEG, 0.0833333, date(2018, 2, 9),
-        cells=1, days=2, extra_dims=SURFACE,
+        "nesdisNPPN20S3AkdSCIDINEOFDaily",
+        ("kd_490",),
+        PFEG,
+        0.0833333,
+        date(2018, 2, 9),
+        cells=1,
+        days=2,
+        extra_dims=SURFACE,
+    ),
+    GridSource("erdMH1kd4901day_R2022NRT", ("Kd_490",), PFEG, 0.0416667, date(2022, 3, 1), days=2),
+    GridSource(
+        "erdMH1kd4901day",
+        ("k490",),
+        PFEG,
+        0.0416667,
+        date(2003, 1, 1),
+        end=date(2022, 7, 26),
+        days=2,
     ),
     GridSource(
-        "erdMH1kd4901day_R2022NRT", ("Kd_490",), PFEG, 0.0416667, date(2022, 3, 1), days=2
+        "erdMH1kd4908day_R2022NRT",
+        ("Kd_490",),
+        PFEG,
+        0.0416667,
+        date(2022, 3, 2),
+        cells=1,
+        days=8,
     ),
     GridSource(
-        "erdMH1kd4901day", ("k490",), PFEG, 0.0416667, date(2003, 1, 1),
-        end=date(2022, 7, 26), days=2,
-    ),
-    GridSource(
-        "erdMH1kd4908day_R2022NRT", ("Kd_490",), PFEG, 0.0416667, date(2022, 3, 2),
-        cells=1, days=8,
-    ),
-    GridSource(
-        "erdMH1kd4908day", ("k490",), PFEG, 0.0416667, date(2003, 1, 5),
-        end=date(2022, 5, 29), cells=1, days=8,
+        "erdMH1kd4908day",
+        ("k490",),
+        PFEG,
+        0.0416667,
+        date(2003, 1, 5),
+        end=date(2022, 5, 29),
+        cells=1,
+        days=8,
     ),
 ]
 WAVES = [
     # WaveWatch III global, 0.5 degree, hourly; pfeg redirects to PacIOOS (ww3_global).
     GridSource(
-        "NWW3_Global_Best", ("Thgt",), PFEG, 0.5, date(2017, 1, 1),
-        cells=1, days=0, extra_dims=SURFACE, lon360=True,
+        "NWW3_Global_Best",
+        ("Thgt",),
+        PFEG,
+        0.5,
+        date(2017, 1, 1),
+        cells=1,
+        days=0,
+        extra_dims=SURFACE,
+        lon360=True,
     ),
 ]
 CURRENTS = [
@@ -226,13 +280,17 @@ def _first_answer(
         if tried:
             source["tried"] = tried
         return result, src, source
-    return None, None, {
-        "dataset": None,
-        "date_used": None,
-        "url": tried[-1]["url"] if tried else None,
-        "reason": " | ".join(t["reason"] for t in tried) or "no dataset configured",
-        "tried": tried,
-    }
+    return (
+        None,
+        None,
+        {
+            "dataset": None,
+            "date_used": None,
+            "url": tried[-1]["url"] if tried else None,
+            "reason": " | ".join(t["reason"] for t in tried) or "no dataset configured",
+            "tried": tried,
+        },
+    )
 
 
 # Decimal places kept per value: finer than any of these products resolve.

@@ -68,9 +68,7 @@ def test_static_data_report_parts():
     assert b.fields == {"name": "DIVE BOAT ONE", "ship_type": 37}
 
 
-@pytest.mark.parametrize(
-    "name", ["subscription_confirmation.json", "base_station_report.json"]
-)
+@pytest.mark.parametrize("name", ["subscription_confirmation.json", "base_station_report.json"])
 def test_ignored_message_types(name):
     assert parse_message(load(name)) is None
 

@@ -41,7 +41,9 @@ class FakeSession:
     """
 
     def __init__(self, routes: dict | None = None):
-        self.routes = {k: (list(v) if isinstance(v, list) else v) for k, v in (routes or {}).items()}
+        self.routes = {
+            k: (list(v) if isinstance(v, list) else v) for k, v in (routes or {}).items()
+        }
         self.calls: list[str] = []
 
     def get(self, url, timeout=None, **kwargs):
@@ -111,8 +113,15 @@ def test_build_url_is_a_percent_encoded_griddap_json_query():
 
 def test_build_url_repeats_constraints_per_variable_and_adds_extra_dims():
     src = GridSource(
-        dataset="x", variables=("a", "b"), server=PFEG, resolution=0.5,
-        start=date(2000, 1, 1), cells=1, days=0, extra_dims="[(0.0)]", lon360=True,
+        dataset="x",
+        variables=("a", "b"),
+        server=PFEG,
+        resolution=0.5,
+        start=date(2000, 1, 1),
+        cells=1,
+        days=0,
+        extra_dims="[(0.0)]",
+        lon360=True,
     )
     url = build_url(src, 25.0, -80.3, DAY)
     one = (
