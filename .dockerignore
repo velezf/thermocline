@@ -1,0 +1,15 @@
+# What `docker build` may see: nothing, then only the app and its build inputs. An allowlist,
+# so a dive export, the database (instance/) or .env dropped in the repo never reaches the image.
+# tests/test_container.py holds the same list; change both together.
+*
+!src
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!gunicorn.conf.py
+!scripts/build-libdc.sh
+
+# Caches inside the allowed folders.
+**/__pycache__
+**/.DS_Store

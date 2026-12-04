@@ -1,0 +1,94 @@
+# The checks every push and pull request must pass (ADR 0054), and the same ones to run
+# locally before a merge. Actions are pinned to full commit SHAs, their tags in comments.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: pytest and ruff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      THERMOCLINE_LIBDC: ${{ github.workspace }}/vendor/libdc-install/lib/libdivecomputer.so
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Keyed on the whole build script: LIBDC_COMMIT lives there, and so do its build flags.
+      - name: Restore libdivecomputer
+        id: libdc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/libdc-install
+          key: libdc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-libdc.sh') }}
+
+      - name: Build libdivecomputer
+        if: steps.libdc.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake libtool pkg-config build-essential
+          scripts/build-libdc.sh
+
+      # uv's version is kept the same as the Dockerfile's.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+
+      - run: uv sync --locked
+
+      # The libdc tests skip when the library is missing; this step fails instead.
+      - name: libdivecomputer loads
+        run: >-
+          uv run python -c "import os; from thermocline import libdc;
+          libdc.load(os.environ['THERMOCLINE_LIBDC'], None)"
+
+      - run: uv run pytest -rs
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+
+  js:
+    name: node --test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - run: node --test tests/js/map-ui/*.test.mjs
+      - run: node --test tests/js/logbook/*.test.js
+
+  # ARM, like the instance. Built and checked here; pushing it to a registry comes with the
+  # deploy workflow (feat/infra).
+  image:
+    name: container image (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: thermocline:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: scripts/smoke-image.sh thermocline:ci
