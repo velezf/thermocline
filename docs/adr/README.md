@@ -38,7 +38,7 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0029](0029-batch-edit-blank-keeps-tags-add.md) | Batch edit sets only what was filled in, adds tags, and changes all listed dives or none | accepted |
 | [0030](0030-courses-group-dives-without-merging.md) | Courses group a class's dives without merging them; a course is separate from trips | accepted |
 | [0031](0031-tags-stay-free-text-padi-specialties-suggested.md) | Tags stay free text; your tags and PADI's specialty dives are offered as chips | accepted |
-| [0032](0032-startup-adds-columns-schema-sql-declares.md) | Startup adds the columns schema.sql declares that an existing database lacks | accepted |
+| [0032](0032-startup-adds-columns-schema-sql-declares.md) | Startup adds the columns schema.sql declares that an existing database lacks | accepted; superseded by 0055's versioned migrations, kept as migration 1 for logs from before them |
 | [0033](0033-sites-carry-area-and-country.md) | Sites carry an area and a country, filled from your nearest named site, else OpenStreetMap | accepted |
 | [0034](0034-data-tab-downloads-a-verified-backup.md) | A Data tab downloads a verified backup; the top bar stays as it is | accepted |
 | [0035](0035-streets-basemap-from-openstreetmap.md) | A Streets basemap from OpenStreetMap for inland sites | accepted |

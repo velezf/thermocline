@@ -11,6 +11,7 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | Fact | Authority |
 |---|---|
 | Tables, columns, storage units | `src/thermocline/schema.sql` |
+| Changes to an existing database | `src/thermocline/migrations/` (one numbered module per change; schema.sql must equal their result) |
 | HTTP routes, JSON shapes, CLI commands, route ownership | `docs/api.md` |
 | Display-unit conversion | `src/thermocline/static/js/units.js` |
 | Theme colours | `src/thermocline/static/css/base.css` `:root` |
