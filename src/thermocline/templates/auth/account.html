@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Your account · Thermocline{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body_attrs %} data-page="account"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<section class="auth-card account-card">
+  <h1>{{ account.name }}</h1>
+  <p class="auth-note">{% if account.is_admin %}Admin. {% endif %}{% if local %}This Mac signs you in
+    as its local account (ADR 0058); a passkey lets you sign in anywhere else.{% endif %}</p>
+
+  <h2>Passkeys</h2>
+  {% if passkeys %}
+  <table class="passkeys">
+    <thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+    <tbody>
+      {% for p in passkeys %}
+      <tr data-passkey="{{ p.id }}">
+        <td><input class="passkey-name-input" value="{{ p.name }}" maxlength="60" aria-label="Passkey name">
+          <button type="button" class="btn btn-quiet rename">Rename</button>
+          {% if p.backed_up %}<span class="badge" title="Synced: iCloud Keychain, Google Password Manager or a password manager">synced</span>{% endif %}</td>
+        <td>{{ p.created_at[:10] }}</td>
+        <td>{{ p.last_used_at[:10] if p.last_used_at else "never" }}</td>
+        <td>
+          {% if passkeys | length > 1 %}
+          <button type="button" class="btn btn-quiet remove">Remove</button>
+          <span class="confirm-remove" hidden>Remove it? <button type="button" class="btn btn-danger remove-yes">Remove</button>
+            <button type="button" class="btn btn-quiet keep">Keep</button></span>
+          {% else %}
+          <span class="auth-note" title="Add another before removing this one">your last one</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No passkeys yet. Add one so you can sign in from your phone or another computer.</p>
+  {% endif %}
+  <p class="add-row"><input id="new-passkey-name" type="text" maxlength="60" placeholder="Name it: MacBook, phone…" aria-label="New passkey name">
+    <button type="button" class="btn btn-accent" id="add-passkey">Add a passkey</button></p>
+  <p class="auth-status" id="auth-status" role="status" hidden></p>
+
+  <p><button type="button" class="btn" id="signout">Sign out</button></p>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/auth/pages.js') }}"></script>{% endblock %}

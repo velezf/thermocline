@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ "Join" if kind == "invite" else "Add a passkey" }} · Thermocline{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body_attrs %} data-page="link"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<section class="auth-card">
+  {% if kind == "invite" %}
+  <h1>Join Thermocline</h1>
+  <p>You've been invited. Name your account, then create a passkey: your device asks for Face ID,
+    Touch ID, Windows Hello or your PIN. There is no password.</p>
+  {% else %}
+  <h1>Add a passkey</h1>
+  <p>This recovery link adds a new passkey to your account. Your device asks for Face ID, Touch ID,
+    Windows Hello or your PIN.</p>
+  {% endif %}
+  <form id="link-form" data-kind="{{ kind }}">
+    {% if kind == "invite" %}
+    <label>Your name <input name="name" type="text" maxlength="60" required autocomplete="name"></label>
+    {% endif %}
+    <label>Name this passkey <span class="auth-note">(optional: MacBook, phone…)</span>
+      <input name="passkey_name" type="text" maxlength="60" autocomplete="off"></label>
+    <button type="submit" class="btn btn-accent">{{ "Create my passkey" if kind == "invite" else "Add the passkey" }}</button>
+  </form>
+  <p class="auth-status" id="auth-status" role="status" hidden></p>
+  {% if kind == "invite" %}
+  <p class="auth-note">Good to know: the person who runs this server can read its database, your log
+    included (ADR 0055).</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/auth/pages.js') }}"></script>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Thermocline{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block body_attrs %} data-page="signin"{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <h1>Sign in</h1>
+  <p>Use the passkey on this device: Face ID, Touch ID, Windows Hello or your PIN. On a computer
+    without one, choose <b>Use a phone or tablet</b> and scan the code with your phone.</p>
+  <button type="button" class="btn btn-accent" id="signin-button">Sign in with a passkey</button>
+  <p class="auth-note" id="firefox-windows" hidden>On Windows, Firefox's passkey support is uneven:
+    Edge or Chrome works best.</p>
+  <p class="auth-status" id="auth-status" role="status" hidden></p>
+  <p class="auth-note">No account? Thermocline is by invitation: ask whoever runs it for a link.</p>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='js/auth/pages.js') }}"></script>{% endblock %}

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from flask import Blueprint, g, jsonify, make_response, request
+from flask import Blueprint, g, jsonify, make_response, redirect, render_template, request
 
 from ..db import get_db
 from . import audit, ceremonies, links, sessions
@@ -294,3 +294,43 @@ def remove_passkey(passkey_id: int):
     audit.record(db, "passkey_removed", g.account["id"], passkey["name"])
     db.commit()
     return "", 204
+
+
+# ---------------------------------------------------------------- pages
+
+
+def _page(template: str, **context):
+    response = make_response(render_template(template, **context))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/signin")
+def signin_page():
+    if g.account is not None:
+        return redirect("/")
+    return _page("auth/signin.html")
+
+
+@bp.get("/invite")
+def invite_page():
+    """The token is after "#" in the link (``links.url``): this page never sees it."""
+    return _page("auth/link.html", kind="invite")
+
+
+@bp.get("/recover")
+def recover_page():
+    return _page("auth/link.html", kind="recovery")
+
+
+@bp.get("/account")
+def account_page():
+    rows = get_db().execute(
+        "SELECT * FROM passkey WHERE user_id = ? ORDER BY created_at, id", (g.account["id"],)
+    )
+    return _page(
+        "auth/account.html",
+        account=g.account,
+        passkeys=[dict(r) for r in rows],
+        local=g.get("session_hash") is None,
+    )

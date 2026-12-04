@@ -9,7 +9,8 @@ Every request, in order:
 3. **The account** comes from the session cookie (``sessions``), else from the local account
    (ADR 0058: ``LOCAL_ACCOUNT``, for a request from this machine with no proxy header).
 4. **Every route is private** (ADR 0055) unless its endpoint is in ``PUBLIC_ENDPOINTS``:
-   anyone else gets 401, JSON under ``/api/``.
+   anyone else gets 401 (JSON under ``/api/``), and a page request goes to ``/signin``,
+   coming back afterwards.
 
 Owned queries take the owner from ``current_owner()``, never from the request.
 """
@@ -21,7 +22,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 import click
-from flask import Flask, abort, current_app, g, request
+from flask import Flask, abort, current_app, g, redirect, request, url_for
 from flask.cli import AppGroup
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -36,7 +37,8 @@ from .routes import bp
 RATE_LIMITED = frozenset(
     {"auth.signin_options", "auth.signin_verify", "auth.link_options", "auth.link_verify"}
 )
-PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon"}) | RATE_LIMITED
+PAGES = frozenset({"auth.signin_page", "auth.invite_page", "auth.recover_page"})
+PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon"}) | RATE_LIMITED | PAGES
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
 # Any of these means the request came through a proxy (Caddy adds X-Forwarded-For, ADR 0054).
@@ -44,7 +46,7 @@ PROXY_HEADERS = ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "X-Real-IP"
 
 UNAUTHORIZED_PAGE = """<!doctype html>
 <meta charset="utf-8"><title>Sign in · thermocline</title>
-<p>You need to sign in to use thermocline.</p>
+<p>You need to <a href="/signin">sign in</a> to use thermocline.</p>
 """
 
 
@@ -130,6 +132,8 @@ def _sign_in():
     if g.account is None and request.endpoint not in PUBLIC_ENDPOINTS:
         if request.path.startswith("/api/"):
             return {"error": "sign in first"}, 401
+        if request.method == "GET":  # a page: sign in, then come back to it
+            return redirect(url_for("auth.signin_page", next=request.full_path.rstrip("?")))
         return UNAUTHORIZED_PAGE, 401, {"Content-Type": "text/html; charset=utf-8"}
     return None
 
@@ -257,5 +261,6 @@ def init_app(app: Flask) -> None:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxies)
     app.extensions["auth_rate"] = RateLimiter()
     app.before_request(_sign_in)
+    app.context_processor(lambda: {"signed_in": g.get("account")})  # the top bar's name
     app.register_blueprint(bp)
     app.cli.add_command(users)

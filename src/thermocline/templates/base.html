@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% block body_class %}{% endblock %}"{% block body_attrs %}{% endblock %}>
   <header class="topbar">
     <a class="brand" href="/">Thermocline</a>
     <nav>
@@ -20,6 +20,7 @@
       <a href="/trips">Trips</a>
       <a href="/import">Import</a>
     </nav>
+    {% if signed_in %}<a class="account" href="/account">{{ signed_in.name }}</a>{% endif %}
   </header>
   <main>{% block content %}{% endblock %}</main>
   {% block scripts %}{% endblock %}
