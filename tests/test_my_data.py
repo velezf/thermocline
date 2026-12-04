@@ -80,3 +80,27 @@ def test_only_an_admin_sees_the_servers_backups_and_paths(app, client, conn, two
     conn.commit()
     page = client.get("/data").get_data(as_text=True)
     assert app.config["BACKUP_DIR"] in page and app.config["DATABASE"] in page
+
+
+def test_my_data_carries_no_sign_in_records_but_my_own_passkeys(client, conn, two_logs, tmp_path):
+    """Sessions, links, challenges and the audit log are the server's (ADR 0056)."""
+    conn.executescript(
+        """
+        INSERT INTO passkey (id, user_id, credential_id, public_key, name)
+            VALUES (1, 1, X'01', X'02', 'mine'), (2, 2, X'03', X'04', 'theirs');
+        INSERT INTO session (token_hash, user_id, passkey_id, expires_at)
+            VALUES ('h1', 1, 1, '2999-01-01'), ('h2', 2, 2, '2999-01-01');
+        INSERT INTO invite (token_hash, kind, email, expires_at)
+            VALUES ('t1', 'invite', 'friend@example.com', '2999-01-01');
+        INSERT INTO auth_challenge (id, challenge, purpose, expires_at)
+            VALUES ('c1', X'05', 'signin', '2999-01-01');
+        INSERT INTO auth_event (kind, user_id, ip) VALUES ('signin', 2, '203.0.113.9');
+        """
+    )
+    conn.commit()
+    path, data = download(client, tmp_path)
+    copy = sqlite3.connect(path)
+    assert copy.execute("SELECT name FROM passkey").fetchall() == [("mine",)]
+    for table in ("session", "invite", "auth_challenge", "auth_event"):
+        assert copy.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table
+    assert b"friend@example.com" not in data and b"203.0.113.9" not in data

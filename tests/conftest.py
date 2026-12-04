@@ -32,6 +32,8 @@ def app(tmp_path):
             "LIBDC_PATH": os.environ.get("THERMOCLINE_LIBDC") or None,
             # Signed in as account 1 (ADR 0058: the test client's requests come from 127.0.0.1).
             "LOCAL_ACCOUNT": 1,
+            # Where the app is served, for passkeys (ADR 0056); tests/softauthn.py answers it.
+            "ORIGIN": "http://localhost:8787",
         }
     )
     yield signed_in(app)

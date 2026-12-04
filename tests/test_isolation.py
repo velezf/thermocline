@@ -36,6 +36,8 @@ OWNED = (
     "conditions_snapshot",
     "photo",
     "site_note",
+    "passkey",
+    "session",
 )
 
 
@@ -71,6 +73,10 @@ def world(app, conn):
         INSERT INTO combination_dive (dive_id, user_id, combination_id) VALUES (1, 1, 1), (2, 1, 1);
         INSERT INTO setting (user_id, key, value) VALUES (1, 'units', 'metric');
         INSERT INTO photo (id, user_id, dive_id, path, caption) VALUES (1, 1, 1, 'p.jpg', '{SECRET}');
+        INSERT INTO passkey (id, user_id, credential_id, public_key, name)
+            VALUES (1, 1, X'0102', X'0304', '{SECRET} phone');
+        INSERT INTO session (token_hash, user_id, passkey_id, expires_at)
+            VALUES ('{SECRET}-hash', 1, 1, '2999-01-01T00:00:00Z');
         """
     )
     conn.commit()
@@ -89,7 +95,14 @@ def owned_by_a(conn) -> dict:
 
 # A's private site stands for site ids: it must answer as a missing one. The shared reef, which
 # A added, has its own tests below.
-A_IDS = {"dive_id": 1, "trip_id": 1, "course_id": 1, "combination_id": 1, "site_id": 2}
+A_IDS = {
+    "dive_id": 1,
+    "trip_id": 1,
+    "course_id": 1,
+    "combination_id": 1,
+    "site_id": 2,
+    "passkey_id": 1,
+}
 NEW_DIVE = {"start_local": "2025-08-01T10:00", "duration_s": 600, "max_depth_m": 5}
 
 # (method, rule) -> request: "json" body, "query", "file" upload; "a_ids" for routes that
@@ -159,8 +172,29 @@ CASES: dict[tuple[str, str], dict] = {
     ("GET", "/sites"): {},
     ("GET", "/trips"): {},
     ("GET", "/trips/<int:trip_id>"): {"a_ids": True},
+    # signing in (public) and your account (ADR 0056)
+    ("POST", "/api/auth/signin/options"): {},
+    ("POST", "/api/auth/signin/verify"): {
+        "json": {"challenge_id": "x", "credential": {"rawId": "AQI"}}
+    },
+    ("POST", "/api/auth/link/options"): {"json": {"token": "x" * 43, "name": "B"}},
+    ("POST", "/api/auth/link/verify"): {"json": {"token": "x" * 43, "challenge_id": "x"}},
+    ("POST", "/api/auth/signout"): {},
+    ("GET", "/api/account"): {},
+    ("POST", "/api/account/passkeys/options"): {},
+    ("POST", "/api/account/passkeys/verify"): {"json": {"challenge_id": "x", "credential": {}}},
+    ("PATCH", "/api/account/passkeys/<int:passkey_id>"): {"a_ids": True, "json": {"name": "x"}},
+    ("DELETE", "/api/account/passkeys/<int:passkey_id>"): {"a_ids": True},
 }
 PUBLIC = {"static", "healthz", "favicon"}
+
+
+def test_b_cannot_sign_in_with_as_passkey_or_session(app, world):
+    """A's session cookie (if B had its hash, not its token) and A's passkey do nothing for B."""
+    stranger = app.test_client()
+    stranger.set_cookie("thermocline_session", f"{SECRET}-hash")
+    app.config["LOCAL_ACCOUNT"] = None
+    assert stranger.get("/api/account").status_code == 401
 
 
 def routes(app):
