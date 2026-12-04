@@ -64,3 +64,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0055](0055-one-shared-database-with-an-owner-on-every-row.md) | Friends share one database: every row a person owns carries their account, and sites are shared places | accepted |
 | [0056](0056-sign-in-with-passkeys-by-invitation.md) | Sign-in is by passkey only, and accounts come only from an invitation | accepted |
 | [0057](0057-buddies-and-dives-done-together.md) | Buddies see each other's dives, and a dive done together shows who was there | accepted |
+| [0058](0058-until-passkeys-the-mac-signs-in-one-local-account.md) | Until passkeys, the app signs in one local account, on the Mac only | proposed |

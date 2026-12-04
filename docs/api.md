@@ -9,6 +9,23 @@ the browser, in `static/js/units.js`.
 Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that needs the
 network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
 
+**Every route needs a signed-in account** (ADR 0055) except `GET /healthz`, `GET /favicon.ico`
+and `/static/`. Without one: `401 {"error": "sign in first"}` under `/api/`, a short 401 page
+elsewhere, for unknown paths too. Every route shows and changes only the signed-in account's
+own rows (sites are a shared catalog). Another account's dive, trip, course or combination
+answers exactly as a missing one does (404, never 403); in a request body, its ids are
+"unknown" like ids that do not exist. `tests/test_isolation.py` checks every route.
+
+## Accounts — owner `thermocline.auth`
+
+| Command / setting | Shape |
+|---|---|
+| `THERMOCLINE_LOCAL_ACCOUNT=<id>` | Until passkeys (ADR 0056), the only way in: the app acts as that account for a request from this machine (`127.0.0.1`, `::1`) carrying no proxy header (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`, `X-Real-IP`), if it exists and is not disabled (ADR 0058). Not a number → the app does not start. |
+| `flask users create NAME [--admin]` | Creates an account; prints `created account <id>: NAME`. |
+| `flask users list` | One line per account: id, name, `(admin, disabled)` as they apply. |
+| `flask users rename ID NAME` | Renames an account; exit 1 if there is none. |
+| `--user ID` on `import-shearwater` and `export-subsurface` | Whose log the command uses. Without it: the local account, else the only account; with several and no local account it stops and asks for `--user`. |
+
 ## App — owner the app factory (`create_app` in `src/thermocline/__init__.py`)
 
 | Route | Shape |
@@ -20,9 +37,9 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 
 | Route / command | Shape |
 |---|---|
-| `flask import-shearwater PATH` | Imports a Shearwater Cloud database export. Prints `added N, already had M`. Re-running on the same or a newer export never duplicates and never overwrites user-edited logbook fields. |
+| `flask import-shearwater PATH [--user ID]` | Imports a Shearwater Cloud database export into one account's log. Prints `added N, already had M`. Re-running on the same or a newer export never duplicates and never overwrites user-edited logbook fields; the same export imported by another account becomes that account's own dives. |
 | `GET /import` | Upload page (template `importers/import.html`). |
-| `POST /import` (multipart field `file`) | Same import as the CLI. Redirects to `/inbox` when any new dive lacks a site, else to `/`. |
+| `POST /import` (multipart field `file`) | Same import as the CLI, into the signed-in account's log. Redirects to `/inbox` when any new dive lacks a site, else to `/`. |
 
 ## Backups — owner `thermocline.backup`
 
@@ -31,13 +48,14 @@ network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is fa
 | `flask backup [--dest DIR]` | Backs up now to `BACKUP_DIR` (or `DIR`). Prints `backed up to <path>`; exit 1 if the copy fails verification. |
 | automatic | Once a day while the app serves requests (a request looks at most hourly); off when `TESTING`. Failures are logged, never shown as an error page. |
 | before every import | `flask import-shearwater` and `POST /import` back up first (label `pre-import`); a failed backup is logged and the import still runs. |
-| `GET /data` | "Your data" page (template `backup/data.html`, a logbook tab): totals, the download below, the Subsurface export, the backups in `BACKUP_DIR` newest first, and the database path to restore over. |
-| `GET /data/thermocline.sqlite3` | The whole database as a download named `thermocline-<YYYYmmdd-HHMMSS>-export.sqlite3` (`application/vnd.sqlite3`, `Cache-Control: no-store`), verified like any backup and made in a temporary folder, never in `BACKUP_DIR` (ADR 0034). A copy that fails verification → `500` text, no file. |
+| `GET /data` | "Your data" page (template `backup/data.html`, a logbook tab): the account's totals, the download below and the Subsurface export. An admin also sees the whole-database backups in `BACKUP_DIR` newest first, its size, and the database path to restore over. |
+| `GET /data/thermocline.sqlite3` | "My data" (ADR 0055): the signed-in account's own rows, the sites its dives use and the points of interest they link to, as a download named `thermocline-<YYYYmmdd-HHMMSS>-export.sqlite3` (`application/vnd.sqlite3`, `Cache-Control: no-store`). Made from a verified backup in a temporary folder, never in `BACKUP_DIR` (ADR 0034), with every other account's rows removed, rebuilt (VACUUM) so nothing removed lingers, and checked again. A copy that fails → `500` text, no file. |
 
 Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import|export>.sqlite3`, each a verified SQLite
 copy (integrity check and per-table row counts); the newest `BACKUP_KEEP` (14) are kept.
 `BACKUP_DIR` is a `backups` folder next to the database unless `THERMOCLINE_BACKUP_DIR` is set.
-To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
+To restore, stop the app and copy a backup over `instance/thermocline.sqlite3` (whole-database
+backups only; a "my data" file holds one account's rows).
 
 ## Dives, sites, settings — owner `thermocline.api`
 
@@ -63,7 +81,7 @@ To restore, stop the app and copy a backup over `instance/thermocline.sqlite3`.
 | `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
 | `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` (`bbox` = `[w, s, e, n]`, `name` = full display name) place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
 | `GET /api/reverse?lat=&lon=` | → `{name}` short place label for a dropped pin. |
-| `GET /api/settings` / `PUT /api/settings` | → `{units: "imperial"|"metric"}` (default imperial). |
+| `GET /api/settings` / `PUT /api/settings` | → `{units: "imperial"|"metric"}`, the signed-in account's own (default imperial). |
 
 `DiveSummary` = `{id, dive_number, start_local, duration_s, max_depth_m, min_temp_c, site_id, site_name, lat, lon}`.
 `Site` = all `site` columns.
@@ -98,7 +116,7 @@ place search (`parseCoordinates` in `static/js/map/search.js`, ADR 0040).
 | `GET /api/conditions?lat=&lon=&date=YYYY-MM-DD` | → `Conditions` computed now, not stored. |
 | `POST /api/dives/<id>/conditions` | Captures and stores the snapshot for the dive's site and date → `Conditions` (201), replacing any stored snapshot (calling it is the explicit re-capture). 409 if the dive has no site. |
 | `GET /api/dives/<id>/conditions` | → stored `Conditions` or 404. |
-| `flask capture-conditions [--missing]` | Captures snapshots for dives that have a site but none yet. |
+| `flask capture-conditions [--missing]` | Captures snapshots for dives that have a site but none yet, every account's (an operator command); each snapshot belongs to its dive's owner. |
 
 `Conditions` = the `conditions_snapshot` columns, with `sources` decoded from `sources_json`. At an inland site, where neither sea-temperature product has water within reach (both answer with no value nearby, not an outage), `wave_height_m` is null and its source says so: the wave model's nearest sea cell would be far away. With a Copernicus Marine login, currents from June 2022 come from the Copernicus model at the dive's hour, with `time_used`, the cell's `lat`/`lon` and no `url` (ADR 0048); otherwise, or when it fails (listed under `tried`), from NOAA `nesdisSSH1day`.
 
@@ -144,10 +162,10 @@ dev server must run threaded (Flask's default) for SSE.
 
 | Route / command | Shape |
 |---|---|
-| `GET /export/subsurface.ssrf` | The whole log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the Data page. |
-| `flask export-subsurface PATH` | Writes the same file to `PATH`; prints `exported N dives to PATH`. |
+| `GET /export/subsurface.ssrf` | The signed-in account's log as Subsurface XML (divelog version 3), as a download named `thermocline-<YYYY-MM-DD>.ssrf`. Linked from the Data page. |
+| `flask export-subsurface PATH [--user ID]` | Writes one account's log the same way to `PATH`; prints `exported N dives to PATH`. |
 
-Contents: every site (gps, notes; kind and wishlist in `description`), trip (`location` = name,
+Contents: the sites the account's dives use (gps, notes; kind and wishlist in `description`), trip (`location` = name,
 `notes` = journal) and dive (number, date/time, duration, rating, tags, buddy, divemaster, journal
 as `notes`, suit, cylinders per gas with tank and start/end pressure, weight, computer model,
 max/mean depth, water temperature, surface pressure, samples). Serial, visibility in metres and
@@ -158,7 +176,7 @@ neither are dive titles and courses (Subsurface has no field for them).
 
 | Route | Shape |
 |---|---|
-| `GET /api/outlook/sites/<id>` | → `Outlook`: a call per day for the site from forecast wind, waves and current judged against its exposure (ADR 0050). Kept per site for 3 hours (10 minutes when a source failed). 404 unknown site, 503 network disabled. A failing source never fails the answer: it is listed in `missing`, with the reason in `sources`. |
+| `GET /api/outlook/sites/<id>` | → `Outlook`: a call per day for the site from forecast wind, waves and current judged against its exposure (ADR 0050). Kept per site and account for 3 hours (10 minutes when a source failed): the yardstick is personal. 404 unknown site, 503 network disabled. A failing source never fails the answer: it is listed in `missing`, with the reason in `sources`. |
 
 `Outlook` = `{site_id, generated_at, exposure, days, sources, missing, yardstick}`:
 
@@ -184,4 +202,4 @@ neither are dive titles and courses (Subsurface has no field for them).
   `{dataset, reason}`.
 - `missing` = the factors (or `exposure`) that could not be had; `current` without a Copernicus
   login.
-- `yardstick` = `{wave_height_m, current_speed_ms}`: the largest in `conditions_snapshot`, or null.
+- `yardstick` = `{wave_height_m, current_speed_ms}`: the largest in the account's own `conditions_snapshot` rows, or null.
