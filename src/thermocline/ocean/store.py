@@ -79,30 +79,39 @@ def row_to_conditions(row: sqlite3.Row) -> dict:
     return out
 
 
-def load_snapshot(conn: sqlite3.Connection, dive_id: int) -> dict | None:
-    row = conn.execute("SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)).fetchone()
+def load_snapshot(conn: sqlite3.Connection, owner: int, dive_id: int) -> dict | None:
+    row = conn.execute(
+        "SELECT * FROM conditions_snapshot WHERE dive_id = ? AND user_id = ?", (dive_id, owner)
+    ).fetchone()
     return None if row is None else row_to_conditions(row)
 
 
-def save_snapshot(conn: sqlite3.Connection, dive_id: int, cond: dict) -> dict:
-    """Insert or replace the dive's snapshot; returns it as stored."""
-    cols = ("dive_id", "captured_at", *MEASUREMENTS, "sources_json")
-    values = (dive_id, utc_now(), *(cond[c] for c in MEASUREMENTS), json.dumps(cond["sources"]))
+def save_snapshot(conn: sqlite3.Connection, owner: int, dive_id: int, cond: dict) -> dict:
+    """Insert or replace the dive's snapshot (the dive's owner's); returns it as stored."""
+    cols = ("dive_id", "user_id", "captured_at", *MEASUREMENTS, "sources_json")
+    values = (
+        dive_id,
+        owner,
+        utc_now(),
+        *(cond[c] for c in MEASUREMENTS),
+        json.dumps(cond["sources"]),
+    )
     conn.execute(
         f"INSERT OR REPLACE INTO conditions_snapshot ({', '.join(cols)}) "
         f"VALUES ({', '.join('?' * len(cols))})",
         values,
     )
     conn.commit()
-    return load_snapshot(conn, dive_id)
+    return load_snapshot(conn, owner, dive_id)
 
 
-def dive_place(conn: sqlite3.Connection, dive_id: int) -> sqlite3.Row | None:
-    """The dive's id, start time and site position (lat/lon null without a site)."""
+def dive_place(conn: sqlite3.Connection, owner: int, dive_id: int) -> sqlite3.Row | None:
+    """``owner``'s dive: its id, owner, start time and site position (lat/lon null without a
+    site), or None."""
     return conn.execute(
-        "SELECT d.id, d.start_local, s.lat, s.lon, s.name AS site_name "
-        "FROM dive d LEFT JOIN site s ON s.id = d.site_id WHERE d.id = ?",
-        (dive_id,),
+        "SELECT d.id, d.user_id, d.start_local, s.lat, s.lon, s.name AS site_name "
+        "FROM dive d LEFT JOIN site s ON s.id = d.site_id WHERE d.id = ? AND d.user_id = ?",
+        (dive_id, owner),
     ).fetchone()
 
 
@@ -127,4 +136,4 @@ def capture(app: Flask, conn: sqlite3.Connection, place: sqlite3.Row) -> dict:
         delay=request_delay(app),
         copernicus_currents=copernicus_currents(app),
     )
-    return save_snapshot(conn, place["id"], cond)
+    return save_snapshot(conn, place["user_id"], place["id"], cond)

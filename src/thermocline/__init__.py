@@ -23,6 +23,8 @@ DEFAULT_PORT = 8787
 FAVICON_MAX_AGE_S = 7 * 24 * 3600
 
 FEATURES = (
+    # First: its sign-in check runs before every other feature's request hooks (ADR 0055).
+    "thermocline.auth",
     "thermocline.backup",
     "thermocline.importers.cli",
     "thermocline.api",
@@ -83,6 +85,9 @@ def create_app(test_config: dict | None = None) -> Flask:
             continue
         module = importlib.import_module(name)
         module.init_app(app)
+
+    # After the features: migrating an older database needs the backup feature first.
+    db.upgrade(app)
 
     @app.errorhandler(404)
     @app.errorhandler(405)

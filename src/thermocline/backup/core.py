@@ -97,3 +97,58 @@ def make_backup(
     for old in list_backups(dest)[max(keep, 1) :]:
         old.unlink(missing_ok=True)
     return path
+
+
+# Tables of a person's own rows (ADR 0055). Deleting another owner's dives takes their
+# samples, raw logs, conditions, course and combination memberships and photos with them.
+OWNED_TABLES = (
+    "dive",
+    "trip",
+    "course",
+    "combination",
+    "import_source",
+    "setting",
+    "photo",
+    "site_note",
+)
+
+
+def make_personal_copy(
+    db_path: str | Path, dest_dir: str | Path, owner: int, *, label: str
+) -> Path:
+    """A verified copy of ``owner``'s data alone ("my data", ADR 0055); returns its path.
+
+    The copy starts as a verified backup, then loses every other account's rows, every site
+    that is not the owner's (created, dived or noted by them), who added the shared sites it
+    keeps (ADR 0055: never shown), and every point of interest its sites don't link to. It
+    is rebuilt with VACUUM, so nothing deleted lingers in its free pages, and checked again.
+    """
+    path = make_backup(db_path, dest_dir, label=label, keep=1_000_000)
+    try:
+        with closing(sqlite3.connect(path)) as copy:
+            copy.execute("PRAGMA foreign_keys = ON")
+            for table in OWNED_TABLES:
+                copy.execute(f"DELETE FROM {table} WHERE user_id <> ?", (owner,))
+            copy.execute(
+                "DELETE FROM site WHERE created_by IS NOT ? "
+                "AND id NOT IN (SELECT site_id FROM dive WHERE site_id IS NOT NULL) "
+                "AND id NOT IN (SELECT site_id FROM site_note)",
+                (owner,),
+            )
+            copy.execute("UPDATE site SET created_by = NULL WHERE created_by IS NOT ?", (owner,))
+            copy.execute("DELETE FROM user WHERE id <> ?", (owner,))
+            copy.execute(
+                "DELETE FROM poi WHERE id NOT IN (SELECT poi_id FROM site WHERE poi_id IS NOT NULL)"
+            )
+            copy.commit()
+            copy.execute("VACUUM")
+            check = copy.execute("PRAGMA integrity_check").fetchone()[0]
+            broken = copy.execute("PRAGMA foreign_key_check").fetchall()
+        if check != "ok" or broken:
+            raise BackupError(f"the copy of account {owner}'s data did not verify")
+    except BaseException as exc:
+        path.unlink(missing_ok=True)
+        if isinstance(exc, sqlite3.Error):
+            raise BackupError(f"copying account {owner}'s data failed: {exc}") from exc
+        raise
+    return path

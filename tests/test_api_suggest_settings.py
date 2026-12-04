@@ -106,6 +106,6 @@ def test_settings_put_rejects_bad(client, payload):
 
 
 def test_settings_ignores_corrupt_stored_value(client, conn):
-    conn.execute("INSERT INTO setting (key, value) VALUES ('units', 'furlongs')")
+    conn.execute("INSERT INTO setting (user_id, key, value) VALUES (1, 'units', 'furlongs')")
     conn.commit()
     assert client.get("/api/settings").get_json() == {"units": "imperial"}

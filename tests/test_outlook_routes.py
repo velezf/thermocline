@@ -7,6 +7,7 @@ import math
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import signed_in
 from test_outlook_forecast import RECORDED, FakeResponse, OutlookSession
 
 from thermocline import create_app
@@ -63,6 +64,7 @@ def outlook_app(tmp_path, monkeypatch):
             "OUTLOOK_CMEMS_SERIES": reader,
         }
     )
+    signed_in(app)
     app.test_session, app.test_reader = session, reader
     return app
 
@@ -186,6 +188,7 @@ def test_without_a_copernicus_login_the_current_is_left_out(tmp_path, monkeypatc
             "OCEAN_HTTP_SESSION": OutlookSession(RECORDED),
         }
     )
+    signed_in(app)
     c = connect(app.config["DATABASE"])
     site = add_site(c, "Lee", *LEE)
     c.close()
@@ -225,19 +228,36 @@ def test_tiles_that_fail_leave_the_exposure_unknown(oc, db, outlook_app):
     assert db.execute("SELECT COUNT(*) FROM site_exposure").fetchone()[0] == 0
 
 
-def test_franks_logged_dives_set_the_yardstick(oc, db):
-    site = add_site(db, "Windward", *WINDWARD)
+def _logged(db, owner, site, n, wave, current):
     dive = db.execute(
-        "INSERT INTO dive (fingerprint, start_local, site_id) VALUES ('t:1', '2025-06-01T10:00:00', ?)",
-        (site,),
+        "INSERT INTO dive (user_id, fingerprint, start_local, site_id) "
+        "VALUES (?, ?, '2025-06-01T10:00:00', ?)",
+        (owner, f"t:{n}", site),
     ).lastrowid
     db.execute(
-        "INSERT INTO conditions_snapshot (dive_id, wave_height_m, current_speed_ms) VALUES (?, 0.5, 0.05)",
-        (dive,),
+        "INSERT INTO conditions_snapshot (dive_id, user_id, wave_height_m, current_speed_ms) "
+        "VALUES (?, ?, ?, ?)",
+        (dive, owner, wave, current),
     )
+
+
+def test_your_logged_dives_set_the_yardstick(oc, db):
+    site = add_site(db, "Windward", *WINDWARD)
+    _logged(db, 1, site, 1, 0.5, 0.05)
     db.commit()
     body = oc.get(f"/api/outlook/sites/{site}").get_json()
     assert body["yardstick"] == {"wave_height_m": 0.5, "current_speed_ms": 0.05}
     notes = {r["factor"]: r["notes"] for r in body["days"][0]["reasons"]}
     assert "rougher than any dive you've logged" in notes["waves"]
     assert "stronger than any dive you've logged" in notes["current"]
+
+
+def test_someone_elses_dives_never_set_your_yardstick(oc, db):
+    """The yardstick is personal (ADR 0055), and the outlook cache is kept per diver."""
+    site = add_site(db, "Windward", *WINDWARD)
+    db.execute("INSERT INTO user (id, name) VALUES (2, 'B')")
+    _logged(db, 1, site, 1, 0.5, 0.05)
+    _logged(db, 2, site, 2, 3.0, 1.5)
+    db.commit()
+    body = oc.get(f"/api/outlook/sites/{site}").get_json()
+    assert body["yardstick"] == {"wave_height_m": 0.5, "current_speed_ms": 0.05}

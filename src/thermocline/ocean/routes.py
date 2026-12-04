@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from flask import Blueprint, current_app, jsonify, request
 
+from ..auth import current_owner
 from ..db import get_db
 from . import particles
 from .conditions import compute_conditions
@@ -154,7 +155,7 @@ def live_conditions():
 @bp.post("/api/dives/<int:dive_id>/conditions")
 def capture_dive_conditions(dive_id: int):
     conn = get_db()
-    place = dive_place(conn, dive_id)
+    place = dive_place(conn, current_owner(), dive_id)
     if place is None:
         return error("dive not found", 404)
     if place["lat"] is None:
@@ -167,7 +168,7 @@ def capture_dive_conditions(dive_id: int):
 
 @bp.get("/api/dives/<int:dive_id>/conditions")
 def stored_dive_conditions(dive_id: int):
-    snapshot = load_snapshot(get_db(), dive_id)
+    snapshot = load_snapshot(get_db(), current_owner(), dive_id)
     if snapshot is None:
         return error("no conditions snapshot for this dive", 404)
     return jsonify(snapshot)

@@ -81,7 +81,12 @@ if (siteForm) {
     const site = siteToEdit([...picked], sites);
     if (!site) return;
     siteForm.dataset.id = String(site.id);
-    $("site-form-title").textContent = `Editing ${site.name}.`;
+    // a shared site someone else added: only your wishlist and notes change (ADR 0055)
+    const editable = site.editable !== false;
+    for (const input of [f.name, f.kind, f.area, f.country]) input.disabled = !editable;
+    $("site-form-title").textContent = editable
+      ? `Editing ${site.name}.`
+      : `${site.name} is a shared site someone else added: your wishlist and notes are yours to change.`;
     $("site-form-map").href = `/?site=${site.id}&lat=${site.lat}&lon=${site.lon}`;
     f.name.value = site.name;
     f.kind.value = site.kind;
@@ -91,7 +96,7 @@ if (siteForm) {
     f.wishlist.checked = site.wishlist;
     $("site-status").textContent = "";
     siteForm.hidden = false;
-    f.name.focus();
+    (editable ? f.name : f.notes).focus();
   });
   $("site-cancel").addEventListener("click", () => { siteForm.hidden = true; });
   siteForm.addEventListener("submit", async (e) => {

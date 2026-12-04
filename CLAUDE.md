@@ -11,12 +11,14 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | Fact | Authority |
 |---|---|
 | Tables, columns, storage units | `src/thermocline/schema.sql` |
+| Changes to an existing database | `src/thermocline/migrations/` (one numbered module per change; schema.sql must equal their result) |
 | HTTP routes, JSON shapes, CLI commands, route ownership | `docs/api.md` |
 | Display-unit conversion | `src/thermocline/static/js/units.js` |
 | Theme colours | `src/thermocline/static/css/base.css` `:root` |
 | Dev server port | `DEFAULT_PORT` in `src/thermocline/__init__.py` |
 | libdivecomputer version | `LIBDC_COMMIT` in `scripts/build-libdc.sh` |
 | Feature packages loaded by the app | `FEATURES` in `src/thermocline/__init__.py` |
+| Who is signed in; the owner every owned query filters by | `current_owner()` in `src/thermocline/auth/__init__.py` |
 | Checks every merge must pass | `.github/workflows/ci.yml` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 

@@ -17,6 +17,9 @@ from flask import Blueprint, abort, render_template
 from .. import web
 from ..api.areas import AREA_NEAR_M
 from ..api.dives import DIVE_MODES, is_manual
+from ..api.siteaccess import my_site_rows, site_rows, visible_site
+from ..api.sites import my_dive_counts
+from ..auth import current_owner
 from ..db import get_db
 from . import combinations, sheet
 from .courses import all_courses, course_of_dives
@@ -36,6 +39,7 @@ SAMPLE_COLS = (
     "tts_s",
 )
 
+# Every use adds "WHERE dive.user_id = ?" (or a join, then it): the signed-in account's dives.
 LIST_SQL = """
     SELECT dive.*, site.name AS site_name, site.area AS site_area, site.country AS site_country
     FROM dive LEFT JOIN site ON site.id = dive.site_id
@@ -44,7 +48,8 @@ LIST_SQL = """
 
 def your_tags(db: sqlite3.Connection) -> list[dict]:
     """Every tag in the log with how many dives carry it (tag suggestions, ADR 0031)."""
-    return sheet.tag_counts(r["tags"] for r in db.execute("SELECT tags FROM dive WHERE tags <> ''"))
+    rows = db.execute("SELECT tags FROM dive WHERE user_id = ? AND tags <> ''", (current_owner(),))
+    return sheet.tag_counts(r["tags"] for r in rows)
 
 
 @bp.app_template_global()
@@ -73,8 +78,9 @@ def _neighbour(db: sqlite3.Connection, dive: sqlite3.Row, older: bool):
     op, order = ("<", "DESC") if older else (">", "ASC")
     return db.execute(
         f"SELECT id, dive_number, start_local, duration_s FROM dive "
-        f"WHERE (start_local, id) {op} (?, ?) ORDER BY start_local {order}, id {order} LIMIT 1",
-        (dive["start_local"], dive["id"]),
+        f"WHERE user_id = ? AND (start_local, id) {op} (?, ?) "
+        f"ORDER BY start_local {order}, id {order} LIMIT 1",
+        (current_owner(), dive["start_local"], dive["id"]),
     ).fetchone()
 
 
@@ -89,29 +95,38 @@ def _gases(gases_json: str) -> list:
 @bp.get("/dives/<int:dive_id>")
 def dive_sheet(dive_id: int):
     db = get_db()
-    dive = db.execute("SELECT * FROM dive WHERE id = ?", (dive_id,)).fetchone()
+    owner = current_owner()
+    dive = db.execute(
+        "SELECT * FROM dive WHERE id = ? AND user_id = ?", (dive_id, owner)
+    ).fetchone()
     if dive is None:
         abort(404)
     site = trip = None
     if dive["site_id"] is not None:
-        site = db.execute("SELECT * FROM site WHERE id = ?", (dive["site_id"],)).fetchone()
+        site = visible_site(dive["site_id"])
     if dive["trip_id"] is not None:
-        trip = db.execute("SELECT id, name FROM trip WHERE id = ?", (dive["trip_id"],)).fetchone()
+        trip = db.execute(
+            "SELECT id, name FROM trip WHERE id = ? AND user_id = ?", (dive["trip_id"], owner)
+        ).fetchone()
     course = db.execute(
         "SELECT course.id, course.name, course.agency FROM course_dive "
-        "JOIN course ON course.id = course_dive.course_id WHERE course_dive.dive_id = ?",
-        (dive_id,),
+        "JOIN course ON course.id = course_dive.course_id "
+        "WHERE course_dive.dive_id = ? AND course_dive.user_id = ?",
+        (dive_id, owner),
     ).fetchone()
     combined = combinations.combined_for_dive(db, dive_id)
     prev, nxt = _neighbour(db, dive, older=True), _neighbour(db, dive, older=False)
     samples = [
         dict(r)
         for r in db.execute(
-            f"SELECT {', '.join(SAMPLE_COLS)} FROM sample WHERE dive_id = ? ORDER BY t_s",
-            (dive_id,),
+            f"SELECT {', '.join(SAMPLE_COLS)} FROM sample "
+            "WHERE dive_id = ? AND user_id = ? ORDER BY t_s",
+            (dive_id, owner),
         )
     ]
-    cond = db.execute("SELECT * FROM conditions_snapshot WHERE dive_id = ?", (dive_id,)).fetchone()
+    cond = db.execute(
+        "SELECT * FROM conditions_snapshot WHERE dive_id = ? AND user_id = ?", (dive_id, owner)
+    ).fetchone()
     used = None
     if dive["start_pressure_bar"] is not None and dive["end_pressure_bar"] is not None:
         used = dive["start_pressure_bar"] - dive["end_pressure_bar"]
@@ -153,7 +168,10 @@ def dive_sheet(dive_id: int):
 @bp.get("/logbook")
 def logbook():
     db = get_db()
-    dives = db.execute(LIST_SQL + " ORDER BY dive.start_local DESC, dive.id DESC").fetchall()
+    dives = db.execute(
+        LIST_SQL + " WHERE dive.user_id = ? ORDER BY dive.start_local DESC, dive.id DESC",
+        (current_owner(),),
+    ).fetchall()
     # one row per single dive or combination (ADR 0051); a row reads like its first dive
     rows = combinations.entries(dives, combinations.combination_of_dives(db))
     deepest = None
@@ -253,7 +271,9 @@ def _entries(db: sqlite3.Connection, dives) -> list:
 
 def _trip_dives(db: sqlite3.Connection, trip_id: int) -> list[sqlite3.Row]:
     return db.execute(
-        LIST_SQL + " WHERE dive.trip_id = ? ORDER BY dive.start_local, dive.id", (trip_id,)
+        LIST_SQL
+        + " WHERE dive.user_id = ? AND dive.trip_id = ? ORDER BY dive.start_local, dive.id",
+        (current_owner(), trip_id),
     ).fetchall()
 
 
@@ -277,7 +297,9 @@ def trips():
 @bp.get("/trips/<int:trip_id>")
 def trip_page(trip_id: int):
     db = get_db()
-    trip = db.execute("SELECT * FROM trip WHERE id = ?", (trip_id,)).fetchone()
+    trip = db.execute(
+        "SELECT * FROM trip WHERE id = ? AND user_id = ?", (trip_id, current_owner())
+    ).fetchone()
     if trip is None:
         abort(404)
     dives = _trip_dives(db, trip_id)
@@ -289,8 +311,10 @@ def trip_page(trip_id: int):
         FROM dive
         LEFT JOIN site ON site.id = dive.site_id
         LEFT JOIN trip ON trip.id = dive.trip_id
+        WHERE dive.user_id = ?
         ORDER BY dive.start_local DESC, dive.id DESC
-        """
+        """,
+        (current_owner(),),
     ).fetchall()
     shown = _entries(db, dives)
     return render_template(
@@ -310,10 +334,10 @@ def trip_page(trip_id: int):
 
 def _course_dives(db: sqlite3.Connection, course_id: int) -> list[sqlite3.Row]:
     return db.execute(
-        LIST_SQL
-        + " JOIN course_dive ON course_dive.dive_id = dive.id WHERE course_dive.course_id = ?"
+        LIST_SQL + " JOIN course_dive ON course_dive.dive_id = dive.id"
+        " WHERE dive.user_id = ? AND course_dive.course_id = ?"
         " ORDER BY dive.start_local, dive.id",
-        (course_id,),
+        (current_owner(), course_id),
     ).fetchall()
 
 
@@ -337,7 +361,9 @@ def courses_page():
 @bp.get("/courses/<int:course_id>")
 def course_page(course_id: int):
     db = get_db()
-    course = db.execute("SELECT * FROM course WHERE id = ?", (course_id,)).fetchone()
+    course = db.execute(
+        "SELECT * FROM course WHERE id = ? AND user_id = ?", (course_id, current_owner())
+    ).fetchone()
     if course is None:
         abort(404)
     dives = _course_dives(db, course_id)
@@ -350,8 +376,10 @@ def course_page(course_id: int):
         LEFT JOIN site ON site.id = dive.site_id
         LEFT JOIN course_dive ON course_dive.dive_id = dive.id
         LEFT JOIN course ON course.id = course_dive.course_id
+        WHERE dive.user_id = ?
         ORDER BY dive.start_local DESC, dive.id DESC
-        """
+        """,
+        (current_owner(),),
     ).fetchall()
     shown = _entries(db, dives)
     return render_template(
@@ -380,27 +408,32 @@ def combination_page(combination_id: int):
     first = whole.first
     site = trip = None
     if first["site_id"] is not None:
-        site = db.execute("SELECT * FROM site WHERE id = ?", (first["site_id"],)).fetchone()
+        site = visible_site(first["site_id"])
+    owner = current_owner()
     if first["trip_id"] is not None:
-        trip = db.execute("SELECT id, name FROM trip WHERE id = ?", (first["trip_id"],)).fetchone()
+        trip = db.execute(
+            "SELECT id, name FROM trip WHERE id = ? AND user_id = ?", (first["trip_id"], owner)
+        ).fetchone()
     course = db.execute(
         "SELECT course.id, course.name, course.agency FROM course_dive "
-        "JOIN course ON course.id = course_dive.course_id WHERE course_dive.dive_id = ?",
-        (first["id"],),
+        "JOIN course ON course.id = course_dive.course_id "
+        "WHERE course_dive.dive_id = ? AND course_dive.user_id = ?",
+        (first["id"], owner),
     ).fetchone()
     samples = {
         p["id"]: [
             dict(r)
             for r in db.execute(
-                f"SELECT {', '.join(SAMPLE_COLS)} FROM sample WHERE dive_id = ? ORDER BY t_s",
-                (p["id"],),
+                f"SELECT {', '.join(SAMPLE_COLS)} FROM sample "
+                "WHERE dive_id = ? AND user_id = ? ORDER BY t_s",
+                (p["id"], owner),
             )
         ]
         for p in parts
     }
     gaps = [None, *combinations.gaps_s(parts)]
     has_conditions = db.execute(
-        "SELECT 1 FROM conditions_snapshot WHERE dive_id = ?", (first["id"],)
+        "SELECT 1 FROM conditions_snapshot WHERE dive_id = ? AND user_id = ?", (first["id"], owner)
     ).fetchone()
     return render_template(
         "logbook/combination.html",
@@ -423,20 +456,10 @@ def combination_page(combination_id: int):
 
 @bp.get("/sites")
 def sites_page():
-    db = get_db()
+    # your sites: created, dived or noted (ADR 0055); the catalog is search and the map
+    counts = my_dive_counts()
     rows = [
-        dict(r)
-        for r in db.execute(
-            """
-            SELECT site.*, MAX(dive.start_local) AS last_dived,
-                   -- a combination counts once (ADR 0051): -its id never equals a dive id
-                   COUNT(DISTINCT COALESCE(-combination_dive.combination_id, dive.id))
-                       AS dive_count
-            FROM site LEFT JOIN dive ON dive.site_id = site.id
-            LEFT JOIN combination_dive ON combination_dive.dive_id = dive.id
-            GROUP BY site.id ORDER BY site.id
-            """
-        )
+        {**r, **counts.get(r["id"], {"dive_count": 0, "last_dived": None})} for r in my_site_rows()
     ]
     groups = sheet.site_groups(rows)
     # the named areas, for the "Set area" box: an existing name brings its country
@@ -461,6 +484,8 @@ def sites_page():
             "notes": r["notes"],
             "lat": r["lat"],
             "lon": r["lon"],
+            "editable": r["editable"],
+            "visibility": r["visibility"],
         }
         for r in rows
     ]
@@ -494,5 +519,5 @@ def dive_modes() -> tuple[str, ...]:
 @bp.get("/dives/new")
 def new_dive():
     """The form for a dive entered by hand; it saves through ``POST /api/dives`` (ADR 0052)."""
-    rows = [dict(r) for r in get_db().execute("SELECT id, name, area, country FROM site")]
+    rows = site_rows()  # the sites the account can log a dive at
     return render_template("logbook/dive_new.html", site_groups=sheet.site_groups(rows))

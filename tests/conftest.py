@@ -4,9 +4,18 @@ from pathlib import Path
 import pytest
 
 from thermocline import create_app
-from thermocline.db import connect
+from thermocline.db import connect, get_db
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def signed_in(app, user_id: int = 1, name: str = "Test diver"):
+    """Give ``app`` an account and sign its test client in as it (ADR 0058's local account)."""
+    with app.app_context():
+        get_db().execute("INSERT INTO user (id, name) VALUES (?, ?)", (user_id, name))
+        get_db().commit()
+    app.config["LOCAL_ACCOUNT"] = user_id
+    return app
 
 
 @pytest.fixture
@@ -21,9 +30,11 @@ def app(tmp_path):
             "COPERNICUSMARINE_SERVICE_USERNAME": None,
             "COPERNICUSMARINE_SERVICE_PASSWORD": None,
             "LIBDC_PATH": os.environ.get("THERMOCLINE_LIBDC") or None,
+            # Signed in as account 1 (ADR 0058: the test client's requests come from 127.0.0.1).
+            "LOCAL_ACCOUNT": 1,
         }
     )
-    yield app
+    yield signed_in(app)
 
 
 @pytest.fixture
@@ -45,12 +56,18 @@ def conn(app):
 
 @pytest.fixture
 def make_site(conn):
-    def _make(name="Test Reef", lat=25.0, lon=-80.3, **kw):
-        cols = {"name": name, "lat": lat, "lon": lon, **kw}
+    def _make(name="Test Reef", lat=25.0, lon=-80.3, wishlist=None, notes=None, **kw):
+        """A site added by account 1; ``wishlist`` and ``notes`` become its note (ADR 0055)."""
+        cols = {"name": name, "lat": lat, "lon": lon, "created_by": 1, **kw}
         cur = conn.execute(
             f"INSERT INTO site ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
             tuple(cols.values()),
         )
+        if wishlist or notes:
+            conn.execute(
+                "INSERT INTO site_note (user_id, site_id, wishlist, notes) VALUES (1, ?, ?, ?)",
+                (cur.lastrowid, int(bool(wishlist)), notes or ""),
+            )
         conn.commit()
         return cur.lastrowid
 
@@ -64,6 +81,7 @@ def make_dive(conn):
     def _make(**kw):
         counter["n"] += 1
         cols = {
+            "user_id": 1,
             "fingerprint": f"test:{counter['n']:08x}",
             "start_local": f"2025-06-{counter['n']:02d}T10:00:00",
             "dive_number": counter["n"],

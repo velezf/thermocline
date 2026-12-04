@@ -57,3 +57,11 @@ test("siteEditRequest: a site needs a name and one of the site kinds", () => {
   assert.match(areas.siteEditRequest(SITE, form({ name: "  " }), AREAS).error, /name/i);
   assert.equal(areas.siteEditRequest(SITE, form({ kind: "cave" }), AREAS).ok, false);
 });
+
+test("siteEditRequest: on a shared site someone else added, only wishlist and notes (ADR 0055)", () => {
+  const theirs = { id: 3, name: "Salt Pier", kind: "shore", area: "Bonaire", country: "Bonaire", notes: "", wishlist: false, lat: 12.08, lon: -68.28, editable: false };
+  const same = { name: "Salt Pier", kind: "shore", area: "Bonaire", country: "Bonaire" };
+  assert.deepEqual(areas.siteEditRequest(theirs, { ...same, notes: "dawn", wishlist: true }, []),
+    { ok: true, patch: { wishlist: true, notes: "dawn" } });
+  assert.equal(areas.siteEditRequest(theirs, { ...same, name: "Renamed", notes: "", wishlist: false }, []).ok, false);
+});

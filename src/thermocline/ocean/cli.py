@@ -1,4 +1,8 @@
-"""``flask capture-conditions``: snapshots for dives that have a site but none yet."""
+"""``flask capture-conditions``: snapshots for dives that have a site but none yet.
+
+An operator command: it fills every account's dives, each snapshot belonging to the dive's
+owner (ADR 0055).
+"""
 
 from __future__ import annotations
 
@@ -27,9 +31,9 @@ def capture_conditions_command(missing: bool) -> None:
         raise click.ClickException("network disabled")
     conn = get_db()
     ids = [
-        r["id"]
+        (r["user_id"], r["id"])
         for r in conn.execute(
-            "SELECT d.id FROM dive d "
+            "SELECT d.user_id, d.id FROM dive d "
             "LEFT JOIN conditions_snapshot c ON c.dive_id = d.id "
             "WHERE d.site_id IS NOT NULL AND c.dive_id IS NULL "
             "ORDER BY d.start_local"
@@ -37,10 +41,10 @@ def capture_conditions_command(missing: bool) -> None:
     ]
     delay = float(app.config.get("OCEAN_CAPTURE_DELAY_S", 1.0))
     captured = failed = 0
-    for n, dive_id in enumerate(ids):
+    for n, (owner, dive_id) in enumerate(ids):
         if n and delay > 0:
             time.sleep(delay)
-        place = dive_place(conn, dive_id)
+        place = dive_place(conn, owner, dive_id)
         try:
             snap = capture(app, conn, place)
         except (sqlite3.Error, ValueError, TypeError, KeyError) as exc:  # keep looping

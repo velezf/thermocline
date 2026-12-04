@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from importlib import resources
 
 import click
@@ -86,28 +87,118 @@ def add_missing_columns(conn: sqlite3.Connection, schema: str) -> list[str]:
     return added
 
 
-def init_db(conn: sqlite3.Connection | None = None) -> None:
-    """Bring the database up to ``schema.sql``: add missing columns, then missing tables.
+class MigrationError(RuntimeError):
+    """The database could not be brought up to date; it is left as it was."""
 
-    Safe to run repeatedly (``CREATE ... IF NOT EXISTS``; columns only when absent).
+
+Backup = Callable[[str], object]
+
+
+def schema_version(conn: sqlite3.Connection) -> int:
+    """The last migration applied (``PRAGMA user_version``; 0 = from before migrations)."""
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def _has_tables(conn: sqlite3.Connection) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+        ).fetchone()
+        is not None
+    )
+
+
+def _in_transaction(
+    conn: sqlite3.Connection, label: str, work: Callable[[sqlite3.Connection], None], version: int
+) -> None:
+    """Run ``work`` and set ``user_version`` in one transaction; on any error, roll it all back.
+
+    Foreign keys are off while it runs (rebuilding a table needs that, and the pragma does
+    nothing inside a transaction) and checked before the commit.
     """
-    conn = conn or get_db()
-    schema = schema_sql()
-    add_missing_columns(conn, schema)
-    conn.executescript(schema)
     conn.commit()
+    isolation = conn.isolation_level
+    conn.isolation_level = None  # BEGIN and COMMIT are issued here
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            work(conn)
+            broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                raise MigrationError(
+                    f"{label} would leave {len(broken)} broken foreign key(s), the first in "
+                    f"table {broken[0][0]}; rolled back"
+                )
+            conn.execute(f"PRAGMA user_version = {int(version)}")
+            conn.execute("COMMIT")
+        except BaseException as exc:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            if isinstance(exc, MigrationError):
+                raise
+            raise MigrationError(f"{label} failed and was rolled back: {exc}") from exc
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.isolation_level = isolation
+
+
+def init_db(conn: sqlite3.Connection | None = None, backup: Backup | None = None) -> list[int]:
+    """Bring the database up to date; return the numbers of the migrations applied.
+
+    - A new (empty) database is made from ``schema.sql`` at the latest version.
+    - An older one is backed up with ``backup("pre-migration")``, then each missing migration
+      runs in its own transaction. Without ``backup`` it is refused.
+    - One from newer code (a higher version) is refused rather than guessed at.
+    """
+    from . import migrations
+
+    conn = conn or get_db()
+    version, latest = schema_version(conn), migrations.LATEST
+    if version > latest:
+        raise MigrationError(
+            f"the database is at version {version}, newer than this code (version {latest}); "
+            "run the newer code, or restore a backup made before it"
+        )
+    if not _has_tables(conn):
+        _in_transaction(
+            conn,
+            "creating the database",
+            lambda c: migrations.execute_script(c, schema_sql()),
+            latest,
+        )
+        return []
+    pending = [m for m in migrations.MIGRATIONS if m.number > version]
+    if not pending:
+        return []
+    if backup is None:
+        raise MigrationError(
+            f"the database is at version {version} and needs migrations "
+            f"{pending[0].number}-{latest}, which run only after a backup"
+        )
+    backup("pre-migration")
+    for step in pending:
+        _in_transaction(conn, f"migration {step.name}", step.up, step.number)
+    return [m.number for m in pending]
 
 
 @click.command("init-db")
 @with_appcontext
 def init_db_command() -> None:
-    """Create missing tables and add missing columns (as at every startup)."""
-    init_db()
-    click.echo(f"Initialized {current_app.config['DATABASE']}")
+    """Bring the database up to date (as at every startup), backing it up first if needed."""
+    applied = init_db(backup=current_app.extensions.get("backup"))
+    done = f"applied migrations {applied}" if applied else "already up to date"
+    click.echo(f"{current_app.config['DATABASE']}: {done}")
 
 
 def init_app(app: Flask) -> None:
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+
+
+def upgrade(app: Flask) -> None:
+    """Bring the app's database up to date at startup, after the features (backups) are loaded."""
     with app.app_context():
-        init_db()
+        applied = init_db(backup=app.extensions.get("backup"))
+    if applied:
+        app.logger.warning("database migrated: applied migrations %s", applied)

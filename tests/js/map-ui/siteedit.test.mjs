@@ -47,3 +47,19 @@ test("siteChanges: area and country, trimmed, only when changed", () => {
   assert.deepEqual(e.siteChanges(site, form({ area: " Upper Keys ", country: "United States" })).patch, { area: "Upper Keys" });
   assert.deepEqual(e.siteChanges(SITE, form({ area: "", country: " USA " })).patch, { country: "USA" });
 });
+
+test("newSiteBody: kept private on request, else shared by the server's default (ADR 0055)", () => {
+  assert.equal(e.newSiteBody({ name: "Quarry", lat: 1, lon: 2, keepPrivate: true }).visibility, "private");
+  assert.equal("visibility" in e.newSiteBody({ name: "Reef", lat: 1, lon: 2 }), false);
+});
+
+test("siteChanges: on a site you may not change, only your wishlist and notes (ADR 0055)", () => {
+  const theirs = { ...SITE, editable: false };
+  assert.deepEqual(e.siteChanges(theirs, form({ wishlist: true, notes: "dawn" })),
+    { ok: true, patch: { wishlist: true, notes: "dawn" } });
+  for (const change of [{ name: "Renamed" }, { kind: "wreck" }, { lat: 26 }]) {
+    const r = e.siteChanges(theirs, form(change));
+    assert.equal(r.ok, false, JSON.stringify(change));
+    assert.match(r.error, /added this shared site/);
+  }
+});

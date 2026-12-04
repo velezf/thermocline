@@ -1,5 +1,5 @@
-"""The outlook for one site: stored exposure, the forecast sources, the yardstick from Frank's
-logged dives, and a short-lived cache per site (ADR 0050). ``site_exposure`` is the only table
+"""The outlook for one site: stored exposure, the forecast sources, the yardstick from the diver's
+logged dives, and a short-lived cache per site and diver (ADR 0050). ``site_exposure`` is the only table
 this package writes."""
 
 from __future__ import annotations
@@ -121,10 +121,12 @@ def site_exposure(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row):
     return _exposure_out(row, site["lat"]), None
 
 
-def yardstick(conn: sqlite3.Connection) -> dict:
-    """The largest wave height and current in Frank's conditions snapshots (or None)."""
+def yardstick(conn: sqlite3.Connection, owner: int) -> dict:
+    """The largest wave height and current in ``owner``'s conditions snapshots (or None)."""
     row = conn.execute(
-        "SELECT MAX(wave_height_m), MAX(current_speed_ms) FROM conditions_snapshot"
+        "SELECT MAX(wave_height_m), MAX(current_speed_ms) FROM conditions_snapshot "
+        "WHERE user_id = ?",
+        (owner,),
     ).fetchone()
     return {"wave_height_m": row[0], "current_speed_ms": row[1]}
 
@@ -186,8 +188,9 @@ def _forecast_series(
     return series, failed
 
 
-def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> tuple[dict, bool]:
-    """The ``Outlook`` (docs/api.md) and whether a source failed (so it is kept briefly)."""
+def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row, owner: int) -> tuple[dict, bool]:
+    """The ``Outlook`` (docs/api.md) for ``owner`` (the yardstick is theirs), and whether a
+    source failed (so it is kept briefly)."""
     now = utc_now()
     lat, lon = site["lat"], site["lon"]
     sources: dict = {}
@@ -208,7 +211,7 @@ def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> tuple[dict
         "days": [],
         "sources": sources,
         "missing": missing,
-        "yardstick": yardstick(conn),
+        "yardstick": yardstick(conn, owner),
     }
     if exp is not None and exp["inland"]:
         return payload, False
@@ -222,14 +225,15 @@ def build(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> tuple[dict
     return payload, failed
 
 
-def outlook(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row) -> dict:
-    """The site's outlook, from the cache while fresh."""
+def outlook(app: Flask, conn: sqlite3.Connection, site: sqlite3.Row, owner: int) -> dict:
+    """The site's outlook for ``owner``, from the cache while fresh (kept per owner: the
+    yardstick in it is personal)."""
     keep = float(app.config.get("OUTLOOK_CACHE_S", CACHE_S))
     retry = float(app.config.get("OUTLOOK_RETRY_S", RETRY_S))
 
     def compute():
-        payload, failed = build(app, conn, site)
+        payload, failed = build(app, conn, site, owner)
         return payload, retry if failed else keep
 
-    key = (site["id"], site["lat"], site["lon"], site["kind"])
+    key = (owner, site["id"], site["lat"], site["lon"], site["kind"])
     return app.extensions["outlook_cache"].get(key, compute)

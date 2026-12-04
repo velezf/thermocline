@@ -79,10 +79,14 @@ def import_shearwater_cloud(
     conn: sqlite3.Connection,
     path: str | Path,
     *,
+    owner: int,
     filename: str | None = None,
     load_libdc: Callable[[], libdc.LibDC],
 ) -> ImportResult:
-    """Import every dive of a Shearwater Cloud export into ``conn``.
+    """Import every dive of a Shearwater Cloud export into ``owner``'s log in ``conn``.
+
+    A dive already in that log (same fingerprint) is not added again (ADR 0005); the same
+    export imported by someone else becomes their own dives (ADR 0055).
 
     Raises ``NotShearwaterCloudDB`` before touching the database if the file isn't an
     export, and ``libdc.LibDCUnavailable`` (after rolling back) if a new dive needs
@@ -96,8 +100,8 @@ def import_shearwater_cloud(
 
     try:
         cur = conn.execute(
-            "INSERT INTO import_source (sha256, filename, importer) VALUES (?, ?, ?)",
-            (_sha256(path), filename or path.name, IMPORTER),
+            "INSERT INTO import_source (user_id, sha256, filename, importer) VALUES (?, ?, ?, ?)",
+            (owner, _sha256(path), filename or path.name, IMPORTER),
         )
         result.import_source_id = cur.lastrowid
 
@@ -121,11 +125,12 @@ def import_shearwater_cloud(
                 continue
 
             existing = conn.execute(
-                "SELECT id FROM dive WHERE fingerprint = ?", (ident.fingerprint,)
+                "SELECT id FROM dive WHERE user_id = ? AND fingerprint = ?",
+                (owner, ident.fingerprint),
             ).fetchone()
             if existing is not None:
                 result.already += 1
-                _fill_missing_source_text(conn, existing[0], dive.location, dive.site)
+                _fill_missing_source_text(conn, owner, existing[0], dive.location, dive.site)
                 continue
 
             if lib is None:
@@ -141,14 +146,14 @@ def import_shearwater_cloud(
                 skip("log has no start time")
                 continue
 
-            dive_id = _insert_dive(conn, dive, ident, parsed, log, result.import_source_id)
+            dive_id = _insert_dive(conn, owner, dive, ident, parsed, log, result.import_source_id)
             result.added += 1
             result.new_dive_ids.append(dive_id)
             result.new_without_site += 1  # imported dives never carry a site_id
 
         conn.execute(
-            "UPDATE import_source SET dives_added = ?, dives_seen = ? WHERE id = ?",
-            (result.added, result.seen, result.import_source_id),
+            "UPDATE import_source SET dives_added = ?, dives_seen = ? WHERE id = ? AND user_id = ?",
+            (result.added, result.seen, result.import_source_id, owner),
         )
         conn.commit()
     except BaseException:
@@ -157,31 +162,34 @@ def import_shearwater_cloud(
     return result
 
 
-def _fill_missing_source_text(conn, dive_id: int, location: str, site: str) -> None:
+def _fill_missing_source_text(conn, owner: int, dive_id: int, location: str, site: str) -> None:
     """A newer export may carry place text the older one lacked; it is only a hint."""
     if location:
         conn.execute(
-            "UPDATE dive SET source_location = ? WHERE id = ? "
+            "UPDATE dive SET source_location = ? WHERE id = ? AND user_id = ? "
             "AND (source_location IS NULL OR source_location = '')",
-            (location, dive_id),
+            (location, dive_id, owner),
         )
     if site:
         conn.execute(
-            "UPDATE dive SET source_site = ? WHERE id = ? "
+            "UPDATE dive SET source_site = ? WHERE id = ? AND user_id = ? "
             "AND (source_site IS NULL OR source_site = '')",
-            (site, dive_id),
+            (site, dive_id, owner),
         )
 
 
-def _insert_dive(conn, dive, ident, parsed: libdc.ParsedDive, log: bytes, source_id) -> int:
+def _insert_dive(
+    conn, owner: int, dive, ident, parsed: libdc.ParsedDive, log: bytes, source_id
+) -> int:
     cur = conn.execute(
         """INSERT INTO dive (
-            fingerprint, computer_vendor, computer_model, computer_serial, dive_number,
+            user_id, fingerprint, computer_vendor, computer_model, computer_serial, dive_number,
             start_local, duration_s, max_depth_m, avg_depth_m, min_temp_c, max_temp_c,
             surface_pressure_bar, dive_mode, gases_json, source_location, source_site,
             buddy, journal, import_source_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
+            owner,
             ident.fingerprint,
             parsed.vendor or "Shearwater",
             parsed.product or None,
@@ -205,12 +213,13 @@ def _insert_dive(conn, dive, ident, parsed: libdc.ParsedDive, log: bytes, source
     )
     dive_id = cur.lastrowid
     conn.executemany(
-        """INSERT INTO sample (dive_id, t_s, depth_m, temp_c, pressure_bar, ppo2, cns,
+        """INSERT INTO sample (dive_id, user_id, t_s, depth_m, temp_c, pressure_bar, ppo2, cns,
                                ndl_s, deco_stop_m, tts_s)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         [
             (
                 dive_id,
+                owner,
                 s.t_s,
                 s.depth_m,
                 s.temp_c,
@@ -225,7 +234,7 @@ def _insert_dive(conn, dive, ident, parsed: libdc.ParsedDive, log: bytes, source
         ],
     )
     conn.execute(
-        "INSERT INTO raw_log (dive_id, format, data) VALUES (?, ?, ?)",
-        (dive_id, RAW_FORMAT, log),
+        "INSERT INTO raw_log (dive_id, user_id, format, data) VALUES (?, ?, ?, ?)",
+        (dive_id, owner, RAW_FORMAT, log),
     )
     return dive_id

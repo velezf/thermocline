@@ -15,6 +15,7 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify
 
+from ..auth import current_owner
 from ..db import get_db
 from . import sheet
 from .courses import course_of_dives
@@ -250,21 +251,24 @@ def entries(dives, combination_of: dict) -> list:
 
 def combination_of_dives(db: sqlite3.Connection) -> dict[int, int]:
     """``{dive_id: combination_id}`` for every dive in a combination."""
-    return {r["dive_id"]: r["combination_id"] for r in db.execute("SELECT * FROM combination_dive")}
+    rows = db.execute("SELECT * FROM combination_dive WHERE user_id = ?", (current_owner(),))
+    return {r["dive_id"]: r["combination_id"] for r in rows}
 
 
 def parts_of(db: sqlite3.Connection, combination_id: int, select: str = "SELECT dive.* FROM dive"):
     """The combination's dive rows in dive order; ``select`` may join more (``FROM dive`` last)."""
     return db.execute(
         f"{select} JOIN combination_dive ON combination_dive.dive_id = dive.id "
-        "WHERE combination_dive.combination_id = ? ORDER BY dive.start_local, dive.id",
-        (combination_id,),
+        "WHERE combination_dive.combination_id = ? AND combination_dive.user_id = ? "
+        "ORDER BY dive.start_local, dive.id",
+        (combination_id, current_owner()),
     ).fetchall()
 
 
 def combined_for_dive(db: sqlite3.Connection, dive_id: int) -> Combined | None:
     row = db.execute(
-        "SELECT combination_id FROM combination_dive WHERE dive_id = ?", (dive_id,)
+        "SELECT combination_id FROM combination_dive WHERE dive_id = ? AND user_id = ?",
+        (dive_id, current_owner()),
     ).fetchone()
     if row is None:
         return None
@@ -272,7 +276,9 @@ def combined_for_dive(db: sqlite3.Connection, dive_id: int) -> Combined | None:
 
 
 def load_combination(db: sqlite3.Connection, combination_id: int) -> sqlite3.Row:
-    row = db.execute("SELECT * FROM combination WHERE id = ?", (combination_id,)).fetchone()
+    row = db.execute(
+        "SELECT * FROM combination WHERE id = ? AND user_id = ?", (combination_id, current_owner())
+    ).fetchone()
     if row is None:
         raise ApiError(404, "combination not found")
     return row
@@ -301,18 +307,22 @@ def create_combination():
     ids = clean_dive_ids(body["dive_ids"], db)
     if len(ids) < 2:
         raise ApiError(400, "combine at least two dives")
-    q = f"SELECT * FROM dive WHERE id IN ({','.join('?' * len(ids))}) ORDER BY start_local, id"
-    parts = db.execute(q, ids).fetchall()
+    owner = current_owner()
+    q = (
+        f"SELECT * FROM dive WHERE user_id = ? AND id IN ({','.join('?' * len(ids))}) "
+        "ORDER BY start_local, id"
+    )
+    parts = db.execute(q, (owner, *ids)).fetchall()
     absorbed = _absorbed(db, ids, {p["id"]: p for p in parts})
     problem = combine_problem(parts, course_of_dives(db))
     if problem:
         raise ApiError(409, problem[1], reason=problem[0])
     for combination_id in absorbed:
         _remove(db, combination_id)
-    cur = db.execute("INSERT INTO combination DEFAULT VALUES")
+    cur = db.execute("INSERT INTO combination (user_id) VALUES (?)", (owner,))
     db.executemany(
-        "INSERT INTO combination_dive (dive_id, combination_id) VALUES (?, ?)",
-        [(i, cur.lastrowid) for i in ids],
+        "INSERT INTO combination_dive (dive_id, user_id, combination_id) VALUES (?, ?, ?)",
+        [(i, owner, cur.lastrowid) for i in ids],
     )
     db.commit()
     return jsonify(combination_dict(db, load_combination(db, cur.lastrowid))), 201
@@ -353,8 +363,12 @@ def _absorbed(db: sqlite3.Connection, ids: list[int], by_id: dict) -> list[int]:
 def _remove(db: sqlite3.Connection, combination_id: int) -> None:
     """Delete a combination's own rows (never a part's): split, or replaced by a larger one."""
     # the parts cascade; delete them explicitly too so it holds without the pragma
-    db.execute("DELETE FROM combination_dive WHERE combination_id = ?", (combination_id,))
-    db.execute("DELETE FROM combination WHERE id = ?", (combination_id,))
+    owner = current_owner()
+    db.execute(
+        "DELETE FROM combination_dive WHERE combination_id = ? AND user_id = ?",
+        (combination_id, owner),
+    )
+    db.execute("DELETE FROM combination WHERE id = ? AND user_id = ?", (combination_id, owner))
 
 
 @bp.get("/<int:combination_id>")

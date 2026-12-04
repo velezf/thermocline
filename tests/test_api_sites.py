@@ -24,13 +24,21 @@ def poi(conn):
 # --- GET /api/sites --------------------------------------------------------------------
 
 
+# The Site shape (docs/api.md): the site's columns except who added it (never shown, ADR 0055),
+# plus the account's own wishlist and notes, and whether it is theirs and theirs to change.
+SITE_EXTRA = {"wishlist", "notes", "mine", "editable"}
+
+
+def site_shape(conn) -> set[str]:
+    return ({r[1] for r in conn.execute("PRAGMA table_info(site)")} - {"created_by"}) | SITE_EXTRA
+
+
 def test_list_sites_all_columns(client, conn, make_site):
     make_site(name="B")
     make_site(name="A", lat=1, lon=2)
     body = client.get("/api/sites").get_json()
     assert sorted(s["name"] for s in body) == ["A", "B"]
-    columns = {r[1] for r in conn.execute("PRAGMA table_info(site)")}
-    assert all(columns == set(s) for s in body)
+    assert all(site_shape(conn) == set(s) for s in body)
 
 
 def test_list_sites_empty(client):
@@ -402,7 +410,9 @@ def test_bulk_rejects_bad_payloads(client, make_site, make_dive, payload_fn):
 
 
 def add_snapshot(conn, dive_id):
-    conn.execute("INSERT INTO conditions_snapshot (dive_id, sst_c) VALUES (?, 27.0)", (dive_id,))
+    conn.execute(
+        "INSERT INTO conditions_snapshot (user_id, dive_id, sst_c) VALUES (1, ?, 27.0)", (dive_id,)
+    )
     conn.commit()
 
 

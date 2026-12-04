@@ -1,8 +1,9 @@
-"""The Data page and the backup download (docs/api.md "Backups", ADR 0034).
+"""The Data page and the "my data" download (docs/api.md "Backups", ADRs 0034, 0055).
 
-The download is a backup made like any other (``make_backup``: online copy, then verified),
-but in a temporary folder that is removed before the response goes out, so it never takes
-a place in ``BACKUP_DIR``'s rotation.
+The download is the signed-in account's own data (``make_personal_copy``: a verified backup
+with everyone else's rows removed), made in a temporary folder that is removed before the
+response goes out, so it never takes a place in ``BACKUP_DIR``'s rotation. Whole-database
+backups, and where they and the database live, are shown to admins only (the operator).
 """
 
 from __future__ import annotations
@@ -13,8 +14,9 @@ from pathlib import Path
 
 from flask import Blueprint, Response, current_app, render_template, send_file
 
+from ..auth import current_account, current_owner
 from ..db import get_db
-from .core import BackupError, describe, list_backups, make_backup
+from .core import BackupError, describe, list_backups, make_personal_copy
 
 bp = Blueprint("backup", __name__)
 
@@ -37,7 +39,7 @@ def download():
     cfg = current_app.config
     with tempfile.TemporaryDirectory(prefix="thermocline-export-") as tmp:
         try:
-            path = make_backup(cfg["DATABASE"], tmp, label=DOWNLOAD_LABEL, keep=1)
+            path = make_personal_copy(cfg["DATABASE"], tmp, current_owner(), label=DOWNLOAD_LABEL)
         except BackupError as exc:
             current_app.logger.error("backup download failed: %s", exc)
             return Response(
@@ -57,16 +59,30 @@ def download():
 def data_page():
     cfg = current_app.config
     db = get_db()
+    owner = current_owner()
+    admin = bool(current_account()["is_admin"])
+
+    def count(sql: str) -> int:
+        return db.execute(sql, (owner,)).fetchone()[0]
+
     totals = {
-        f"{table}s": db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-        for table in ("dive", "site", "trip", "course")
+        "dives": count("SELECT count(*) FROM dive WHERE user_id = ?")
+        # the logs of one combined dive count once (ADR 0051)
+        - count(
+            "SELECT (SELECT count(*) FROM combination_dive WHERE user_id = ?1)"
+            " - (SELECT count(*) FROM combination WHERE user_id = ?1)"
+        ),
+        # your sites: created, dived or noted (ADR 0055)
+        "sites": count(
+            "SELECT count(*) FROM site WHERE created_by = ?1 "
+            "OR id IN (SELECT site_id FROM dive WHERE user_id = ?1) "
+            "OR id IN (SELECT site_id FROM site_note WHERE user_id = ?1)"
+        ),
+        "trips": count("SELECT count(*) FROM trip WHERE user_id = ?"),
+        "courses": count("SELECT count(*) FROM course WHERE user_id = ?"),
     }
-    # the logs of one combined dive count once (ADR 0051)
-    totals["dives"] -= db.execute(
-        "SELECT (SELECT count(*) FROM combination_dive) - (SELECT count(*) FROM combination)"
-    ).fetchone()[0]
     backups = []
-    for path in list_backups(cfg["BACKUP_DIR"]):
+    for path in list_backups(cfg["BACKUP_DIR"]) if admin else []:
         info = describe(path)
         at = info["taken_at"]
         backups.append(
@@ -76,12 +92,15 @@ def data_page():
                 "size": _size(info["size"]),
             }
         )
-    return render_template(
-        "backup/data.html",
-        totals=totals,
-        db_size=_size(Path(cfg["DATABASE"]).stat().st_size),
-        database=cfg["DATABASE"],
-        backup_dir=cfg["BACKUP_DIR"],
-        keep=cfg["BACKUP_KEEP"],
-        backups=backups,
+    operator = (
+        {
+            "db_size": _size(Path(cfg["DATABASE"]).stat().st_size),
+            "database": cfg["DATABASE"],
+            "backup_dir": cfg["BACKUP_DIR"],
+            "keep": cfg["BACKUP_KEEP"],
+            "backups": backups,
+        }
+        if admin
+        else None
     )
+    return render_template("backup/data.html", totals=totals, operator=operator)

@@ -7,6 +7,8 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 from thermocline.backup import core
 
 NOON = datetime(2026, 11, 30, 12, 0, 0)
@@ -96,7 +98,14 @@ def test_download_that_fails_verification_sends_no_file(client, make_dive, monke
     assert "row counts" in r.get_data(as_text=True)
 
 
-def test_data_page_offers_the_backup_and_the_subsurface_export(app, client, make_dive):
+@pytest.fixture
+def as_admin(conn):
+    """The whole-database backups and where they live are shown to admins only (ADR 0055)."""
+    conn.execute("UPDATE user SET is_admin = 1 WHERE id = 1")
+    conn.commit()
+
+
+def test_data_page_offers_the_backup_and_the_subsurface_export(app, client, make_dive, as_admin):
     make_dive()
     make_dive()
     body = page(client, "/data")
@@ -106,7 +115,7 @@ def test_data_page_offers_the_backup_and_the_subsurface_export(app, client, make
     assert app.config["DATABASE"] in body  # where to copy a backup back to
 
 
-def test_data_page_lists_local_backups_newest_first(app, client, make_dive):
+def test_data_page_lists_local_backups_newest_first(app, client, make_dive, as_admin):
     make_dive()
     db, dest = app.config["DATABASE"], app.config["BACKUP_DIR"]
     core.make_backup(db, dest, label="auto", keep=14, now=NOON)
@@ -119,7 +128,7 @@ def test_data_page_lists_local_backups_newest_first(app, client, make_dive):
     assert dest in body
 
 
-def test_data_page_with_no_backups_yet(client):
+def test_data_page_with_no_backups_yet(client, as_admin):
     body = page(client, "/data")
     assert "No backups yet" in body
     assert 'class="backup-row"' not in body

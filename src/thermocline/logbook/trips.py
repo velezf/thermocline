@@ -10,6 +10,7 @@ import sqlite3
 
 from flask import Blueprint, jsonify, request
 
+from ..auth import current_owner
 from ..db import get_db
 
 bp = Blueprint("logbook_trips", __name__, url_prefix="/api/trips")
@@ -33,7 +34,10 @@ def _api_error(err: ApiError):
 
 
 def dive_ids_for(db: sqlite3.Connection, trip_id: int) -> list[int]:
-    rows = db.execute("SELECT id FROM dive WHERE trip_id = ? ORDER BY start_local, id", (trip_id,))
+    rows = db.execute(
+        "SELECT id FROM dive WHERE trip_id = ? AND user_id = ? ORDER BY start_local, id",
+        (trip_id, current_owner()),
+    )
     return [r["id"] for r in rows]
 
 
@@ -44,7 +48,9 @@ def trip_dict(db: sqlite3.Connection, row) -> dict:
 
 
 def load_trip(db: sqlite3.Connection, trip_id: int) -> sqlite3.Row:
-    row = db.execute("SELECT * FROM trip WHERE id = ?", (trip_id,)).fetchone()
+    row = db.execute(
+        "SELECT * FROM trip WHERE id = ? AND user_id = ?", (trip_id, current_owner())
+    ).fetchone()
     if row is None:
         raise ApiError(404, "trip not found")
     return row
@@ -55,10 +61,12 @@ def all_trips(db: sqlite3.Connection) -> list[sqlite3.Row]:
     return db.execute(
         """
         SELECT trip.*, MIN(dive.start_local) AS first_dive
-        FROM trip LEFT JOIN dive ON dive.trip_id = trip.id
+        FROM trip LEFT JOIN dive ON dive.trip_id = trip.id AND dive.user_id = trip.user_id
+        WHERE trip.user_id = ?
         GROUP BY trip.id
         ORDER BY COALESCE(MIN(dive.start_local), trip.created_at) DESC, trip.id DESC
-        """
+        """,
+        (current_owner(),),
     ).fetchall()
 
 
@@ -92,8 +100,8 @@ def clean_dive_ids(ids, db: sqlite3.Connection) -> list[int]:
     ids = list(dict.fromkeys(ids))
     found = set()
     if ids:
-        q = f"SELECT id FROM dive WHERE id IN ({','.join('?' * len(ids))})"
-        found = {r["id"] for r in db.execute(q, ids)}
+        q = f"SELECT id FROM dive WHERE user_id = ? AND id IN ({','.join('?' * len(ids))})"
+        found = {r["id"] for r in db.execute(q, (current_owner(), *ids))}
     missing = [i for i in ids if i not in found]
     if missing:
         raise ApiError(400, "unknown dive ids", missing=missing)
@@ -118,10 +126,11 @@ def _clean(body: dict, db: sqlite3.Connection) -> dict:
 
 
 def _set_membership(db: sqlite3.Connection, trip_id: int, ids: list[int]) -> None:
-    db.execute("UPDATE dive SET trip_id = NULL WHERE trip_id = ?", (trip_id,))
+    owner = current_owner()
+    db.execute("UPDATE dive SET trip_id = NULL WHERE trip_id = ? AND user_id = ?", (trip_id, owner))
     if ids:
-        q = f"UPDATE dive SET trip_id = ? WHERE id IN ({','.join('?' * len(ids))})"
-        db.execute(q, (trip_id, *ids))
+        q = f"UPDATE dive SET trip_id = ? WHERE user_id = ? AND id IN ({','.join('?' * len(ids))})"
+        db.execute(q, (trip_id, owner, *ids))
 
 
 # ---------------------------------------------------------------- routes
@@ -140,7 +149,8 @@ def create_trip():
     if "name" not in data:
         raise ApiError(400, "name must be a non-empty string")
     cur = db.execute(
-        "INSERT INTO trip (name, journal) VALUES (?, ?)", (data["name"], data.get("journal", ""))
+        "INSERT INTO trip (user_id, name, journal) VALUES (?, ?, ?)",
+        (current_owner(), data["name"], data.get("journal", "")),
     )
     _set_membership(db, cur.lastrowid, data.get("dive_ids", []))
     db.commit()
@@ -160,7 +170,10 @@ def patch_trip(trip_id: int):
     data = _clean(_body(), db)
     for col in ("name", "journal"):
         if col in data:
-            db.execute(f"UPDATE trip SET {col} = ? WHERE id = ?", (data[col], trip_id))
+            db.execute(
+                f"UPDATE trip SET {col} = ? WHERE id = ? AND user_id = ?",
+                (data[col], trip_id, current_owner()),
+            )
     if "dive_ids" in data:
         _set_membership(db, trip_id, data["dive_ids"])
     db.commit()
@@ -171,8 +184,9 @@ def patch_trip(trip_id: int):
 def delete_trip(trip_id: int):
     db = get_db()
     load_trip(db, trip_id)
-    # dive.trip_id is ON DELETE SET NULL; clear explicitly too so it holds without the pragma.
-    db.execute("UPDATE dive SET trip_id = NULL WHERE trip_id = ?", (trip_id,))
-    db.execute("DELETE FROM trip WHERE id = ?", (trip_id,))
+    # A trigger keeps the dives (schema.sql); cleared here too, so it holds without it.
+    owner = current_owner()
+    db.execute("UPDATE dive SET trip_id = NULL WHERE trip_id = ? AND user_id = ?", (trip_id, owner))
+    db.execute("DELETE FROM trip WHERE id = ? AND user_id = ?", (trip_id, owner))
     db.commit()
     return "", 204

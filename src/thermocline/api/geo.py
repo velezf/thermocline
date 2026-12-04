@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from ..db import get_db
+from .siteaccess import site_rows
 
 EARTH_RADIUS_M = 6_371_000.0  # mean Earth radius
 METRES_PER_DEGREE_LAT = math.pi * EARTH_RADIUS_M / 180
@@ -20,19 +20,17 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def sites_within(lat: float, lon: float, radius_m: float) -> list[dict]:
-    """``[Site + distance_m]`` within ``radius_m``, nearest first.
+    """``[Site + distance_m]`` within ``radius_m``, nearest first: the sites the signed-in
+    account can see, so another's private site never lends its name or area.
 
     A latitude band prefilters in SQL; longitude is left to the haversine so the
     antimeridian and the poles need no special cases.
     """
     band = radius_m / METRES_PER_DEGREE_LAT + 1e-6
-    rows = get_db().execute(
-        "SELECT * FROM site WHERE lat BETWEEN ? AND ?", (lat - band, lat + band)
-    )
     out = []
-    for row in rows:
+    for row in site_rows("site.lat BETWEEN ? AND ?", (lat - band, lat + band)):
         d = haversine_m(lat, lon, row["lat"], row["lon"])
         if d <= radius_m:
-            out.append({**dict(row), "distance_m": round(d, 1)})
+            out.append({**row, "distance_m": round(d, 1)})
     out.sort(key=lambda s: (s["distance_m"], s["id"]))
     return out

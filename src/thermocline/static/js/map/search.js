@@ -31,7 +31,9 @@ export function matchSites(sites, q, limit = 8) {
 
 function siteItem(site) {
   const where = site.area || site.country;
-  const sub = ["Your site", where, site.wishlist ? "wishlist" : null].filter(Boolean).join(" · ");
+  // a site someone else added is a shared one (ADR 0055); `mine` is absent on older rows
+  const whose = site.mine === false ? "Shared site" : "Your site";
+  const sub = [whose, where, site.wishlist ? "wishlist" : null].filter(Boolean).join(" · ");
   return { type: "site", id: site.id, name: site.name, lat: site.lat, lon: site.lon,
     kind: site.kind, sub, site };
 }
@@ -59,7 +61,7 @@ export function groupSearchResults({ sites, pois, places }, q, units = "metric")
   const siteMatches = matchSites(sites, q);
   const takenPoiIds = new Set((sites ?? []).map((s) => s.poi_id).filter((id) => id != null));
   const groups = [
-    { key: "sites", label: "Your sites", items: siteMatches.map(siteItem) },
+    { key: "sites", label: "Sites", items: siteMatches.map(siteItem) },
     {
       key: "pois",
       label: "Dive spots & wrecks",

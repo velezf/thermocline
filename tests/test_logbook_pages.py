@@ -25,14 +25,14 @@ def json_script(body, element_id):
 
 def add_samples(conn, dive_id, rows):
     conn.executemany(
-        "INSERT INTO sample (dive_id, t_s, depth_m, temp_c, ndl_s, deco_stop_m) VALUES (?,?,?,?,?,?)",
+        "INSERT INTO sample (user_id, dive_id, t_s, depth_m, temp_c, ndl_s, deco_stop_m) VALUES (1, ?,?,?,?,?,?)",
         [(dive_id, *r) for r in rows],
     )
     conn.commit()
 
 
 def add_conditions(conn, dive_id, **kw):
-    cols = {"dive_id": dive_id, **kw}
+    cols = {"dive_id": dive_id, "user_id": 1, **kw}
     conn.execute(
         f"INSERT INTO conditions_snapshot ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
         tuple(cols.values()),
@@ -733,9 +733,10 @@ def test_sites_page_offers_no_fill_when_every_site_has_a_place(client, make_site
 
 
 def test_sites_page_offers_edit_for_a_selected_site(client, areas, conn):
-    conn.execute(
-        "UPDATE site SET kind = 'reef', wishlist = 1, notes = ? WHERE id = ?",
-        ("Mooring 21", areas["kl"]),
+    conn.execute("UPDATE site SET kind = 'reef' WHERE id = ?", (areas["kl"],))
+    conn.execute(  # wishlist and notes are the account's own (ADR 0055)
+        "INSERT INTO site_note (user_id, site_id, wishlist, notes) VALUES (1, ?, 1, ?)",
+        (areas["kl"], "Mooring 21"),
     )
     conn.commit()
     body = page(client, "/sites")
@@ -756,6 +757,8 @@ def test_sites_page_offers_edit_for_a_selected_site(client, areas, conn):
         "notes": "Mooring 21",
         "lat": 25.01,
         "lon": -80.38,
+        "editable": True,  # the account added it (ADR 0055)
+        "visibility": "shared",
     }
     loose = sites[areas["loose"]]
     assert loose["area"] == "" and loose["kind"] == "other" and loose["wishlist"] is False
