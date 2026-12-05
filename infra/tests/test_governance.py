@@ -1,0 +1,134 @@
+"""thermocline-governance: the budget, the anomaly monitor and GitHub's way in (ADR 0054).
+
+Deployed first, so the alerts exist before anything costs money.
+"""
+
+from __future__ import annotations
+
+import json
+
+from conftest import ALERT_EMAIL
+from helpers import actions, as_list, flat, only, resources, role_statements
+
+GITHUB = "token.actions.githubusercontent.com"
+DEPLOY_DOCUMENT_ARN = "arn:${AWS::Partition}:ssm:us-east-1:${AWS::AccountId}:document/{name}"
+
+
+def test_a_15_dollar_monthly_budget_filtered_to_the_project_tag(gov):
+    _, budget = only(gov, "AWS::Budgets::Budget")
+    data = budget["Properties"]["Budget"]
+    assert data["BudgetName"].startswith("thermocline-"), "cfn-exec allows budget/thermocline-*"
+    assert (data["BudgetType"], data["TimeUnit"]) == ("COST", "MONTHLY")
+    assert data["BudgetLimit"] == {"Amount": 15, "Unit": "USD"}
+    # The account also pays for reef-sfm: only resources tagged Project=thermocline count.
+    assert data["CostFilters"] == {"TagKeyValue": ["user:Project$thermocline"]}
+
+
+def test_budget_emails_at_50_80_and_100_percent_actual_and_100_forecast(gov):
+    _, budget = only(gov, "AWS::Budgets::Budget")
+    notes = budget["Properties"]["NotificationsWithSubscribers"]
+    got = sorted(
+        (n["Notification"]["NotificationType"], n["Notification"]["Threshold"]) for n in notes
+    )
+    assert got == [("ACTUAL", 50), ("ACTUAL", 80), ("ACTUAL", 100), ("FORECASTED", 100)]
+    for n in notes:
+        assert n["Notification"]["ComparisonOperator"] == "GREATER_THAN"
+        assert n["Notification"]["ThresholdType"] == "PERCENTAGE"
+        assert n["Subscribers"] == [{"SubscriptionType": "EMAIL", "Address": ALERT_EMAIL}]
+
+
+def test_a_cost_anomaly_monitor_on_the_project_tag_emails_daily(gov):
+    monitor_id, monitor = only(gov, "AWS::CE::AnomalyMonitor")
+    props = monitor["Properties"]
+    assert props["MonitorName"].startswith("thermocline-")
+    assert props["MonitorType"] == "CUSTOM"
+    spec = json.loads(props["MonitorSpecification"])
+    assert spec["Tags"]["Key"] == "Project"
+    assert spec["Tags"]["Values"] == ["thermocline"]
+
+    _, sub = only(gov, "AWS::CE::AnomalySubscription")
+    props = sub["Properties"]
+    assert props["SubscriptionName"].startswith("thermocline-")
+    assert props["MonitorArnList"] == [{"Fn::GetAtt": [monitor_id, "MonitorArn"]}]
+    # Email subscribers take DAILY or WEEKLY; IMMEDIATE needs SNS, which cfn-exec doesn't allow.
+    assert props["Frequency"] == "DAILY"
+    assert props["Subscribers"] == [{"Type": "EMAIL", "Address": ALERT_EMAIL}]
+    assert "ANOMALY_TOTAL_IMPACT_ABSOLUTE" in props["ThresholdExpression"]
+
+
+def test_github_actions_signs_in_through_oidc(gov):
+    _, provider = only(gov, "AWS::IAM::OIDCProvider")
+    assert provider["Properties"]["Url"] == f"https://{GITHUB}"
+    assert provider["Properties"]["ClientIdList"] == ["sts.amazonaws.com"]
+
+
+def deploy_role(gov) -> tuple[str, dict]:
+    federated = {
+        logical_id: role
+        for logical_id, role in resources(gov, "AWS::IAM::Role").items()
+        if any(
+            "Federated" in s.get("Principal", {})
+            for s in role["Properties"]["AssumeRolePolicyDocument"]["Statement"]
+        )
+    }
+    assert len(federated) == 1, f"expected one GitHub deploy role, found {sorted(federated)}"
+    return next(iter(federated.items()))
+
+
+def test_only_this_repo_s_production_environment_may_become_the_deploy_role(gov):
+    provider_id, _ = only(gov, "AWS::IAM::OIDCProvider")
+    _, role = deploy_role(gov)
+    (stmt,) = role["Properties"]["AssumeRolePolicyDocument"]["Statement"]
+    assert stmt["Effect"] == "Allow"
+    assert stmt["Action"] == "sts:AssumeRoleWithWebIdentity"
+    assert stmt["Principal"]["Federated"] in (
+        {"Ref": provider_id},
+        {"Fn::GetAtt": [provider_id, "Arn"]},
+    )
+    # Exact matches, no StringLike: a branch, a pull request or another environment can't.
+    assert stmt["Condition"] == {
+        "StringEquals": {
+            f"{GITHUB}:aud": "sts.amazonaws.com",
+            f"{GITHUB}:sub": "repo:velezf/thermocline:environment:production",
+        }
+    }
+    assert role["Properties"]["MaxSessionDuration"] == 3600
+
+
+def test_the_deploy_role_runs_the_deploy_document_on_thermocline_instances_and_nothing_else(
+    gov, srv
+):
+    role_id, _ = deploy_role(gov)
+    statements = role_statements(gov, role_id)
+    assert actions(statements) == {
+        "ssm:SendCommand",
+        "ssm:GetCommandInvocation",
+        "ssm:ListCommandInvocations",
+        "ec2:DescribeInstances",
+    }
+    _, document = only(srv, "AWS::SSM::Document")
+    name = document["Properties"]["Name"]
+    for stmt in statements:
+        assert stmt["Effect"] == "Allow"
+        if "ssm:SendCommand" not in as_list(stmt["Action"]):
+            assert set(as_list(stmt["Action"])).isdisjoint({"ssm:SendCommand"})
+            continue
+        assert as_list(stmt["Action"]) == ["ssm:SendCommand"]
+        for resource in map(flat, as_list(stmt["Resource"])):
+            if ":document/" in resource:
+                assert resource == DEPLOY_DOCUMENT_ARN.replace("{name}", name)
+                assert "Condition" not in stmt
+            else:
+                assert (
+                    resource == "arn:${AWS::Partition}:ec2:us-east-1:${AWS::AccountId}:instance/*"
+                )
+                assert stmt["Condition"] == {
+                    "StringEquals": {"ssm:resourceTag/Project": "thermocline"}
+                }
+
+
+def test_the_deploy_role_s_arn_is_an_output_for_github_s_secret(gov):
+    """It becomes the production environment's AWS_DEPLOY_ROLE_ARN (docs/aws-setup.md)."""
+    role_id, _ = deploy_role(gov)
+    output = gov.to_json()["Outputs"]["DeployRoleArn"]
+    assert output["Value"] == {"Fn::GetAtt": [role_id, "Arn"]}

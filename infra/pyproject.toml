@@ -1,0 +1,21 @@
+[project]
+name = "thermocline-infra"
+version = "0.1.0"
+description = "thermocline's AWS infrastructure: the CDK app (ADR 0054)"
+authors = [{ name = "Frank" }]
+requires-python = ">=3.12"
+# The CDK CLI used with this app is pinned in cdk.json's comment and docs/RESUME.md.
+dependencies = ["aws-cdk-lib==2.278.0", "constructs>=10.4,<11"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+extend = "../pyproject.toml"
