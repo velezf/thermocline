@@ -61,7 +61,7 @@ user_version() { # <image> <path relative to /app/instance>
 install -d -m 755 "$etc" "$lib" "$units"
 # Not there before the first deploy; under pipefail a failing cat would end the script here.
 caddy_before="$({ cat "$etc/Caddyfile" "$units/caddy.service" 2>/dev/null || true; } | cksum)"
-install -m 755 "$here/backup.sh" "$here/load-secrets.sh" "$lib/"
+install -m 755 "$here/backup.sh" "$here/load-secrets.sh" "$here/restore.sh" "$lib/"
 install -m 644 "$here/Caddyfile" "$etc/Caddyfile"
 install -m 644 "$here"/systemd/*.service "$here"/systemd/*.timer "$units/"
 caddy_after="$(cat "$etc/Caddyfile" "$units/caddy.service" | cksum)"

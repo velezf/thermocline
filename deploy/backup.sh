@@ -1,10 +1,10 @@
 #!/bin/bash
 # A verified copy of the database, compressed, to the backup bucket (ADR 0054):
 #
-#   backup.sh nightly|pre-deploy|manual
+#   backup.sh nightly|pre-deploy|pre-restore|manual
 #
-# Nightly from thermocline-backup.timer, and before every deploy (install.sh). Prints the local
-# copy's path, which install.sh keeps for a rollback.
+# Nightly from thermocline-backup.timer, before every deploy (install.sh) and before a restore
+# (restore.sh). Prints the local copy's path, which those two keep to go back to.
 #
 # The copy is made by the app's own make_backup (src/thermocline/backup/core.py: SQLite's online
 # backup, an integrity check, row counts) in a throwaway container of the installed image, with
@@ -17,9 +17,9 @@ set -euo pipefail
 
 label="${1:-}"
 case "$label" in
-  nightly | pre-deploy | manual) ;;
+  nightly | pre-deploy | pre-restore | manual) ;;
   *)
-    echo "usage: backup.sh nightly|pre-deploy|manual" >&2
+    echo "usage: backup.sh nightly|pre-deploy|pre-restore|manual" >&2
     exit 2
     ;;
 esac
