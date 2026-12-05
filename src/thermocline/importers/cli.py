@@ -12,6 +12,7 @@ from flask.cli import with_appcontext
 from .. import libdc
 from ..auth import cli_owner, current_owner
 from ..db import get_db
+from .reading import InProcessReader
 from .service import ImportResult, import_shearwater_cloud
 from .shearwater import NotShearwaterCloudDB
 
@@ -36,7 +37,7 @@ def run_import(path: str | Path, filename: str | None = None, *, owner: int) -> 
         except Exception:  # never blocks the import (docstring)
             current_app.logger.warning("pre-import backup failed; importing anyway", exc_info=True)
     result = import_shearwater_cloud(
-        get_db(), path, owner=owner, filename=filename, load_libdc=_load_libdc
+        get_db(), path, owner=owner, filename=filename, read=InProcessReader(_load_libdc)
     )
     for skipped in result.skipped:
         current_app.logger.warning("Shearwater import skipped %s", skipped)
