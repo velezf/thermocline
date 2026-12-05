@@ -46,6 +46,12 @@
       "Resource": "arn:aws:ssm:us-east-1:*:session/*"
     },
     {
+      "Sid": "UploadADatabaseForRestore",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::thermocline-app-*/restore/*"
+    },
+    {
       "Sid": "ThermoclineStacksReadOnly",
       "Effect": "Allow",
       "Action": [

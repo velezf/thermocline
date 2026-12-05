@@ -22,6 +22,7 @@ thermocline-deployer (IAM user, access key, MFA device)
         │                 └─ every role it creates carries thermocline-boundary
         ├─ /thermocline/* parameters (the app's secrets)
         ├─ a shell on the instance tagged Project=thermocline
+        ├─ upload under restore/ in the app stack's bucket
         └─ read: thermocline stacks, budget, costs
 ```
 
@@ -29,7 +30,7 @@ thermocline-deployer (IAM user, access key, MFA device)
 |---|---|---|---|
 | `boundary.json` | `thermocline-boundary` | every role the stacks create (permissions boundary) | the most any of those roles can ever do (see below) |
 | `cfn-exec.json` | `thermocline-cfn-exec` | CloudFormation's execution role, set at bootstrap | what the stacks may build (see below) |
-| `operator.json` | `thermocline-operator` | the role `thermocline-operator` | assume the `cdk-thermo-*` roles; manage `/thermocline/*` parameters; Session Manager shell on the tagged instance; read the thermocline stacks, budget and costs |
+| `operator.json` | `thermocline-operator` | the role `thermocline-operator` | assume the `cdk-thermo-*` roles; manage `/thermocline/*` parameters; Session Manager shell on the tagged instance; upload a database under `restore/` in the app stack's bucket (`deploy/restore.sh`); read the thermocline stacks, budget and costs |
 | `bootstrap.json` | `thermocline-bootstrap` | the operator role, **only while bootstrapping** | create (or delete, after a failed first try) the `CDKToolkit-thermocline` stack: its bucket, empty image repository, `cdk-thermo-*` roles and version parameter; attach to those roles only `thermocline-cfn-exec` and AWS's `ReadOnlyAccess` (lookup role) and `AWSCloudFormationReadOnlyAccess` (deploy role) |
 | `deployer-user.json` | `thermocline-deployer` | the user `thermocline-deployer` | assume `thermocline-operator`, only with MFA; nothing else |
 
@@ -99,7 +100,7 @@ own role and stop it building anything.
       (`action-resources.json`).
     - The instance role and GitHub's deploy role: their own statements, capped by
       `boundary.json`.
-    - `operator.json`: what the first deploy needs of the operator.
+    - `operator.json`: what the first deploy and a restore need of the operator.
     - What each of them must be refused. Every refusal is also asked of a policy that allows
       everything, so it is known to come from the policy.
   - **2026-12-05: 505 checks, none wrong,** after four additions to `cfn-exec.json` that the
@@ -113,6 +114,9 @@ own role and stop it building anything.
 
     The statement for AWS's public AMI parameters went: the AMI is pinned and no handler
     reads them.
+  - **2026-12-05, again: 514 checks, none wrong,** with the operator's upload under
+    `restore/` and three refusals around it (the server's own backups, reading or deleting
+    the upload, another project's bucket).
   - **Run it again after changing a policy here or the stacks** (`infra/tests/` fails until
     you do): `cd infra && uv run python -m thermocline_infra.iam_simulation run`, with
     credentials that may simulate (the CDK lookup role).

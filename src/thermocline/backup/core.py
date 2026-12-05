@@ -99,6 +99,50 @@ def make_backup(
     return path
 
 
+def check_restorable(path: str | Path) -> dict:
+    """What the whole-database backup at ``path`` holds: ``{"version", "dives", "accounts"}``.
+
+    Raises :class:`BackupError` unless the app could start on it: a SQLite file that passes
+    ``PRAGMA integrity_check``, holds thermocline's tables, and is at a schema version this
+    code knows (``db.init_db`` migrates an older one and refuses a newer one). deploy/restore.sh
+    asks this before it replaces the server's database.
+
+    The file is opened as immutable: it is a copy nobody else writes, and SQLite then writes
+    nothing beside it, so its folder may be read-only (a copy in WAL mode opens no other way).
+    """
+    from .. import migrations
+
+    path = Path(path)
+    try:
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro&immutable=1", uri=True)
+    except sqlite3.Error as exc:
+        raise BackupError(f"{path.name} cannot be opened: {exc}") from exc
+    try:
+        with closing(conn):
+            check = conn.execute("PRAGMA integrity_check").fetchone()[0]
+            if check != "ok":
+                raise BackupError(f"integrity check of {path.name} said {check!r}")
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            tables = {
+                r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            }
+            if "dive" not in tables:
+                raise BackupError(f"{path.name} is not a thermocline database: no dive table")
+            dives = conn.execute("SELECT count(*) FROM dive").fetchone()[0]
+            # Accounts came with migration 2; an older log has none yet.
+            accounts = (
+                conn.execute("SELECT count(*) FROM user").fetchone()[0] if "user" in tables else 0
+            )
+    except sqlite3.Error as exc:
+        raise BackupError(f"{path.name} is not a database the app can read: {exc}") from exc
+    if version > migrations.LATEST:
+        raise BackupError(
+            f"{path.name} is at version {version}, newer than this code "
+            f"(version {migrations.LATEST}); deploy the newer code first"
+        )
+    return {"version": version, "dives": dives, "accounts": accounts}
+
+
 # Tables of a person's own rows (ADR 0055). Deleting another owner's dives takes their
 # samples, raw logs, conditions, course and combination memberships and photos with them.
 OWNED_TABLES = (

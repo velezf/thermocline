@@ -45,6 +45,8 @@ import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import names
+
 INFRA = Path(__file__).resolve().parents[1]
 IAM = INFRA / "iam"
 HANDLERS_FILE = IAM / "handler-permissions.json"
@@ -579,6 +581,8 @@ def operator_cases() -> list[Case]:
     instance = f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/i-0example"
     stack = f"arn:aws:cloudformation:{REGION}:{ACCOUNT}:stack/thermocline-app/example"
     cdk_role = f"arn:aws:iam::{ACCOUNT}:role/cdk-thermo-deploy-role-{ACCOUNT}-{REGION}"
+    # Named as CloudFormation names the app stack's bucket.
+    bucket = f"arn:aws:s3:::{names.APP_STACK}-backups1a2b3c4d-example"
 
     def case(name, actions, resource, extra=None, expect="allowed"):
         return Case(
@@ -602,6 +606,29 @@ def operator_cases() -> list[Case]:
             f"arn:aws:ssm:{REGION}:{ACCOUNT}:document/SSM-SessionManagerRunShell",
         ),
         case("operator: reads the stacks", ["cloudformation:DescribeStacks"], stack),
+        case(
+            "operator: uploads a database for deploy/restore.sh",
+            ["s3:PutObject"],
+            f"{bucket}/restore/thermocline-20261205-120000-manual.sqlite3",
+        ),
+        case(
+            "operator: no writing over the server's own backups",
+            ["s3:PutObject"],
+            f"{bucket}/backups/nightly/2026/12/thermocline-20261205-071500-nightly.sqlite3.gz",
+            expect="denied",
+        ),
+        case(
+            "operator: no reading or deleting what it uploaded",
+            ["s3:GetObject", "s3:DeleteObject"],
+            f"{bucket}/restore/thermocline-20261205-120000-manual.sqlite3",
+            expect="denied",
+        ),
+        case(
+            "operator: no uploading to another project's bucket",
+            ["s3:PutObject"],
+            "arn:aws:s3:::reef-sfm-data/restore/thermocline-20261205-120000-manual.sqlite3",
+            expect="denied",
+        ),
         case(
             "operator: no shell on other instances",
             ["ssm:StartSession"],

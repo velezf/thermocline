@@ -1,6 +1,6 @@
 {
   "what": "AWS policy simulator answers for infra/iam/ (thermocline_infra/iam_simulation.py)",
-  "cases_digest": "b067b278a4f6212769978dd5e798748f31e530c4cb9b9702167b490aa24da668",
+  "cases_digest": "5c6f65e946afb71050c2c980c57c31433a43801cc70338012e863c77e3b10613",
   "policies": {
     "action-resources.json": "2f146a3f1e4d87807764fe63984c143cf957907755b2d4ec873471c7417711c8",
     "bootstrap.json": "7bff8852993f6af81fba9d84cac305ff0068e9b9878d6ba76d56a3edcf8d20db",
@@ -8,13 +8,13 @@
     "cfn-exec.json": "76a6364fd9a10ed946a0e810a3ff612f7d99ec6534a93da193ead38acb2a77fc",
     "deployer-user.json": "810b35bca3b14fdcc991899d62fb5600b4919a8f6abd60944a59c2f3c9c1762a",
     "handler-permissions.json": "fc450069271acd745d7484b9bf68f13416000d7301694cf75b8401655ca83475",
-    "operator.json": "52d61908f56bdeb2b832fb87e0cb6325ef6ee781399df847811948f13b62de1d"
+    "operator.json": "b3549a76df557d1ca757e5268463d01465909de626da9e0845b42dd1b1a671fd"
   },
   "summary": {
-    "cases": 206,
-    "checks": 505,
-    "allowed_as_expected": 457,
-    "denied_as_expected": 48,
+    "cases": 210,
+    "checks": 514,
+    "allowed_as_expected": 462,
+    "denied_as_expected": 52,
     "wrong": 0
   },
   "wrong": [],
