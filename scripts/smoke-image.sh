@@ -5,6 +5,8 @@
 # 2. It runs as an unprivileged user.
 # 3. libdivecomputer loads, so imports work.
 # 4. gunicorn starts with one threaded worker, creates the database and answers /healthz.
+# 5. The import worker locks itself down under Docker's own seccomp profile, and an import
+#    through it works (ADR 0059).
 set -euo pipefail
 
 IMAGE="${1:-thermocline}"
@@ -48,5 +50,22 @@ $logs"
 [ "$(grep -c 'Booting worker' <<<"$logs")" = 1 ] || fail "gunicorn did not start exactly one worker:
 $logs"
 docker exec "$cid" test -s /app/instance/thermocline.sqlite3 || fail "no database in /app/instance"
+
+# 5. After lock_down, opening a file is refused; then a real import, run by the worker.
+locked="$(in_image python -I -c 'from thermocline.importers.sandbox import lock_down
+lock_down(256)
+try:
+    open("/etc/hostname")
+except PermissionError:
+    print("refused")' 2>&1)" || true
+[ "$locked" = refused ] || fail "the import worker's lock-down does not hold in the image: $locked"
+fixtures="$(cd "$(dirname "$0")/.." && pwd)/tests/fixtures/shearwater-import"
+imported="$(docker run --rm -v "$fixtures:/fixtures:ro" "$IMAGE" sh -c \
+  'flask --app thermocline users create Smoke >/dev/null &&
+   flask --app thermocline import-shearwater /fixtures/two_dives.db --user 1' 2>&1)" ||
+  fail "an import in the image failed:
+$imported"
+grep -q 'added 2, already had 0' <<<"$imported" || fail "the import in the image added the wrong dives:
+$imported"
 
 echo "smoke-image: ok ($IMAGE)"

@@ -4,6 +4,9 @@ One call imports one export file in one transaction. A dive whose identity
 (``<serial>:<fingerprint>``) is already in the database is never re-parsed and its
 logbook fields are never touched; the only thing a newer export can add to it is
 ``source_location``/``source_site`` text that was missing before.
+
+The file itself is read by a ``Reader`` (``reading.py``); this module only writes what the
+reader found.
 """
 
 from __future__ import annotations
@@ -11,20 +14,13 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import libdc
-from .shearwater import CorruptLog, decompress_log, log_identity, read_cloud_db
+from .reading import DiveReading, Reader
 
 IMPORTER = "shearwater-cloud-db"
 RAW_FORMAT = "shearwater-sw-pnf"
-SUPPORTED_FORMAT = "sw-pnf"
-# Shearwater model numbers live in two libdivecomputer families; Subsurface tries both,
-# then falls back to the Petrel parser for a model this libdivecomputer doesn't know.
-FAMILIES = (libdc.DC_FAMILY_SHEARWATER_PETREL, libdc.DC_FAMILY_SHEARWATER_PREDATOR)
-FALLBACK_MODEL = 3  # Petrel
 
 
 @dataclass(frozen=True)
@@ -66,37 +62,28 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def _parse(lib: libdc.LibDC, log: bytes, model: int) -> libdc.ParsedDive:
-    for family in FAMILIES:
-        if lib.descriptor(family, model) is not None:
-            return lib.parse(log, family, model)
-    parsed = lib.parse(log, libdc.DC_FAMILY_SHEARWATER_PETREL, FALLBACK_MODEL)
-    parsed.product = f"unknown model {model}"
-    return parsed
-
-
 def import_shearwater_cloud(
     conn: sqlite3.Connection,
     path: str | Path,
     *,
     owner: int,
     filename: str | None = None,
-    load_libdc: Callable[[], libdc.LibDC],
+    read: Reader,
 ) -> ImportResult:
     """Import every dive of a Shearwater Cloud export into ``owner``'s log in ``conn``.
 
     A dive already in that log (same fingerprint) is not added again (ADR 0005); the same
     export imported by someone else becomes their own dives (ADR 0055).
 
-    Raises ``NotShearwaterCloudDB`` before touching the database if the file isn't an
-    export, and ``libdc.LibDCUnavailable`` (after rolling back) if a new dive needs
-    parsing and the library can't be loaded. Per-dive problems end up in
-    ``result.skipped``.
+    Whatever ``read`` raises (``NotShearwaterCloudDB``, ``libdc.LibDCUnavailable``) comes
+    out before the database is touched. Per-dive problems end up in ``result.skipped``.
     """
     path = Path(path)
-    export = read_cloud_db(path)
+    known = frozenset(
+        r[0] for r in conn.execute("SELECT fingerprint FROM dive WHERE user_id = ?", (owner,))
+    )
+    reading = read(path, known)
     result = ImportResult()
-    lib: libdc.LibDC | None = None
 
     try:
         cur = conn.execute(
@@ -105,8 +92,8 @@ def import_shearwater_cloud(
         )
         result.import_source_id = cur.lastrowid
 
-        for dive in export.dives:
-            if dive.source_id in export.deleted:
+        for dive in reading.dives:
+            if dive.outcome == "deleted":
                 result.deleted += 1
                 continue
             result.seen += 1
@@ -114,39 +101,22 @@ def import_shearwater_cloud(
             def skip(reason: str, dive=dive) -> None:
                 result.skipped.append(Skipped(dive.dive_number, dive.source_id, reason))
 
-            if dive.format != SUPPORTED_FORMAT:
-                skip(f"unsupported log format {dive.format!r}")
+            if dive.outcome == "skipped":
+                skip(dive.reason)
                 continue
-            try:
-                log = decompress_log(dive.blob)
-                ident = log_identity(log)
-            except CorruptLog as exc:
-                skip(f"corrupt log: {exc}")
-                continue
-
             existing = conn.execute(
                 "SELECT id FROM dive WHERE user_id = ? AND fingerprint = ?",
-                (owner, ident.fingerprint),
+                (owner, dive.fingerprint),
             ).fetchone()
             if existing is not None:
                 result.already += 1
                 _fill_missing_source_text(conn, owner, existing[0], dive.location, dive.site)
                 continue
-
-            if lib is None:
-                lib = load_libdc()  # LibDCUnavailable propagates: nothing is committed
-            try:
-                parsed = _parse(lib, log, ident.model)
-            except libdc.LibDCUnavailable:
-                raise
-            except libdc.LibDCError as exc:
-                skip(f"libdivecomputer could not parse the log: {exc}")
-                continue
-            if not parsed.start_local:
-                skip("log has no start time")
+            if dive.outcome != "new" or dive.parsed is None:
+                skip("its log was not read (the log changed during the import); import again")
                 continue
 
-            dive_id = _insert_dive(conn, owner, dive, ident, parsed, log, result.import_source_id)
+            dive_id = _insert_dive(conn, owner, dive, result.import_source_id)
             result.added += 1
             result.new_dive_ids.append(dive_id)
             result.new_without_site += 1  # imported dives never carry a site_id
@@ -178,9 +148,8 @@ def _fill_missing_source_text(conn, owner: int, dive_id: int, location: str, sit
         )
 
 
-def _insert_dive(
-    conn, owner: int, dive, ident, parsed: libdc.ParsedDive, log: bytes, source_id
-) -> int:
+def _insert_dive(conn, owner: int, dive: DiveReading, source_id) -> int:
+    parsed = dive.parsed
     cur = conn.execute(
         """INSERT INTO dive (
             user_id, fingerprint, computer_vendor, computer_model, computer_serial, dive_number,
@@ -190,10 +159,10 @@ def _insert_dive(
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             owner,
-            ident.fingerprint,
+            dive.fingerprint,
             parsed.vendor or "Shearwater",
             parsed.product or None,
-            ident.serial,
+            dive.serial,
             dive.dive_number,
             parsed.start_local,
             parsed.duration_s,
@@ -235,6 +204,6 @@ def _insert_dive(
     )
     conn.execute(
         "INSERT INTO raw_log (dive_id, user_id, format, data) VALUES (?, ?, ?, ?)",
-        (dive_id, owner, RAW_FORMAT, log),
+        (dive_id, owner, RAW_FORMAT, dive.log),
     )
     return dive_id

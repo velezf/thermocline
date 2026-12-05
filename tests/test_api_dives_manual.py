@@ -6,7 +6,7 @@ import uuid
 import xml.etree.ElementTree as ET
 
 import pytest
-from test_import_service import FIXTURE, loader, needs_libdc
+from test_import_service import FIXTURE, needs_libdc, reader
 from test_ocean_conditions import ALL_ROUTES
 from test_ocean_erddap import FakeSession
 
@@ -395,8 +395,8 @@ def test_delete_is_refused_while_a_row_without_cascade_refers_to_the_dive(client
 def test_reimport_never_touches_manual_dives(client, conn):
     manual = create(client, buddy="Sam", journal="Paper log, page 3", dive_number=26)
     row = dict(conn.execute("SELECT * FROM dive WHERE id = ?", (manual["id"],)).fetchone())
-    first = import_shearwater_cloud(conn, FIXTURE, owner=1, load_libdc=loader)
-    again = import_shearwater_cloud(conn, FIXTURE, owner=1, load_libdc=loader)
+    first = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    again = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
     assert (first.added, again.added) == (2, 0)
     assert dict(conn.execute("SELECT * FROM dive WHERE id = ?", (manual["id"],)).fetchone()) == row
     assert dive_count(conn) == 3

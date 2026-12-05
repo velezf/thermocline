@@ -20,6 +20,7 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | Feature packages loaded by the app | `FEATURES` in `src/thermocline/__init__.py` |
 | Who is signed in; the owner every owned query filters by | `current_owner()` in `src/thermocline/auth/__init__.py` |
 | Where the app is served (WebAuthn origin and RP ID, links, cookie) | `ORIGIN` read in `src/thermocline/auth/config.py` |
+| What an import's worker process is given and may do (limits, seccomp filter) | `src/thermocline/importers/sandbox.py` |
 | Checks every merge must pass | `.github/workflows/ci.yml` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 

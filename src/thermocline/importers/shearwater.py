@@ -115,26 +115,47 @@ def _int_or_none(value) -> int | None:
         return None
 
 
+SQLITE_MAGIC = b"SQLite format 3\x00"
+JOURNAL_MODE_BYTES = slice(18, 20)  # file format write and read versions: 1 rollback, 2 WAL
+
+
 def read_cloud_db(path: str | Path) -> CloudExport:
-    """Read every dive with a stored log. Opens the file read-only; never writes to it."""
+    """Read every dive with a stored log from the export at ``path``; never writes to it."""
     path = Path(path)
-    uri = f"{path.resolve().as_uri()}?mode=ro"
+    return read_cloud_bytes(path.read_bytes(), path.name)
+
+
+def read_cloud_bytes(data: bytes, name: str) -> CloudExport:
+    """Read every dive with a stored log from an export's bytes, in memory (ADR 0059).
+
+    No file is opened: the import worker reads its export after it has lost the right to
+    open files. ``name`` is only used in messages. The file is untrusted, so SQLite runs
+    defensively: no schema-defined functions, no writes, temporary data in memory.
+    """
+    if data[:16] == SQLITE_MAGIC and data[JOURNAL_MODE_BYTES] == b"\x02\x02":
+        # Saved in WAL mode. An in-memory database can't use WAL, and an upload carries no
+        # -wal file beside it, so read it as the rollback-journal database it then is.
+        data = data[:18] + b"\x01\x01" + data[20:]
+    db = sqlite3.connect(":memory:")
     try:
-        db = sqlite3.connect(uri, uri=True)
-    except sqlite3.Error as exc:
-        raise NotShearwaterCloudDB(f"{path.name} cannot be opened: {exc}") from exc
-    try:
+        db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+        db.execute("PRAGMA trusted_schema = OFF")
+        try:
+            db.deserialize(data)
+            db.execute("PRAGMA query_only = ON")
+            db.execute("PRAGMA temp_store = MEMORY")
+        except (sqlite3.Error, OverflowError) as exc:
+            raise NotShearwaterCloudDB(f"{name} cannot be opened: {exc}") from exc
         try:
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         except sqlite3.DatabaseError as exc:
             raise NotShearwaterCloudDB(
-                f"{path.name} is not a Shearwater Cloud database export (not SQLite: {exc})"
+                f"{name} is not a Shearwater Cloud database export (not SQLite: {exc})"
             ) from exc
         missing = [t for t in REQUIRED_TABLES if t not in tables]
         if missing:
             raise NotShearwaterCloudDB(
-                f"{path.name} is not a Shearwater Cloud database export "
-                f"(no {', '.join(missing)} table)"
+                f"{name} is not a Shearwater Cloud database export (no {', '.join(missing)} table)"
             )
         try:
             rows = db.execute(
@@ -147,7 +168,7 @@ def read_cloud_db(path: str | Path) -> CloudExport:
                 deleted = {str(r[0]) for r in db.execute("SELECT DiveID FROM DeletedLogs")}
         except sqlite3.DatabaseError as exc:
             raise NotShearwaterCloudDB(
-                f"{path.name} is not a Shearwater Cloud database export ({exc})"
+                f"{name} is not a Shearwater Cloud database export ({exc})"
             ) from exc
     finally:
         db.close()
