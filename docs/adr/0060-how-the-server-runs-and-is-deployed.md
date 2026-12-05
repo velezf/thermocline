@@ -28,6 +28,12 @@ here.
   (`generate_bootstrap_version_rule=False`). CloudFormation reads that parameter from
   Parameter Store as `cfn-exec`, which may read no parameters; the first deploy stopped
   there. The CDK CLI makes the same version check itself, as the deploy role.
+- **The deploy role trusts GitHub's immutable subject:**
+  `repo:velezf@6929470/thermocline@1477913009:environment:production`, an exact match
+  (`GITHUB_SUBJECT` in `names.py`). For repositories created after 2026-07-15 GitHub's tokens
+  carry the owner's and the repository's IDs. ADR 0054's name-only form
+  (`repo:velezf/thermocline:environment:production`) is never issued for this repository,
+  and a renamed or recreated namesake gets other IDs.
 - **Tags go on resources, not on stacks.** Tagging a stack needs
   `cloudformation:TagResource`, which the CDK deploy role doesn't have (bootstrap template 34).
   Version reporting (`AWS::CDK::Metadata`) and the CDK CLI's telemetry are off.
@@ -150,6 +156,9 @@ here.
     names resolve to the Elastic IP; the image can be pulled from GHCR without signing in.
   - With one concurrency group for `main`, the run for the next push sat pending behind a
     deploy waiting for approval.
+  - The first deploy job Frank approved was refused by AWS at sign-in ("Not authorized to
+    perform sts:AssumeRoleWithWebIdentity"): the role trusted the name-only subject. CloudTrail
+    showed the subject on the refused call; the role's trust was updated in place.
 - AWS, read 2026-12-05 through the lookup role:
   - AMI `ami-0b8bfede19f8da7aa`: `al2023-ami-2023.12.20261204.0-kernel-6.18-arm64`, owner
     `amazon`, root `/dev/xvda`;

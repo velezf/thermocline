@@ -364,7 +364,9 @@ ADR 0060. Still open:
        `fix/infra-first-deploy`.
      - The app's four secrets are in `/thermocline/app/` (SecureString), loaded from `.env`.
      - GitHub: `production` (Frank as required reviewer, `main` only) holds
-       `AWS_DEPLOY_ROLE_ARN`; the image package is public.
+       `AWS_DEPLOY_ROLE_ARN`; the image package is public. The deploy role trusts GitHub's
+       immutable subject for this repo (ADR 0060); the first approved deploy job was refused
+       at AWS sign-in until it did.
    - **Next:**
      1. Frank approves the deploy job in GitHub Actions; `https://thermocline.blue/healthz`
         answers (Caddy gets its certificate on the first request).
