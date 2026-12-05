@@ -24,6 +24,10 @@ here.
   - The AMI is pinned in `infra/cdk.json`: a new AMI would replace the instance, and its disk
     holds the database. It is read once, as the CDK lookup role (the operator role can't read
     AWS's public parameters).
+- **No `BootstrapVersion` parameter in the templates**
+  (`generate_bootstrap_version_rule=False`). CloudFormation reads that parameter from
+  Parameter Store as `cfn-exec`, which may read no parameters; the first deploy stopped
+  there. The CDK CLI makes the same version check itself, as the deploy role.
 - **Tags go on resources, not on stacks.** Tagging a stack needs
   `cloudformation:TagResource`, which the CDK deploy role doesn't have (bootstrap template 34).
   Version reporting (`AWS::CDK::Metadata`) and the CDK CLI's telemetry are off.
@@ -35,7 +39,8 @@ here.
     is encrypted and kept if the instance is terminated, so a rollback after the instance
     exists leaves that volume for Frank to delete in the console.
   - **Metadata.** IMDSv2 only, with a hop limit of 1, so the containers can't reach the
-    instance role's credentials; only the host's own scripts use them.
+    instance role's credentials; only the host's own scripts use them. The limit is set in
+    the stack: Amazon Linux 2023's own default is 2.
   - **CPU credits: standard.** A busy spell slows the instance down rather than billing extra.
   - **Network.** A single public subnet, in the first zone `Fn::GetAZs` lists, which offers
     `t4g` (us-east-1a, checked 2026-12-05).
@@ -88,7 +93,9 @@ here.
     - runs `scripts/deploy.sh <digest>`, which finds the stack's one running instance, sends
       the document and follows it;
     - finally checks `https://thermocline.blue/healthz`.
-  - **Runs on `main` are never cancelled** by a newer push.
+  - **Each run on `main` is its own concurrency group.** A newer push can't stop a deploy
+    half way, and a deploy waiting for approval doesn't hold back the next push's checks.
+    Deploys themselves queue in one group.
 - **Alerts.** The budget emails at 50, 80 and 100% of actual spend and 100% of forecast. The
   anomaly monitor emails daily once an anomaly's total impact reaches $5. Email can't be
   sent immediately without SNS, which cfn-exec doesn't allow.
@@ -131,6 +138,18 @@ here.
   (`infra/thermocline_infra/iam_simulation.py`, 2026-12-05): 505 checks against AWS's policy
   simulator, none wrong after four additions to `cfn-exec.json`. Details and limits:
   `infra/iam/README.md` "Checks".
+- **The first deploy, 2026-12-05,** from `fix/infra-first-deploy`:
+  - `thermocline-governance`: 7 resources in 49 s, on the second try. The first stopped on
+    the `BootstrapVersion` parameter before anything was created.
+  - `thermocline-app`: 19 resources in 4 min, on the second try. The first stopped on a
+    security group rule description with an apostrophe (EC2 allows few characters); its
+    rollback removed everything, the bucket included.
+  - No AccessDenied from any resource handler.
+  - The instance came up with a hop limit of 2; an in-place update set it to 1.
+  - First boot finished in 5 min (Docker 25.0.18, swap); the SSM agent is online; both
+    names resolve to the Elastic IP; the image can be pulled from GHCR without signing in.
+  - With one concurrency group for `main`, the run for the next push sat pending behind a
+    deploy waiting for approval.
 - AWS, read 2026-12-05 through the lookup role:
   - AMI `ami-0b8bfede19f8da7aa`: `al2023-ami-2023.12.20261204.0-kernel-6.18-arm64`, owner
     `amazon`, root `/dev/xvda`;
@@ -140,16 +159,15 @@ here.
 
 ## Consequences
 
-- **The first deploy still finds out what the simulation can't.** `cfn-exec.json` was written
-  before the stacks existed (ADR 0054); the simulation covers what CloudFormation's handlers
-  say they call. Each AccessDenied gets a reviewed change in `infra/iam/`.
-- **GitHub needs setting up before the deploy job reaches `main`.** Without it, GitHub would
-  create `production` unprotected on the first run (`docs/aws-setup.md`):
-  - the `production` environment, with Frank as required reviewer, deploying from `main`
-    only;
-  - its secret `AWS_DEPLOY_ROLE_ARN`, from the governance stack's output.
-- **The GHCR package starts private.** Frank makes it public after the first push, while the
-  deploy waits for his approval; otherwise the instance can't pull it.
+- **A deploy can still find what the simulation can't.** The simulation covers what
+  CloudFormation's handlers say they call; the first deploy found one refusal outside that
+  (Evidence). Each AccessDenied gets a reviewed change in `infra/iam/`.
+- **GitHub's `production` environment must exist before the deploy job runs on `main`,**
+  or GitHub creates it unprotected (`docs/aws-setup.md`). It does, since 2026-12-05: Frank
+  as required reviewer, `main` only, and the secret `AWS_DEPLOY_ROLE_ARN` from the
+  governance stack's output.
+- **The instance pulls the image without signing in,** so the GHCR package must stay
+  public.
 - **The server starts with an empty database.** Moving Frank's log there needs a restore
   path: a reviewed `operator.json` change, which disaster recovery uses too.
 - **A new AMI or Caddy release is a reviewed one-line change.** The AMI change replaces the

@@ -118,8 +118,15 @@ own role and stop it building anything.
     credentials that may simulate (the CDK lookup role).
   - **What it can't show.** The simulator judges policies, not CloudFormation: a handler may
     call something it doesn't list, or skip something it does. Handler actions the stacks
-    never cause are named, with reasons, in `NOT_USED` in the script; two are marked
-    unverified.
+    never cause are named, with reasons, in `NOT_USED` in the script.
+- **First deploy, 2026-12-05:** both stacks were created, the instance was updated in place
+  and a failed attempt was rolled back, with no AccessDenied from any resource handler.
+  - **One refusal the simulation could not see.** CDK's `BootstrapVersion` template
+    parameter is read from Parameter Store by CloudFormation itself, as `cfn-exec`, which
+    may read no parameters. The templates no longer carry it (ADR 0060); the CDK CLI makes
+    the same check as the deploy role.
+  - **The two handler actions marked unverified were not needed:**
+    `billing:GetBillingViewData` and `ec2:ReplaceRouteTableAssociation`.
 - **The IAM console checks a policy as you paste it** (IAM Access Analyzer policy
   validation). Report any warning it shows.
 - **These files were written before the stacks exist.** A first bootstrap or deploy may stop

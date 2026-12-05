@@ -155,9 +155,10 @@ up first. In the repository: **Settings → Environments → New environment** �
 ## 9. After the first deploy
 
 - **The image package.** The first push to `main` creates the package
-  `ghcr.io/velezf/thermocline`, private. Make it public (GitHub → your profile → Packages →
-  thermocline → Package settings → Change visibility → Public) while the deploy waits for your
-  approval: the instance pulls it without signing in. It holds only this public repo's code.
+  `ghcr.io/velezf/thermocline`. The instance pulls it without signing in, so it must be
+  public (on 2026-12-05 it was, from the first push). If a deploy can't pull it: GitHub →
+  your profile → Packages → thermocline → Package settings → Change visibility → Public. It
+  holds only this public repo's code.
 - **Cost tags.** Billing and Cost Management → **Cost allocation tags** → activate
   `Project`, `Environment` and `CostCenter`. A tag key shows up within about 24 hours of
   its first use. Until the tags are active, the tag-filtered budget sees nothing.
