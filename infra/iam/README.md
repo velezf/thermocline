@@ -30,7 +30,7 @@ thermocline-deployer (IAM user, access key, MFA device)
 | `boundary.json` | `thermocline-boundary` | every role the stacks create (permissions boundary) | the most any of those roles can ever do (see below) |
 | `cfn-exec.json` | `thermocline-cfn-exec` | CloudFormation's execution role, set at bootstrap | what the stacks may build (see below) |
 | `operator.json` | `thermocline-operator` | the role `thermocline-operator` | assume the `cdk-thermo-*` roles; manage `/thermocline/*` parameters; Session Manager shell on the tagged instance; read the thermocline stacks, budget and costs |
-| `bootstrap.json` | `thermocline-bootstrap` | the operator role, **only while bootstrapping** | create the `CDKToolkit-thermocline` stack: its bucket, empty image repository, `cdk-thermo-*` roles and version parameter |
+| `bootstrap.json` | `thermocline-bootstrap` | the operator role, **only while bootstrapping** | create (or delete, after a failed first try) the `CDKToolkit-thermocline` stack: its bucket, empty image repository, `cdk-thermo-*` roles and version parameter; attach to those roles only `thermocline-cfn-exec` and AWS's `ReadOnlyAccess` (lookup role) and `AWSCloudFormationReadOnlyAccess` (deploy role) |
 | `deployer-user.json` | `thermocline-deployer` | the user `thermocline-deployer` | assume `thermocline-operator`, only with MFA; nothing else |
 
 **The operator role's trust** is not a file. The console makes it: Create role →
@@ -95,3 +95,9 @@ own role and stop it building anything.
   broader wildcard.
 - **Linted with parliament on 2026-12-03:** no critical or high findings. Details are in
   ADR 0054's Evidence.
+- **First bootstrap, 2026-12-05** (template version 34, CDK CLI 2.1149.0): stopped on
+  `iam:AttachRolePolicy` for the deploy role, which the template gives AWS's
+  `AWSCloudFormationReadOnlyAccess`. `bootstrap.json` now allows attaching that policy, and
+  `cloudformation:DeleteStack` on `CDKToolkit-thermocline`, which the CDK CLI needs to clear
+  a stack left in `ROLLBACK_COMPLETE` before trying again. The rollback kept the assets
+  bucket (the template retains it); it was empty and was deleted before the retry.
