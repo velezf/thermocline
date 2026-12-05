@@ -12,15 +12,14 @@ from flask.cli import with_appcontext
 from .. import libdc
 from ..auth import cli_owner, current_owner
 from ..db import get_db
-from .reading import InProcessReader
+from . import sandbox
+from .sandbox import ImportWorkerFailed, reader_from_config
 from .service import ImportResult, import_shearwater_cloud
 from .shearwater import NotShearwaterCloudDB
 
 bp = Blueprint("importers", __name__)
 
-
-def _load_libdc() -> libdc.LibDC:
-    return libdc.load(current_app.config.get("LIBDC_PATH"), current_app.config.get("REPO_ROOT"))
+MAX_UPLOAD_MB = 128  # MAX_CONTENT_LENGTH unless the config sets one (docs/api.md "Import")
 
 
 def run_import(path: str | Path, filename: str | None = None, *, owner: int) -> ImportResult:
@@ -28,7 +27,8 @@ def run_import(path: str | Path, filename: str | None = None, *, owner: int) -> 
 
     Backs the database up first when thermocline.backup is loaded (ADR 0022). A failed
     backup is logged, not fatal: the import is one transaction and never changes a dive
-    that is already stored (ADR 0005).
+    that is already stored (ADR 0005). The file is read by a locked-down worker process
+    (ADR 0059); ``ImportWorkerFailed`` is logged here with its detail, then raised.
     """
     backup = current_app.extensions.get("backup")
     if backup is not None:
@@ -36,9 +36,17 @@ def run_import(path: str | Path, filename: str | None = None, *, owner: int) -> 
             backup("pre-import")
         except Exception:  # never blocks the import (docstring)
             current_app.logger.warning("pre-import backup failed; importing anyway", exc_info=True)
-    result = import_shearwater_cloud(
-        get_db(), path, owner=owner, filename=filename, read=InProcessReader(_load_libdc)
-    )
+    try:
+        result = import_shearwater_cloud(
+            get_db(),
+            path,
+            owner=owner,
+            filename=filename,
+            read=reader_from_config(current_app.config),
+        )
+    except ImportWorkerFailed as exc:
+        current_app.logger.warning("import reader failed: %s %s", exc, exc.detail)
+        raise
     for skipped in result.skipped:
         current_app.logger.warning("Shearwater import skipped %s", skipped)
     return result
@@ -53,7 +61,7 @@ def import_shearwater_command(path: Path, user_id: int | None) -> None:
     owner = cli_owner(user_id)
     try:
         result = run_import(path, owner=owner)
-    except (NotShearwaterCloudDB, libdc.LibDCUnavailable) as exc:
+    except (NotShearwaterCloudDB, libdc.LibDCUnavailable, ImportWorkerFailed) as exc:
         raise click.ClickException(str(exc)) from exc
     for skipped in result.skipped:
         click.echo(f"skipped {skipped}", err=True)
@@ -85,9 +93,22 @@ def import_upload():
             return _page(str(exc), 400)
         except libdc.LibDCUnavailable as exc:
             return _page(str(exc), 503)
+        except ImportWorkerFailed as exc:
+            return _page(str(exc), exc.status)
     return redirect("/inbox" if result.needs_site else "/")
 
 
+@bp.errorhandler(413)
+def upload_too_large(_exc):
+    limit = current_app.config.get("MAX_CONTENT_LENGTH") or 0
+    size = f"{limit / 2**20:g} MB" if limit >= 2**20 else f"{limit / 2**10:g} KB"
+    return _page(f"That file is too large to import (the limit is {size}).", 413)
+
+
 def init_app(app: Flask) -> None:
+    for key, value in sandbox.DEFAULTS.items():
+        app.config.setdefault(key, value)
+    if app.config.get("MAX_CONTENT_LENGTH") is None:
+        app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 2**20
     app.register_blueprint(bp)
     app.cli.add_command(import_shearwater_command)

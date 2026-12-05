@@ -3,6 +3,8 @@
 import io
 import json
 import os
+import platform
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -15,7 +17,7 @@ from test_import_service import FIXTURE, REPO_ROOT, needs_libdc, reader
 
 from thermocline import libdc
 from thermocline.importers.reading import read_export
-from thermocline.importers.sandbox import ImportWorkerFailed, WorkerReader
+from thermocline.importers.sandbox import REFUSED, SYSCALLS, ImportWorkerFailed, WorkerReader
 
 LINUX = sys.platform.startswith("linux")
 linux_only = pytest.mark.skipif(
@@ -135,13 +137,15 @@ def test_a_reader_that_runs_too_long_is_stopped():
 
 
 def test_too_much_output_is_refused():
+    """A well-formed answer, padded past the cap: refused for its size alone."""
+    answer = json.dumps({"ok": True, "reading": {"dives": []}})
     worker = WorkerReader(
         LIBDC_PATH,
         str(REPO_ROOT),
         output_mb=1,
-        command=fake_worker("import sys; sys.stdout.write(' ' * (3 << 20))"),
+        command=fake_worker(f"import sys; sys.stdout.write(' ' * (3 << 20) + {answer!r})"),
     )
-    with pytest.raises(ImportWorkerFailed):
+    with pytest.raises(ImportWorkerFailed, match="over 1 MB"):
         worker(FIXTURE, frozenset())
 
 
@@ -267,7 +271,8 @@ def test_the_reader_gets_no_secrets_and_no_database(app, monkeypatch):
     with pytest.raises(ImportWorkerFailed) as failed:
         worker(FIXTURE, frozenset({"95606608:69e3ce3f"}))
     seen = json.loads(failed.value.detail)
-    assert set(seen["env"]) <= {"PATH", "LANG", "LC_ALL", "LC_CTYPE"}
+    # LC_CTYPE: Python's own locale coercion; __CF_USER_TEXT_ENCODING: macOS adds it.
+    assert set(seen["env"]) <= {"PATH", "LC_CTYPE", "__CF_USER_TEXT_ENCODING"}
     assert "sekret" not in failed.value.detail
     assert app.config["DATABASE"] not in failed.value.detail
     assert seen["request"]["known"] == ["95606608:69e3ce3f"]
@@ -325,6 +330,37 @@ def test_a_locked_down_process_cannot_write_files(tmp_path):
 def test_a_locked_down_process_has_a_memory_ceiling():
     attempt = "block = bytearray(512 * 2**20)"
     assert after_lock_down(attempt, refusal="MemoryError", memory_mb=256) == "refused"
+
+
+# Where the kernel's syscall numbers are, per machine (linux-libc-dev; CI has it through
+# build-essential). The numbers in sandbox.py were copied from these.
+KERNEL_TABLES = {
+    "aarch64": ["/usr/include/asm-generic/unistd.h"],
+    "x86_64": ["/usr/include/x86_64-linux-gnu/asm/unistd_64.h", "/usr/include/asm/unistd_64.h"],
+}
+
+
+def kernel_table() -> dict[str, int] | None:
+    for candidate in KERNEL_TABLES.get(platform.machine(), []):
+        if Path(candidate).is_file():
+            found: dict[str, int] = {}
+            text = Path(candidate).read_text()
+            for name, number in re.findall(r"#define __NR(?:3264)?_(\w+)\s+(\d+)", text):
+                found.setdefault(name, int(number))
+            return found
+    return None
+
+
+@linux_only
+def test_the_filter_refuses_the_calls_it_names():
+    """sandbox.SYSCALLS against this machine's kernel headers: a wrong number would refuse
+    some other call, and a missing one would leave a refused call open."""
+    kernel = kernel_table()
+    if kernel is None:
+        pytest.skip("no kernel headers here (linux-libc-dev)")
+    mine = SYSCALLS[platform.machine()]
+    assert {n: v for n, v in mine.items() if kernel.get(n) != v} == {}
+    assert sorted(n for n in REFUSED if n in kernel and n not in mine) == []
 
 
 # --- upload size ------------------------------------------------------------------------
