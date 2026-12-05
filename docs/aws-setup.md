@@ -165,3 +165,71 @@ up first. In the repository: **Settings → Environments → New environment** �
 - **Cost Explorer.** Open it once, if you never have; that turns it on.
 - **Key rotation.** Rotate the deployer's access key every 90 days (IAM shows its age).
   Without MFA the key can do nothing.
+
+## 10. Put a database on the server, or restore a backup
+
+`deploy/restore.sh` replaces the server's database with a file from the backup bucket
+(ADR 0060). Every deploy installs it on the instance as
+`/usr/local/lib/thermocline/restore.sh`. Without `--replace` it only downloads and checks the
+file and says what it holds.
+
+**The policy first.** The upload needs the statement `UploadADatabaseForRestore` of
+`operator.json`. If the policy `thermocline-operator` in IAM is older: IAM → Policies →
+thermocline-operator → Edit → JSON, paste `infra/iam/operator.json` over it, save.
+
+**Your log from the Mac to the server:**
+
+1. A verified copy of the Mac's database, in a folder of its own:
+
+   ```bash
+   COPY=$(mktemp -d)
+   uv run flask --app thermocline backup --dest "$COPY"
+   ```
+
+2. Upload it under `restore/` in the app stack's bucket:
+
+   ```bash
+   BUCKET=$(aws cloudformation describe-stack-resources --profile thermocline \
+     --stack-name thermocline-app --output text \
+     --query "StackResources[?ResourceType=='AWS::S3::Bucket'].PhysicalResourceId")
+   aws s3 cp "$COPY"/thermocline-*.sqlite3 "s3://$BUCKET/restore/" --profile thermocline
+   ```
+
+3. A shell on the instance (needs the Session Manager plugin:
+   `brew install --cask session-manager-plugin`):
+
+   ```bash
+   INSTANCE=$(aws ec2 describe-instances --profile thermocline --output text \
+     --filters Name=tag:aws:cloudformation:stack-name,Values=thermocline-app \
+       Name=instance-state-name,Values=running \
+     --query 'Reservations[].Instances[].InstanceId')
+   aws ssm start-session --target "$INSTANCE" --profile thermocline
+   ```
+
+4. There, look first, then replace. The file's name is the one step 2 uploaded:
+
+   ```bash
+   sudo /usr/local/lib/thermocline/restore.sh restore/<file>.sqlite3
+   sudo /usr/local/lib/thermocline/restore.sh restore/<file>.sqlite3 --replace
+   ```
+
+   The server's database is backed up first (`backups/pre-restore/` in the bucket). If the
+   app doesn't answer on the new one, the old one goes back.
+
+5. A sign-in link, in the same shell. A passkey made on `localhost` doesn't work on
+   `thermocline.blue`; the link adds one that does:
+
+   ```bash
+   sudo docker exec thermocline flask --app thermocline users recover 1
+   ```
+
+**One of the server's own backups** (the nightly ones, and those made before each deploy and
+restore), in a shell on the instance:
+
+```bash
+. /etc/thermocline/infra.env
+aws s3 ls "s3://$BACKUP_BUCKET/backups/" --recursive | tail
+sudo /usr/local/lib/thermocline/restore.sh backups/nightly/<year>/<month>/<file>.sqlite3.gz --replace
+```
+
+Uploads under `restore/` expire with everything else in the bucket, after 35 days.

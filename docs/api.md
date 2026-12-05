@@ -85,7 +85,8 @@ Files are `thermocline-<YYYYmmdd-HHMMSS>-<manual|auto|pre-import|export>.sqlite3
 copy (integrity check and per-table row counts); the newest `BACKUP_KEEP` (14) are kept.
 `BACKUP_DIR` is a `backups` folder next to the database unless `THERMOCLINE_BACKUP_DIR` is set.
 To restore, stop the app and copy a backup over `instance/thermocline.sqlite3` (whole-database
-backups only; a "my data" file holds one account's rows).
+backups only; a "my data" file holds one account's rows). On the server, `deploy/restore.sh`
+does it, after `check_restorable` (`backup/core.py`) says the app could start on the file.
 
 ## Dives, sites, settings — owner `thermocline.api`
 

@@ -245,9 +245,10 @@ AMI, retained instance, no lookups, systemd with `docker run`, scripts in the im
 pre-deploy copy for a rollback after a migration, no stack tags) are built and recorded in
 ADR 0060. Still open:
 
-- The operator role has no S3 access and no `ssm:SendCommand`. Moving Frank's database to
-  the server needs a reviewed `operator.json` change (put into `thermocline-*/restore/*`)
-  and a restore command on the instance, which disaster recovery uses too.
+- Moving Frank's database to the server: `deploy/restore.sh` and one new statement in
+  `operator.json` (put under `restore/` in the app stack's bucket), on `feat/restore`
+  (ADR 0060; the steps are `docs/aws-setup.md` 10). Disaster recovery uses the same script.
+  The operator role still has no `ssm:SendCommand` and reads nothing in S3.
 - Frank's passkey is tied to `localhost`. On `thermocline.blue` he signs in through a
   recovery link: `flask users recover 1`, run on the server.
 - The GHCR package must be made public once, after the first push (`docs/aws-setup.md` 9).
@@ -367,15 +368,17 @@ ADR 0060. Still open:
        `AWS_DEPLOY_ROLE_ARN`; the image package is public. The deploy role trusts GitHub's
        immutable subject for this repo (ADR 0060); the first approved deploy job was refused
        at AWS sign-in until it did.
+     - **The app is deployed and `https://thermocline.blue` answers** (the job for
+       `aae52cf`, approved by Frank; ADR 0060's Evidence). Its database is empty.
+     - `fix/infra-first-deploy`, `fix/github-oidc-subject` and `feat/restore` are merged;
+       `cdk diff` from `main` showed no differences after the first two (the third changes
+       no stack). The policy simulation was run again for the changed `operator.json`.
    - **Next:**
-     1. Frank approves the deploy job in GitHub Actions; `https://thermocline.blue/healthz`
-        answers (Caddy gets its certificate on the first request).
-     2. `fix/infra-first-deploy` reviewed and merged; then `cdk diff` from `main` shows no
-        differences (the stacks were deployed from that branch).
-     3. Frank's database to the server (the restore path above); `flask users recover 1`
-        there for a sign-in link on `thermocline.blue`. A shell on the instance needs the
-        Session Manager plugin on the Mac (`brew install --cask session-manager-plugin`).
-     4. Cost tags activated; the alert emails' subscriptions confirmed if AWS asks
+     1. Frank approves the deploy of the `feat/restore` merge, so the instance has
+        `restore.sh`, and pastes `operator.json` into IAM.
+     2. Frank's database to the server and a sign-in link on `thermocline.blue`:
+        `docs/aws-setup.md` 10. The Session Manager plugin is on the Mac since 2026-12-05.
+     3. Cost tags activated; the alert emails' subscriptions confirmed if AWS asks
         (`docs/aws-setup.md` 9).
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then

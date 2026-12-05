@@ -25,6 +25,7 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | AWS names: stacks, domain, image, deploy document, budget | `infra/thermocline_infra/names.py` |
 | AMI, CDK qualifier and boundary, cost center | `infra/cdk.json` |
 | What runs on the server and how a deploy goes (ADR 0060) | `deploy/install.sh` |
+| How a database is put on the server or restored there | `deploy/restore.sh` |
 | What the IAM policies must allow and refuse; the simulator's last answers | `infra/thermocline_infra/iam_simulation.py`; `infra/iam/simulation.json` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 
