@@ -21,13 +21,17 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | Who is signed in; the owner every owned query filters by | `current_owner()` in `src/thermocline/auth/__init__.py` |
 | Where the app is served (WebAuthn origin and RP ID, links, cookie) | `ORIGIN` read in `src/thermocline/auth/config.py` |
 | What an import's worker process is given and may do (limits, seccomp filter) | `src/thermocline/importers/sandbox.py` |
-| Checks every merge must pass | `.github/workflows/ci.yml` |
+| Checks every merge must pass; the deploy job's gates | `.github/workflows/ci.yml` |
+| AWS names: stacks, domain, image, deploy document, budget | `infra/thermocline_infra/names.py` |
+| AMI, CDK qualifier and boundary, cost center | `infra/cdk.json` |
+| What runs on the server and how a deploy goes (ADR 0060) | `deploy/install.sh` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 
 ## Working here
 
 - `uv sync`, then `uv run pytest`. Tests marked `libdc` skip unless the library is built
-  (`scripts/build-libdc.sh`).
+  (`scripts/build-libdc.sh`). The CDK app is its own uv project: `cd infra && uv sync && uv run
+  pytest` (needs Node).
 - Run: `scripts/serve.sh` (background, on `DEFAULT_PORT`, log in `instance/server.log`);
   stop: `scripts/stop.sh`. Both take a port argument. In the foreground:
   `uv run flask --app thermocline run --port <DEFAULT_PORT>`.

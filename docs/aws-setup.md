@@ -2,7 +2,8 @@
 
 These steps set up thermocline in your existing AWS account, beside reef-sfm, with least
 privilege (ADR 0054). What each policy grants, and why, is in `infra/iam/README.md`. The
-CDK code in `infra/` does everything after step 6, starting with the budget alerts.
+CDK code in `infra/` does everything after step 6, starting with the budget alerts; how the
+server runs and deploys is ADR 0060.
 
 Do them in order. Keep the access key and the alert email address out of this repo: it is
 public.
@@ -132,13 +133,31 @@ The infra stream then:
    changes**;
 2. asks you to **detach `thermocline-bootstrap`** from the role;
 3. deploys `thermocline-governance` first: the budget, the anomaly monitor and the GitHub
-   OIDC role;
-4. deploys the app;
-5. loads the app's secrets from `.env` into `/thermocline/` parameters, without printing
-   them.
+   OIDC role (`cd infra && npx -y aws-cdk@<version> deploy thermocline-governance`; the
+   version is in `docs/RESUME.md`);
+4. deploys `thermocline-app`: the instance boots with Docker and waits for its first image;
+5. loads the app's secrets from `.env` into `/thermocline/app/<NAME>` parameters
+   (SecureString, one per `.env` name, e.g. `/thermocline/app/AISSTREAM_API_KEY`), without
+   printing them. The instance reads them at each start (ADR 0060).
 
-## 8. After the first deploy
+## 8. GitHub, before the deploy job reaches `main`
 
+The deploy job (`.github/workflows/ci.yml`) runs in the environment `production`. If that
+environment doesn't exist when the job first runs, GitHub creates it **unprotected**, so set it
+up first. In the repository: **Settings → Environments → New environment** → `production`:
+
+1. **Required reviewers:** yourself. Every deploy then waits for you to approve it.
+2. **Deployment branches and tags:** selected branches, `main` only.
+3. **Environment secrets → Add secret:** `AWS_DEPLOY_ROLE_ARN`, the value of the
+   `thermocline-governance` stack's output `DeployRoleArn` (Claude reads it for you; it holds
+   the account number, so it stays out of the repo).
+
+## 9. After the first deploy
+
+- **The image package.** The first push to `main` creates the package
+  `ghcr.io/velezf/thermocline`, private. Make it public (GitHub → your profile → Packages →
+  thermocline → Package settings → Change visibility → Public) while the deploy waits for your
+  approval: the instance pulls it without signing in. It holds only this public repo's code.
 - **Cost tags.** Billing and Cost Management → **Cost allocation tags** → activate
   `Project`, `Environment` and `CostCenter`. A tag key shows up within about 24 hours of
   its first use. Until the tags are active, the tag-filtered budget sees nothing.
