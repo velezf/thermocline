@@ -266,6 +266,10 @@ ADR 0060. Still open:
 
 ## Follow-ups (not started)
 
+- On the server, files the app makes in `/var/lib/thermocline` carry the image user's group
+  (it shows as `systemd-oom` on the host), while `first-boot.sh` and `restore.sh` set group
+  10001. Nothing depends on the group (the database is mode 600, owner 10001); give the
+  image's user a group with ID 10001 when the Dockerfile next changes.
 - Before friends join (ADR 0055 left these for later):
   - Live ships: one watch area for the whole app (the last map moved sets it); ADR 0055 makes
     each person's area a filter on the one aisstream connection (ADR 0013 to be revised).
@@ -369,17 +373,21 @@ ADR 0060. Still open:
        immutable subject for this repo (ADR 0060); the first approved deploy job was refused
        at AWS sign-in until it did.
      - **The app is deployed and `https://thermocline.blue` answers** (the job for
-       `aae52cf`, approved by Frank; ADR 0060's Evidence). Its database is empty. A second
-       deploy of the same image backed it up to the bucket first.
+       `aae52cf`, approved by Frank; ADR 0060's Evidence). A second deploy of the same image
+       backed its empty database up to the bucket first.
      - `fix/infra-first-deploy`, `fix/github-oidc-subject` and `feat/restore` are merged;
        `cdk diff` from `main` showed no differences after the first two (the third changes
-       no stack). The policy simulation was run again for the changed `operator.json`.
+       no stack). The policy simulation was run again for the changed `operator.json`,
+       which Frank pasted into IAM.
+     - **Frank's log is on the server** (`docs/aws-setup.md` 10, run by Claude on his word):
+       78 dives, 48 sites, account 1. `restore.sh` backed up the empty database first.
+       **From here the server's database is the one that counts**; the Mac's is a copy from
+       2026-12-05 for development. A recovery link for account 1 was made for Frank's first
+       sign-in on `thermocline.blue`.
    - **Next:**
-     1. Frank approves the deploy of the `feat/restore` merge, so the instance has
-        `restore.sh`, and pastes `operator.json` into IAM.
-     2. Frank's database to the server and a sign-in link on `thermocline.blue`:
-        `docs/aws-setup.md` 10. The Session Manager plugin is on the Mac since 2026-12-05.
-     3. Cost tags activated; the alert emails' subscriptions confirmed if AWS asks
+     1. Frank signs in on `thermocline.blue` with the recovery link and adds a passkey
+        there (the one made on `localhost` doesn't work on that domain).
+     2. Cost tags activated; the alert emails' subscriptions confirmed if AWS asks
         (`docs/aws-setup.md` 9).
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
