@@ -89,6 +89,8 @@
         "ec2:StopInstances",
         "ec2:StartInstances",
         "ec2:ModifyInstanceAttribute",
+        "ec2:ModifyInstanceCreditSpecification",
+        "ec2:ModifyInstanceMetadataOptions",
         "ec2:DisassociateAddress",
         "ec2:ReleaseAddress",
         "ec2:DisassociateIamInstanceProfile",
@@ -103,13 +105,13 @@
       }
     },
     {
-      "Sid": "AmiIdsFromAwsPublicParameters",
+      "Sid": "WhatTheInstanceHandlerReads",
       "Effect": "Allow",
       "Action": [
-        "ssm:GetParameter",
-        "ssm:GetParameters"
+        "ssm:ListAssociations",
+        "ssm:DescribeAssociation"
       ],
-      "Resource": "arn:aws:ssm:us-east-1::parameter/aws/service/*"
+      "Resource": "*"
     },
     {
       "Sid": "RolesOnlyWithTheThermoclineBoundary",
@@ -207,11 +209,13 @@
         "s3:DeleteBucket",
         "s3:PutBucketPolicy",
         "s3:DeleteBucketPolicy",
+        "s3:Get*Configuration",
+        "s3:ListBucket",
+        "s3:ListTagsForResource",
+        "s3:TagResource",
         "s3:PutEncryptionConfiguration",
-        "s3:GetEncryptionConfiguration",
         "s3:PutBucketVersioning",
         "s3:PutLifecycleConfiguration",
-        "s3:GetLifecycleConfiguration",
         "s3:PutBucketPublicAccessBlock",
         "s3:PutBucketOwnershipControls",
         "s3:PutBucketTagging"
@@ -253,13 +257,11 @@
       "Effect": "Allow",
       "Action": [
         "route53:GetHostedZone",
+        "route53:ListHostedZones",
         "route53:ListResourceRecordSets",
         "route53:GetChange"
       ],
-      "Resource": [
-        "arn:aws:route53:::hostedzone/*",
-        "arn:aws:route53:::change/*"
-      ]
+      "Resource": "*"
     },
     {
       "Sid": "ThermoclineBudgets",
