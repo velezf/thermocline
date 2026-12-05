@@ -83,6 +83,8 @@ def test_only_the_app_and_its_build_inputs_go_in():
         "LICENSE",
         "gunicorn.conf.py",
         "scripts/build-libdc.sh",
+        # The server's side of a deploy, run from the image by the deploy document (ADR 0054).
+        "deploy",
     }
 
 
