@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from thermocline import libdc
-from thermocline.importers.reading import InProcessReader
+from thermocline.importers.sandbox import WorkerReader
 from thermocline.importers.service import import_shearwater_cloud
 from thermocline.importers.shearwater import NotShearwaterCloudDB, decompress_log
 
@@ -32,8 +32,8 @@ def needs_libdc(test):
 
 
 def reader(libdc_path: str | None = os.environ.get("THERMOCLINE_LIBDC")):
-    """Reads an export the way the app does, with libdivecomputer from ``libdc_path``."""
-    return InProcessReader(lambda: libdc.load(libdc_path, REPO_ROOT))
+    """Reads an export the way the app does (ADR 0059), with libdivecomputer from ``libdc_path``."""
+    return WorkerReader(libdc_path, str(REPO_ROOT))
 
 
 def edited_copy(tmp_path, sql, params=()):
