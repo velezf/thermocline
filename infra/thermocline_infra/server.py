@@ -88,7 +88,10 @@ class AppStack(cdk.Stack):
             description="HTTP and HTTPS to Caddy; no SSH (Session Manager instead)",
             allow_all_outbound=True,
         )
-        web.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(80), "HTTP: Let's Encrypt, redirect")
+        # EC2 takes few characters in a description: no apostrophe (test_server.py has the set).
+        web.add_ingress_rule(
+            ec2.Peer.any_ipv4(), ec2.Port.tcp(80), "HTTP: certificate challenges, redirect to HTTPS"
+        )
         web.add_ingress_rule(ec2.Peer.any_ipv4(), ec2.Port.tcp(443), "HTTPS")
 
         self.backups = s3.Bucket(
@@ -138,6 +141,9 @@ class AppStack(cdk.Stack):
             role=role,
             user_data=user_data,
             http_tokens=ec2.HttpTokens.REQUIRED,
+            # One hop: the host's own processes get the role's credentials, containers don't
+            # (the AMI's default is 2).
+            http_put_response_hop_limit=1,
             propagate_tags_to_volume_on_creation=True,
             block_devices=[
                 ec2.BlockDevice(

@@ -127,7 +127,23 @@ def test_nothing_is_looked_up(synthesized):
     assert not manifest.get("missing")
 
 
-def test_deployed_with_the_thermo_bootstrap(each_stack):
+def test_deployed_with_the_thermo_bootstrap(each_stack, synthesized):
+    """The assembly tells the CDK CLI which bootstrap to use: its roles, and the version
+    parameter the CLI reads itself, as the deploy role, before it deploys."""
+    stack, _ = each_stack
+    manifest = json.loads((Path(synthesized["assembly"].directory) / "manifest.json").read_text())
+    props = manifest["artifacts"][stack.stack_name]["properties"]
+    assert props["bootstrapStackVersionSsmParameter"] == "/cdk-bootstrap/thermo/version"
+    assert props["requiresBootstrapStackVersion"] >= 6
+    assert "/cdk-thermo-deploy-role-" in props["assumeRoleArn"]
+    assert "/cdk-thermo-cfn-exec-role-" in props["cloudFormationExecutionRoleArn"]
+
+
+def test_cloudformation_is_not_asked_to_read_parameter_store(each_stack):
+    """A template parameter of an SSM type is read by CloudFormation as cfn-exec, which may
+    read no parameters. CDK's own BootstrapVersion parameter did exactly that and stopped the
+    first deploy (2026-12-05) before anything was created."""
     _, template = each_stack
-    param = template.to_json()["Parameters"]["BootstrapVersion"]
-    assert param["Default"] == "/cdk-bootstrap/thermo/version"
+    for name, param in template.to_json().get("Parameters", {}).items():
+        assert not param["Type"].startswith("AWS::SSM::Parameter"), name
+    assert "CheckBootstrapVersion" not in template.to_json().get("Rules", {})

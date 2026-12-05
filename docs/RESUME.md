@@ -40,10 +40,11 @@ Linux the worker can't open files, use the network or run programs once it holds
 ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058 and 0060 proposed (index:
 `docs/adr/README.md`).
 **`feat/infra` (stream 6) merged into `main` on 2026-12-05:** the CDK app in `infra/` (two
-stacks, 57 tests), the server's side of a deploy in `deploy/` (shipped in the image), and CI's
-GHCR push and gated deploy job; how it all works is ADR 0060. Nothing is deployed yet; the
-sequence is in "Next" below. Frank asked (2026-12-05) for the IAM permissions to be tested
-before the first deploy: simulate `infra/iam/` against what CloudFormation's handlers call.
+stacks), the server's side of a deploy in `deploy/` (shipped in the image), and CI's GHCR push
+and gated deploy job; how it all works is ADR 0060. The IAM policies were simulated before the
+deploy, at Frank's request (`infra/iam/README.md` "Checks"). **Both stacks were deployed on
+2026-12-05; the app itself is not on the instance yet** (the deploy job waits for Frank's
+approval). Where things stand is in "Next" below.
 ADRs 0054–0058 plan hosting for invited friends; see "Hosting plan".
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
@@ -196,7 +197,7 @@ worker comes before the deploy (ADR 0054 required it before go-live).
 | 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) (merged 2026-12-04; sign-in until passkeys is ADR 0058's local account) |
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) (merged 2026-12-04 in two branches, `feat/passkeys` and `feat/passkey-pages`) |
 | 5 | `feat/import-sandbox` | Uploads read in a separate, locked-down worker process: no secrets, no database, seccomp on Linux, limits, a checked answer; upload size limit (ADR 0059) (merged 2026-12-05) |
-| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054); the first deploy (merged 2026-12-05, ADR 0060; not deployed) |
+| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054); the first deploy (merged 2026-12-05, ADR 0060; stacks deployed the same day, the app's first deploy waiting for approval) |
 | 7 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), read through the import worker (ADR 0059); the first change deployed to production |
 | 8 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
 | 9 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
@@ -254,11 +255,6 @@ ADR 0060. Still open:
   account-wide, reef-sfm included). The app does no lookups, so `operator.json` could assume
   only the deploy and file-publishing roles; `cdk diff` would then fall back to the deploy
   role. Frank's call.
-- Two handler actions are marked unverified in `NOT_USED`
-  (`infra/thermocline_infra/iam_simulation.py`): `billing:GetBillingViewData` (budget),
-  `ec2:ReplaceRouteTableAssociation` (subnet association). The governance stack, which costs
-  nothing to fail, tries the first; the second comes early in the app stack, before the
-  instance exists.
 - A rollback after the instance exists leaves its 16 GiB root volume (kept on termination, by
   design); Frank deletes it in the console (EC2 → Volumes, tagged `Project=thermocline`).
 - `actionlint` hasn't been run on the workflow (the session's tool permissions refused it);
@@ -356,27 +352,29 @@ ADR 0060. Still open:
 
 ## Next
 
-0. **First deploy (stream 6), in this order.** Each step outside the repo waits for Frank's
-   word; the commit, merge and push wait for his `APPROVED:`.
-   1. ~~Frank reviews `feat/infra`; commit, merge, push~~ (done 2026-12-05).
-   2. ~~Test the IAM permissions~~ (done 2026-12-05, `test/iam-simulation`): 505 simulator
-      checks, none wrong after four additions to `cfn-exec.json` (`infra/iam/README.md`
-      "Checks").
-   3. **Frank pastes the new `infra/iam/cfn-exec.json`** into the policy
-      `thermocline-cfn-exec` (IAM → Policies → `thermocline-cfn-exec` → Edit → JSON → paste
-      over everything → Next → Save changes), and detaches `thermocline-bootstrap` from
-      `thermocline-operator`.
-   4. `cdk deploy thermocline-governance`, then `cdk deploy thermocline-app` (from `infra/`,
-      with a fresh MFA session). An AccessDenied is a reviewed change in `infra/iam/`.
-   5. The app's secrets from `.env` into `/thermocline/app/<NAME>` (SecureString).
-   6. GitHub: the `production` environment, Frank as required reviewer, `main` only, secret
-      `AWS_DEPLOY_ROLE_ARN` = the governance stack's `DeployRoleArn` (`docs/aws-setup.md` 8).
-      It must exist before the deploy job runs on `main`: otherwise GitHub creates it
-      unprotected and the job runs without waiting.
-   7. A push to `main`: CI pushes the image; Frank makes the GHCR package public and approves
-      the deploy; `https://thermocline.blue/healthz` answers.
-   8. Then: Frank's database to the server (the restore path above), `flask users recover 1`
-      for a sign-in link on `thermocline.blue`, cost tags activated (`docs/aws-setup.md` 9).
+0. **First deploy (stream 6).** Each step outside the repo waits for Frank's word; commits,
+   merges and pushes wait for his `APPROVED:`.
+   - **Done 2026-12-05:**
+     - `feat/infra` and `test/iam-simulation` merged and pushed; Frank pasted the new
+       `cfn-exec.json` and detached `thermocline-bootstrap`.
+     - **Both stacks are deployed** (`thermocline-governance`, `thermocline-app`): the
+       instance runs in us-east-1a with Docker and swap, its SSM agent online;
+       `thermocline.blue` and `www` resolve to its Elastic IP; the budget and the anomaly
+       monitor exist. What the deploy found is in ADR 0060's Evidence; the fixes are on
+       `fix/infra-first-deploy`.
+     - The app's four secrets are in `/thermocline/app/` (SecureString), loaded from `.env`.
+     - GitHub: `production` (Frank as required reviewer, `main` only) holds
+       `AWS_DEPLOY_ROLE_ARN`; the image package is public.
+   - **Next:**
+     1. Frank approves the deploy job in GitHub Actions; `https://thermocline.blue/healthz`
+        answers (Caddy gets its certificate on the first request).
+     2. `fix/infra-first-deploy` reviewed and merged; then `cdk diff` from `main` shows no
+        differences (the stacks were deployed from that branch).
+     3. Frank's database to the server (the restore path above); `flask users recover 1`
+        there for a sign-in link on `thermocline.blue`. A shell on the instance needs the
+        Session Manager plugin on the Mac (`brew install --cask session-manager-plugin`).
+     4. Cost tags activated; the alert emails' subscriptions confirmed if AWS asks
+        (`docs/aws-setup.md` 9).
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
    name the offshore Key Largo reefs' area once; then `flask capture-conditions --missing`

@@ -20,7 +20,7 @@
   "wrong": [],
   "not_simulated": {
     "AWS::Budgets::Budget": {
-      "billing:GetBillingViewData": "unverified: for a BillingViewArn, which is not set"
+      "billing:GetBillingViewData": "unused: for a BillingViewArn, which is not set"
     },
     "AWS::EC2::EIP": {
       "ec2:AcceptAddressTransfer": "unused: TransferAddress is not set"
@@ -45,7 +45,7 @@
       "ec2:*SubnetCidrBlock": "unused: no IPv6 block"
     },
     "AWS::EC2::SubnetRouteTableAssociation": {
-      "ec2:ReplaceRouteTableAssociation": "unverified: for a subnet already associated"
+      "ec2:ReplaceRouteTableAssociation": "unused: for a subnet that already has an association"
     },
     "AWS::EC2::VPC": {
       "ec2:CreateVpcEncryptionControl": "unused: no VPC encryption control",
