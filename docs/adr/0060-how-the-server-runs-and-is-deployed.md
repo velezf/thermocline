@@ -28,8 +28,12 @@ here.
   `cloudformation:TagResource`, which the CDK deploy role doesn't have (bootstrap template 34).
   Version reporting (`AWS::CDK::Metadata`) and the CDK CLI's telemetry are off.
 - **The instance.**
-  - **Protection.** It is retained if the stack is deleted or would replace it. Its 16 GiB gp3
-    root volume is encrypted and kept if the instance is terminated.
+  - **Protection.** It is retained if the stack is deleted or would replace it
+    (`RetainExceptOnCreate`, as is the backup bucket). If the stack's own first creation
+    fails, both are removed with the rollback: plain `Retain` would leave a running instance
+    that neither CloudFormation nor the operator role could remove. Its 16 GiB gp3 root volume
+    is encrypted and kept if the instance is terminated, so a rollback after the instance
+    exists leaves that volume for Frank to delete in the console.
   - **Metadata.** IMDSv2 only, with a hop limit of 1, so the containers can't reach the
     instance role's credentials; only the host's own scripts use them.
   - **CPU credits: standard.** A busy spell slows the instance down rather than billing extra.
@@ -123,6 +127,10 @@ here.
   over a verified copy. The rollback's schema reader opened both databases read-only, after
   a relative path that opened nothing was fixed. `scripts/smoke-image.sh` unpacks
   `/app/deploy` as the document does.
+- **The IAM policies were simulated** before the first deploy
+  (`infra/thermocline_infra/iam_simulation.py`, 2026-12-05): 505 checks against AWS's policy
+  simulator, none wrong after four additions to `cfn-exec.json`. Details and limits:
+  `infra/iam/README.md` "Checks".
 - AWS, read 2026-12-05 through the lookup role:
   - AMI `ami-0b8bfede19f8da7aa`: `al2023-ami-2023.12.20261204.0-kernel-6.18-arm64`, owner
     `amazon`, root `/dev/xvda`;
@@ -132,9 +140,9 @@ here.
 
 ## Consequences
 
-- **The first deploy finds out what the IAM policies miss.** `cfn-exec.json` was written
-  before the stacks existed (ADR 0054). Each AccessDenied gets a reviewed change in
-  `infra/iam/`.
+- **The first deploy still finds out what the simulation can't.** `cfn-exec.json` was written
+  before the stacks existed (ADR 0054); the simulation covers what CloudFormation's handlers
+  say they call. Each AccessDenied gets a reviewed change in `infra/iam/`.
 - **GitHub needs setting up before the deploy job reaches `main`.** Without it, GitHub would
   create `production` unprotected on the first run (`docs/aws-setup.md`):
   - the `production` environment, with Frank as required reviewer, deploying from `main`

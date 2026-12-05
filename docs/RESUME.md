@@ -254,6 +254,13 @@ ADR 0060. Still open:
   account-wide, reef-sfm included). The app does no lookups, so `operator.json` could assume
   only the deploy and file-publishing roles; `cdk diff` would then fall back to the deploy
   role. Frank's call.
+- Two handler actions are marked unverified in `NOT_USED`
+  (`infra/thermocline_infra/iam_simulation.py`): `billing:GetBillingViewData` (budget),
+  `ec2:ReplaceRouteTableAssociation` (subnet association). The governance stack, which costs
+  nothing to fail, tries the first; the second comes early in the app stack, before the
+  instance exists.
+- A rollback after the instance exists leaves its 16 GiB root volume (kept on termination, by
+  design); Frank deletes it in the console (EC2 → Volumes, tagged `Project=thermocline`).
 - `actionlint` hasn't been run on the workflow (the session's tool permissions refused it);
   `tests/test_workflow.py` checks the gates, and GitHub parses the file on push.
 - Linux checks on the Mac: `docker build --target libdc -t thermocline-libdc:test .`, plus
@@ -352,9 +359,13 @@ ADR 0060. Still open:
 0. **First deploy (stream 6), in this order.** Each step outside the repo waits for Frank's
    word; the commit, merge and push wait for his `APPROVED:`.
    1. ~~Frank reviews `feat/infra`; commit, merge, push~~ (done 2026-12-05).
-   2. Test the IAM permissions (Frank, 2026-12-05): the policy simulator over every action
-      CloudFormation's handlers call for the synthesized resources.
-   3. Frank detaches `thermocline-bootstrap` from `thermocline-operator`.
+   2. ~~Test the IAM permissions~~ (done 2026-12-05, `test/iam-simulation`): 505 simulator
+      checks, none wrong after four additions to `cfn-exec.json` (`infra/iam/README.md`
+      "Checks").
+   3. **Frank pastes the new `infra/iam/cfn-exec.json`** into the policy
+      `thermocline-cfn-exec` (IAM → Policies → `thermocline-cfn-exec` → Edit → JSON → paste
+      over everything → Next → Save changes), and detaches `thermocline-bootstrap` from
+      `thermocline-operator`.
    4. `cdk deploy thermocline-governance`, then `cdk deploy thermocline-app` (from `infra/`,
       with a fresh MFA session). An AccessDenied is a reviewed change in `infra/iam/`.
    5. The app's secrets from `.env` into `/thermocline/app/<NAME>` (SecureString).

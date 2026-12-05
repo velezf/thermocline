@@ -56,6 +56,9 @@ lets assume the role can use it, and of those only the deployer user has that pe
   - DNS records under `thermocline.blue` only;
   - budgets named `thermocline-*`;
   - cost anomaly monitors.
+- **Reads its handlers make.** Describing EC2 resources; listing Systems Manager
+  associations (the instance handler looks for them); the bucket's settings and tags, never
+  its objects; the account's hosted zone names and records.
 
 ### What `thermocline-boundary` caps every created role at
 
@@ -88,6 +91,35 @@ own role and stop it building anything.
 
 ## Checks
 
+- **Simulated before the first deploy** with AWS's policy simulator
+  (`infra/thermocline_infra/iam_simulation.py`; the answers are in `simulation.json`).
+  - **What is asked.**
+    - `cfn-exec.json`: every action CloudFormation's handlers list for the resources in the
+      synthesized stacks (`handler-permissions.json`), each on the kind of resource it takes
+      (`action-resources.json`).
+    - The instance role and GitHub's deploy role: their own statements, capped by
+      `boundary.json`.
+    - `operator.json`: what the first deploy needs of the operator.
+    - What each of them must be refused. Every refusal is also asked of a policy that allows
+      everything, so it is known to come from the policy.
+  - **2026-12-05: 505 checks, none wrong,** after four additions to `cfn-exec.json` that the
+    first run showed missing:
+    - `ec2:ModifyInstanceCreditSpecification` and `ec2:ModifyInstanceMetadataOptions`, on
+      tagged instances;
+    - `ssm:ListAssociations` and `ssm:DescribeAssociation`;
+    - on `thermocline-*` buckets: `s3:ListBucket`, `s3:TagResource`,
+      `s3:ListTagsForResource`, and `s3:Get*Configuration` in place of two named ones;
+    - `route53:ListHostedZones`.
+
+    The statement for AWS's public AMI parameters went: the AMI is pinned and no handler
+    reads them.
+  - **Run it again after changing a policy here or the stacks** (`infra/tests/` fails until
+    you do): `cd infra && uv run python -m thermocline_infra.iam_simulation run`, with
+    credentials that may simulate (the CDK lookup role).
+  - **What it can't show.** The simulator judges policies, not CloudFormation: a handler may
+    call something it doesn't list, or skip something it does. Handler actions the stacks
+    never cause are named, with reasons, in `NOT_USED` in the script; two are marked
+    unverified.
 - **The IAM console checks a policy as you paste it** (IAM Access Analyzer policy
   validation). Report any warning it shows.
 - **These files were written before the stacks exist.** A first bootstrap or deploy may stop
