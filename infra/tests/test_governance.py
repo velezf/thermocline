@@ -86,10 +86,14 @@ def test_only_this_repo_s_production_environment_may_become_the_deploy_role(gov)
         {"Fn::GetAtt": [provider_id, "Arn"]},
     )
     # Exact matches, no StringLike: a branch, a pull request or another environment can't.
+    # The subject is GitHub's immutable form, with the owner's and the repository's IDs: what
+    # it issues for repositories created after 2026-07-15. AWS refused the name-only form on
+    # the first deploy (2026-12-05). A renamed or recreated repository gets other IDs, so a
+    # namesake can never become the role.
     assert stmt["Condition"] == {
         "StringEquals": {
             f"{GITHUB}:aud": "sts.amazonaws.com",
-            f"{GITHUB}:sub": "repo:velezf/thermocline:environment:production",
+            f"{GITHUB}:sub": "repo:velezf@6929470/thermocline@1477913009:environment:production",
         }
     }
     assert role["Properties"]["MaxSessionDuration"] == 3600
