@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from thermocline import create_app, libdc
+from thermocline import create_app, libdc, migrations
 from thermocline.backup import core
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -130,3 +130,86 @@ def test_import_backs_up_first(app, runner):
     assert len(made) == 1
     assert counts(made[0])["dive"] == 0  # the state before the import
     assert counts(app.config["DATABASE"])["dive"] == 2
+
+
+# --- check_restorable: asked by deploy/restore.sh before it replaces the server's database ---
+
+
+def backed_up(app, tmp_path) -> Path:
+    return core.make_backup(
+        app.config["DATABASE"], tmp_path / "b", label="manual", keep=14, now=NOON
+    )
+
+
+def test_check_restorable_says_what_a_backup_holds(app, make_dive, tmp_path):
+    make_dive()
+    make_dive()
+    with sqlite3.connect(app.config["DATABASE"]) as c:
+        accounts = c.execute("SELECT count(*) FROM user").fetchone()[0]
+    assert accounts >= 1
+    found = core.check_restorable(backed_up(app, tmp_path))
+    assert found == {"version": migrations.LATEST, "dives": 2, "accounts": accounts}
+
+
+def test_check_restorable_reads_a_backup_in_a_folder_it_cannot_write(app, tmp_path):
+    """On the server the file is root's, read by the image's user. A database in WAL mode
+    (its backups are too) opens read-only only if SQLite may write beside it, unless it is
+    opened as immutable."""
+    with sqlite3.connect(app.config["DATABASE"]) as c:
+        assert c.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+    copy = backed_up(app, tmp_path)
+    copy.chmod(0o444)
+    copy.parent.chmod(0o555)
+    try:
+        assert core.check_restorable(copy)["version"] == migrations.LATEST
+        assert [p.name for p in copy.parent.iterdir()] == [copy.name], "nothing written beside it"
+    finally:
+        copy.parent.chmod(0o755)
+
+
+def test_check_restorable_accepts_an_older_database_the_app_would_migrate(app, tmp_path):
+    copy = backed_up(app, tmp_path)
+    with sqlite3.connect(copy) as c:
+        c.execute(f"PRAGMA user_version = {migrations.LATEST - 1}")
+    assert core.check_restorable(copy)["version"] == migrations.LATEST - 1
+
+
+def test_check_restorable_refuses_a_database_from_newer_code(app, tmp_path):
+    """The app refuses to start on one (db.init_db), so it must never be put in place."""
+    copy = backed_up(app, tmp_path)
+    with sqlite3.connect(copy) as c:
+        c.execute(f"PRAGMA user_version = {migrations.LATEST + 1}")
+    with pytest.raises(core.BackupError, match="newer than this code"):
+        core.check_restorable(copy)
+
+
+def test_check_restorable_refuses_a_file_that_is_not_a_database(tmp_path):
+    path = tmp_path / "notes.sqlite3"
+    path.write_text("not a database, just text long enough to be read as a header" * 4)
+    with pytest.raises(core.BackupError, match="not a database"):
+        core.check_restorable(path)
+
+
+def test_check_restorable_refuses_another_program_s_database(tmp_path):
+    path = tmp_path / "other.sqlite3"
+    with sqlite3.connect(path) as c:
+        c.execute("CREATE TABLE note (body TEXT)")
+    with pytest.raises(core.BackupError, match="not a thermocline database"):
+        core.check_restorable(path)
+
+
+def test_check_restorable_refuses_a_damaged_copy(app, make_dive, tmp_path):
+    for _ in range(40):
+        make_dive()
+    copy = backed_up(app, tmp_path)
+    data = copy.read_bytes()
+    copy.write_bytes(data[: len(data) // 2])  # an upload cut short
+    with pytest.raises(core.BackupError):
+        core.check_restorable(copy)
+
+
+def test_check_restorable_does_not_create_a_missing_file(tmp_path):
+    path = tmp_path / "missing.sqlite3"
+    with pytest.raises(core.BackupError, match="cannot be opened"):
+        core.check_restorable(path)
+    assert not path.exists()

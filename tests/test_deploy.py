@@ -2,13 +2,14 @@
 document runs its installer on the instance as root.
 
 The scripts run here for real, against a throwaway host root (``THERMOCLINE_HOST_ROOT``) with
-stand-ins for ``docker``, ``systemctl``, ``curl``, ``journalctl``, ``aws`` and ``sleep`` that
-log their arguments and answer as the test says. ``scripts/deploy.sh`` (GitHub's side) is
+stand-ins for ``docker``, ``systemctl``, ``curl``, ``journalctl``, ``aws``, ``chown`` and
+``sleep`` that log their arguments and answer as the test says. ``scripts/deploy.sh`` (GitHub's side) is
 tested the same way. The first real deploy checks them on the instance itself.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
@@ -49,6 +50,12 @@ case "$1" in
     elif printf '%s\n' "$@" | grep -q user_version; then
       file="${@: -1}"
       cat "$STUB_STATE/version-$(basename "$file")" 2>/dev/null || echo 4
+    elif printf '%s\n' "$@" | grep -q check_restorable; then
+      file="${@: -1}"
+      case " ${STUB_CHECK_FAIL:-} " in
+        *" $(basename "$file") "*) echo "restore: $file is not a thermocline database" >&2; exit 1 ;;
+      esac
+      echo "schema version 4, 212 dives, 1 accounts"
     fi ;;
 esac
 """,
@@ -60,13 +67,28 @@ if [ "$1" = is-active ]; then [ -n "${STUB_CADDY_ACTIVE:-}" ]; exit $?; fi
 echo "curl $*" >>"$STUB_LOG"
 current="$(sed -n 's/^IMAGE=//p' "$THERMOCLINE_HOST_ROOT/etc/thermocline/image")"
 case " ${STUB_UNHEALTHY:-} " in *" $current "*) exit 7 ;; esac
+# Unhealthy for as long as the database holds exactly this.
+db="$THERMOCLINE_HOST_ROOT/var/lib/thermocline/thermocline.sqlite3"
+if [ -n "${STUB_UNHEALTHY_DB:-}" ] && [ "$(cat "$db" 2>/dev/null)" = "$STUB_UNHEALTHY_DB" ]; then
+  exit 7
+fi
 echo '{"ok": true}'
 """,
     "journalctl": 'echo "journalctl $*" >>"$STUB_LOG"; echo "app log line"\n',
     "sleep": 'echo "sleep $*" >>"$STUB_LOG"\n',
+    "chown": 'echo "chown $*" >>"$STUB_LOG"\n',
     "aws": r"""
 echo "aws $*" >>"$STUB_LOG"
 case "$1 $2" in
+  "s3 cp")  # a download answers with the object the test put in the bucket, if any
+    src="${@: -2:1}"; dst="${@: -1}"
+    case "$src" in
+      s3://*)
+        cp "$STUB_STATE/object" "$dst" 2>/dev/null || {
+          echo "fatal error: An error occurred (404) when calling the HeadObject operation" >&2
+          exit 1
+        } ;;
+    esac ;;
   "ssm get-parameters-by-path") cat "$STUB_STATE/parameters.json" ;;
   "ec2 describe-instances") cat "$STUB_STATE/instances.txt" ;;
   "ssm send-command") echo "cmd-123" ;;
@@ -299,6 +321,217 @@ def test_backup_stops_on_an_unexpected_answer_and_uploads_nothing(host):
     result = host.run(DEPLOY / "backup.sh", "manual", STUB_BACKUP_ANSWER="Traceback ...")
     assert result.returncode == 1
     assert host.calls("aws") == []
+
+
+# --- restore.sh ----------------------------------------------------------------------------
+
+UPLOADED = "restore/thermocline-20261205-120000-manual.sqlite3"
+NIGHTLY = "backups/nightly/2026/12/thermocline-20261204-071500-nightly.sqlite3.gz"
+PRE_RESTORE = "thermocline-20261205-071500-pre-restore.sqlite3"  # the stand-in backup's name
+SUMMARY = "schema version 4, 212 dives, 1 accounts"  # the stand-in check's answer
+
+
+def restore(host, *args: str, **stub_env: str):
+    return host.run(host.root / "usr/local/lib/thermocline/restore.sh", *args, **stub_env)
+
+
+def database(host) -> Path:
+    return host.root / "var/lib/thermocline/thermocline.sqlite3"
+
+
+def incoming(host) -> Path:
+    return host.root / "var/lib/thermocline/incoming"
+
+
+def offer(host, content: bytes = b"restored") -> None:
+    """Put the object every download answers with into the stand-in bucket."""
+    (host.state / "object").write_bytes(content)
+
+
+def checks_made(host) -> list[str]:
+    return [c for c in host.calls("docker run") if "check_restorable" in c]
+
+
+def test_the_installer_puts_the_restore_command_on_the_server(host):
+    result = host.install()
+    assert result.returncode == 0, result.stderr
+    assert os.access(host.root / "usr/local/lib/thermocline/restore.sh", os.X_OK)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "thermocline.sqlite3",
+        "restore/notes.txt",
+        "restore/../backups/x.sqlite3",
+        f"s3://{BUCKET}/{UPLOADED}",
+        UPLOADED + ";reboot",
+        "/etc/passwd",
+        "other/x.sqlite3",
+    ],
+)
+def test_restore_takes_only_a_database_under_restore_or_backups(host, bad):
+    host.deployed(OLD)
+    result = restore(host, bad, "--replace")
+    assert result.returncode == 2
+    assert "usage" in result.stderr
+    assert host.calls() == []
+    assert database(host).read_text() == "database"
+
+
+def test_restore_refuses_an_option_it_does_not_know(host):
+    host.deployed(OLD)
+    offer(host)
+    result = restore(host, UPLOADED, "--force")
+    assert result.returncode == 2
+    assert host.calls() == []
+
+
+def test_without_replace_restore_checks_the_file_and_changes_nothing(host):
+    host.deployed(OLD)
+    offer(host)
+    result = restore(host, UPLOADED)
+    assert result.returncode == 0, result.stderr
+    (download,) = host.calls("aws s3 cp")
+    assert f" s3://{BUCKET}/{UPLOADED} " in download
+    assert "--region us-east-1" in download
+    (check,) = checks_made(host)
+    assert f"{IMAGE}@{OLD}" in check, "the installed image reads it"
+    assert "--network none" in check
+    assert SUMMARY in result.stdout
+    assert "--replace" in result.stdout, "says how to go on"
+    assert host.calls("systemctl") == []
+    assert backups_made(host) == []
+    assert database(host).read_text() == "database"
+    assert not incoming(host).exists(), "the download is removed"
+
+
+def test_replace_backs_up_then_swaps_the_database_and_waits_for_healthz(host):
+    host.deployed(OLD)
+    offer(host)
+    for suffix in ("-wal", "-shm"):
+        Path(f"{database(host)}{suffix}").write_text("the old database's")
+    result = restore(host, UPLOADED, "--replace")
+    assert result.returncode == 0, result.stderr
+    assert database(host).read_bytes() == b"restored"
+    assert stat.S_IMODE(database(host).stat().st_mode) == 0o600
+    for suffix in ("-wal", "-shm"):
+        assert not Path(f"{database(host)}{suffix}").exists()
+    (made,) = backups_made(host)
+    assert made.endswith(" pre-restore")
+    (upload,) = [c for c in host.calls("aws s3 cp") if f" s3://{BUCKET}/backups/" in c]
+    assert f"s3://{BUCKET}/backups/pre-restore/2026/12/{PRE_RESTORE}.gz" in upload
+    calls = host.calls()
+    steps = [
+        "check_restorable",
+        "make_backup",
+        "systemctl stop thermocline.service",
+        f"chown {NAMES['APP_UID']}:{NAMES['APP_UID']} ",
+        "systemctl start thermocline.service",
+        f"127.0.0.1:{DEFAULT_PORT}/healthz",
+    ]
+    order = [next(i for i, c in enumerate(calls) if step in c) for step in steps]
+    assert order == sorted(order), calls
+    assert f"restored {UPLOADED}" in result.stdout
+    assert SUMMARY in result.stdout
+    assert not incoming(host).exists()
+
+
+def test_replace_unpacks_a_compressed_backup(host):
+    host.deployed(OLD)
+    offer(host, gzip.compress(b"last night"))
+    result = restore(host, NIGHTLY, "--replace")
+    assert result.returncode == 0, result.stderr
+    (download,) = [c for c in host.calls("aws s3 cp") if f" s3://{BUCKET}/{NIGHTLY} " in c]
+    assert download
+    assert database(host).read_bytes() == b"last night"
+
+
+def test_a_file_that_fails_the_check_is_never_put_in_place(host):
+    host.deployed(OLD)
+    offer(host)
+    result = restore(host, UPLOADED, "--replace", STUB_CHECK_FAIL=Path(UPLOADED).name)
+    assert result.returncode == 1
+    assert "not a thermocline database" in result.stderr
+    assert host.calls("systemctl") == []
+    assert backups_made(host) == []
+    assert database(host).read_text() == "database"
+    assert not incoming(host).exists()
+
+
+def test_an_object_that_is_not_in_the_bucket_changes_nothing(host):
+    host.deployed(OLD)
+    result = restore(host, UPLOADED, "--replace")
+    assert result.returncode == 1
+    assert host.calls("docker") == []
+    assert host.calls("systemctl") == []
+    assert database(host).read_text() == "database"
+    assert not incoming(host).exists()
+
+
+def test_a_failed_backup_stops_the_restore_while_the_app_still_runs(host):
+    host.deployed(OLD)
+    offer(host)
+    result = restore(host, UPLOADED, "--replace", STUB_BACKUP_FAIL="1")
+    assert result.returncode != 0
+    assert "backup failed" in result.stderr
+    assert host.calls("systemctl") == []
+    assert database(host).read_text() == "database"
+
+
+def test_an_unhealthy_restore_puts_the_previous_database_back(host):
+    host.deployed(OLD)
+    offer(host)
+    result = restore(host, UPLOADED, "--replace", STUB_UNHEALTHY_DB="restored")
+    assert result.returncode == 1
+    assert "did not answer /healthz" in result.stderr
+    assert "app log line" in result.stderr, "the app's log explains the failure"
+    assert "the previous database is back" in result.stderr
+    assert database(host).read_text() == "copy\n", "the pre-restore copy"
+    assert host.calls("systemctl") == [
+        "systemctl stop thermocline.service",
+        "systemctl start thermocline.service",
+        "systemctl stop thermocline.service",
+        "systemctl start thermocline.service",
+    ]
+
+
+def test_a_server_with_no_database_yet_is_restored_without_a_backup(host):
+    host.deployed(OLD)
+    database(host).unlink()
+    offer(host)
+    result = restore(host, UPLOADED, "--replace")
+    assert result.returncode == 0, result.stderr
+    assert backups_made(host) == []
+    assert database(host).read_bytes() == b"restored"
+
+
+def test_restore_needs_an_installed_image_to_check_the_file_with(host):
+    offer(host)
+    result = host.run(DEPLOY / "restore.sh", UPLOADED, "--replace")
+    assert result.returncode == 1
+    assert "no image is installed" in result.stderr
+    assert host.calls() == []
+
+
+def test_the_restore_command_names_the_port_and_user_of_their_authorities():
+    text = (DEPLOY / "restore.sh").read_text()
+    assert re.search(r"^APP_PORT=(\d+)", text, re.MULTILINE).group(1) == str(DEFAULT_PORT)
+    assert re.search(r"^APP_UID=(\d+)", text, re.MULTILINE).group(1) == str(NAMES["APP_UID"])
+
+
+def test_the_operator_may_upload_only_where_restore_reads():
+    """infra/iam/operator.json: its one S3 permission puts a database under restore/ in the
+    app stack's bucket. It reads nothing there and cannot touch the server's own backups."""
+    policy = json.loads((ROOT / "infra/iam/operator.json").read_text())
+    s3 = [s for s in policy["Statement"] if "s3:" in json.dumps(s["Action"])]
+    assert len(s3) == 1, "one S3 statement: the upload for a restore"
+    (stmt,) = s3
+    assert (stmt["Effect"], stmt["Action"]) == ("Allow", "s3:PutObject")
+    assert stmt["Resource"] == f"arn:aws:s3:::{NAMES['APP_STACK']}-*/restore/*"
+    assert "Condition" not in stmt
+    assert re.search(r"\^\(restore\|backups\)/", (DEPLOY / "restore.sh").read_text())
 
 
 # --- load-secrets.sh -----------------------------------------------------------------------
