@@ -1,4 +1,14 @@
 {
   "app": "uv run python app.py",
-  "context": {}
+  "toolkitStackName": "CDKToolkit-thermocline",
+  "versionReporting": false,
+  "context": {
+    "@aws-cdk/core:bootstrapQualifier": "thermo",
+    "@aws-cdk/core:permissionsBoundary": {
+      "name": "thermocline-boundary"
+    },
+    "thermocline:amiId": "ami-0b8bfede19f8da7aa",
+    "thermocline:costCenter": "thermocline",
+    "cli-telemetry": false
+  }
 }

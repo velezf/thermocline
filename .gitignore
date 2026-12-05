@@ -12,3 +12,7 @@ vendor/
 .env
 # parallel-agent worktrees only (not all of .claude/)
 .claude/worktrees/
+# CDK (infra/): synthesized templates. Lookups are never used: their cache file would hold
+# the account number in this public repo (infra/tests/test_guardrails.py).
+infra/cdk.out/
+infra/cdk.context.json
