@@ -1,0 +1,11 @@
+# Nightly, at about 07:15 UTC (2–3 a.m. in US Eastern), and at the next boot if one was missed.
+[Unit]
+Description=Nightly thermocline backup to S3
+
+[Timer]
+OnCalendar=*-*-* 07:15:00 UTC
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

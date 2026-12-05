@@ -1,0 +1,30 @@
+# thermocline under gunicorn in its container (ADR 0054), installed by deploy/install.sh.
+# The image is pinned by digest in /etc/thermocline/image; the database lives on the host in
+# /var/lib/thermocline. Caddy reaches it over the "thermocline" Docker network; the host's
+# health check on 127.0.0.1. 8787 is DEFAULT_PORT (src/thermocline/__init__.py).
+[Unit]
+Description=thermocline
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# Keep retrying (Parameter Store unreachable at boot, say) instead of giving up after five.
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/thermocline/image
+ExecStartPre=/usr/local/lib/thermocline/load-secrets.sh
+ExecStartPre=-/usr/bin/docker rm -f thermocline
+ExecStartPre=/bin/sh -c 'docker network inspect thermocline >/dev/null 2>&1 || docker network create thermocline'
+ExecStart=/usr/bin/docker run --rm --name thermocline --network thermocline \
+  --publish 127.0.0.1:8787:8787 \
+  --volume /var/lib/thermocline:/app/instance \
+  --env-file /run/thermocline/env \
+  --env THERMOCLINE_ORIGIN=https://thermocline.blue \
+  --env THERMOCLINE_TRUST_PROXY=1 \
+  ${IMAGE}
+ExecStop=/usr/bin/docker stop --time 30 thermocline
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -36,6 +36,8 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
 # 3. What runs: no build tools and no uv, as an unprivileged user.
 FROM ${PYTHON_IMAGE}
+# Links the public GHCR package to this repo (ADR 0054).
+LABEL org.opencontainers.image.source="https://github.com/velezf/thermocline"
 RUN useradd --system --create-home --uid 10001 --shell /usr/sbin/nologin thermocline
 COPY --from=libdc /build/vendor/libdc-install/lib/ /opt/libdc/lib/
 COPY --from=app /app /app

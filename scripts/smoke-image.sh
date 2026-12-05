@@ -7,6 +7,7 @@
 # 4. gunicorn starts with one threaded worker, creates the database and answers /healthz.
 # 5. The import worker locks itself down under Docker's own seccomp profile, and an import
 #    through it works (ADR 0059).
+# 6. The deploy document can unpack deploy/ from it, as it does on the instance (ADR 0054).
 set -euo pipefail
 
 IMAGE="${1:-thermocline}"
@@ -67,5 +68,11 @@ imported="$(docker run --rm -v "$fixtures:/fixtures:ro" "$IMAGE" sh -c \
 $imported"
 grep -q 'added 2, already had 0' <<<"$imported" || fail "the import in the image added the wrong dives:
 $imported"
+
+# 6. As the deploy document does it (infra/thermocline_infra/server.py DEPLOY_COMMANDS).
+unpacked="$(docker run --rm --entrypoint tar "$IMAGE" -C /app/deploy -cf - . | tar -tvf -)" ||
+  fail "could not unpack /app/deploy from the image"
+grep -Eq '^-rwx.* \./install\.sh$' <<<"$unpacked" || fail "no executable install.sh in /app/deploy:
+$unpacked"
 
 echo "smoke-image: ok ($IMAGE)"
