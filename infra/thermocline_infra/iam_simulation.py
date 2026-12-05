@@ -64,11 +64,12 @@ SIMULATED_HANDLERS = ("create", "read", "update", "delete")
 #   on-change   needed only if that property is later changed or removed: a reviewed
 #               addition to cfn-exec.json when it is;
 #   by-design   refused on purpose;
-#   unverified  may be called anyway; a deploy finds out (the budget is in the governance
-#               stack, which costs nothing to fail; the association comes before the instance).
+#   unverified  may be called anyway; only a deploy finds out. (None now: the first deploy,
+#               2026-12-05, made the budget and the subnet association without the two
+#               that were marked so.)
 NOT_USED: dict[str, dict[str, str]] = {
     "AWS::Budgets::Budget": {
-        "billing:GetBillingViewData": "unverified: for a BillingViewArn, which is not set",
+        "billing:GetBillingViewData": "unused: for a BillingViewArn, which is not set",
     },
     "AWS::EC2::EIP": {
         "ec2:AcceptAddressTransfer": "unused: TransferAddress is not set",
@@ -93,7 +94,7 @@ NOT_USED: dict[str, dict[str, str]] = {
         "ec2:*SubnetCidrBlock": "unused: no IPv6 block",
     },
     "AWS::EC2::SubnetRouteTableAssociation": {
-        "ec2:ReplaceRouteTableAssociation": "unverified: for a subnet already associated",
+        "ec2:ReplaceRouteTableAssociation": "unused: for a subnet that already has an association",
     },
     "AWS::EC2::VPC": {
         "ec2:CreateVpcEncryptionControl": "unused: no VPC encryption control",

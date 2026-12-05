@@ -16,11 +16,26 @@ from .settings import Settings
 def build(app: cdk.App, settings: Settings) -> tuple[GovernanceStack, AppStack]:
     # The region only: the account is the one deploying, so its number is never written here.
     env = cdk.Environment(region=names.REGION)
+
+    def synthesizer() -> cdk.DefaultStackSynthesizer:
+        # No BootstrapVersion parameter in the templates: CloudFormation would read it from
+        # Parameter Store as cfn-exec, which may read no parameters. The CDK CLI makes the
+        # same check itself, as the deploy role. (The qualifier comes from cdk.json.)
+        return cdk.DefaultStackSynthesizer(generate_bootstrap_version_rule=False)
+
     governance = GovernanceStack(
-        app, settings, env=env, description="thermocline: budget, cost alerts, GitHub deploy role"
+        app,
+        settings,
+        env=env,
+        synthesizer=synthesizer(),
+        description="thermocline: budget, cost alerts, GitHub deploy role",
     )
     server = AppStack(
-        app, settings, env=env, description="thermocline: network, instance, backups, DNS"
+        app,
+        settings,
+        env=env,
+        synthesizer=synthesizer(),
+        description="thermocline: network, instance, backups, DNS",
     )
     # The alerts exist before anything that costs money.
     server.add_stack_dependency(governance)

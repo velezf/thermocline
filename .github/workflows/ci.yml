@@ -13,8 +13,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Never on main: a newer push must not stop a deploy half way.
+  # A branch is one group: a newer push replaces its older run. On main every run is its own
+  # group: nothing stops a deploy half way, and a deploy waiting for approval never holds back
+  # the checks of the next push (the deploy job has its own group, below).
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
