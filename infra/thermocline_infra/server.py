@@ -105,7 +105,9 @@ class AppStack(cdk.Stack):
                     abort_incomplete_multipart_upload_after=cdk.Duration.days(1),
                 )
             ],
-            removal_policy=cdk.RemovalPolicy.RETAIN,
+            # Kept on delete and replace; removed if the stack's first creation fails, when
+            # plain RETAIN would leave it behind with nothing able to delete it.
+            removal_policy=cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE,
         )
 
         role = self._instance_role()
@@ -149,7 +151,7 @@ class AppStack(cdk.Stack):
                 )
             ],
         )
-        self.instance.apply_removal_policy(cdk.RemovalPolicy.RETAIN)
+        self.instance.apply_removal_policy(cdk.RemovalPolicy.RETAIN_ON_UPDATE_OR_DELETE)
         # Standard credits, so a busy spell slows down rather than bills extra. Set on the L1:
         # the L2 checks the type is burstable, which a parameter can't show (the pattern does).
         cfn_instance = self.instance.node.default_child

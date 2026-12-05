@@ -1,0 +1,726 @@
+{
+  "source": "aws cloudformation describe-type --type RESOURCE: Schema.handlers.*.permissions",
+  "types": {
+    "AWS::Budgets::Budget": {
+      "create": [
+        "billing:GetBillingViewData",
+        "budgets:ListTagsForResource",
+        "budgets:ModifyBudget",
+        "budgets:TagResource",
+        "budgets:ViewBudget"
+      ],
+      "delete": [
+        "budgets:ModifyBudget"
+      ],
+      "list": [
+        "billing:GetBillingViewData",
+        "budgets:ViewBudget"
+      ],
+      "read": [
+        "billing:GetBillingViewData",
+        "budgets:ListTagsForResource",
+        "budgets:ViewBudget"
+      ],
+      "update": [
+        "billing:GetBillingViewData",
+        "budgets:ListTagsForResource",
+        "budgets:ModifyBudget",
+        "budgets:TagResource",
+        "budgets:UntagResource",
+        "budgets:ViewBudget"
+      ]
+    },
+    "AWS::CE::AnomalyMonitor": {
+      "create": [
+        "ce:CreateAnomalyMonitor",
+        "ce:TagResource"
+      ],
+      "delete": [
+        "ce:DeleteAnomalyMonitor"
+      ],
+      "list": [
+        "ce:GetAnomalyMonitors"
+      ],
+      "read": [
+        "ce:GetAnomalyMonitors",
+        "ce:ListTagsForResource"
+      ],
+      "update": [
+        "ce:UpdateAnomalyMonitor"
+      ]
+    },
+    "AWS::CE::AnomalySubscription": {
+      "create": [
+        "ce:CreateAnomalySubscription",
+        "ce:TagResource"
+      ],
+      "delete": [
+        "ce:DeleteAnomalySubscription"
+      ],
+      "list": [
+        "ce:GetAnomalySubscriptions"
+      ],
+      "read": [
+        "ce:GetAnomalySubscriptions",
+        "ce:ListTagsForResource"
+      ],
+      "update": [
+        "ce:UpdateAnomalySubscription"
+      ]
+    },
+    "AWS::EC2::EIP": {
+      "create": [
+        "ec2:AcceptAddressTransfer",
+        "ec2:AllocateAddress",
+        "ec2:AssociateAddress",
+        "ec2:CreateTags",
+        "ec2:DescribeAddresses"
+      ],
+      "delete": [
+        "ec2:DescribeAddresses",
+        "ec2:DisassociateAddress",
+        "ec2:ReleaseAddress"
+      ],
+      "list": [
+        "ec2:DescribeAddresses"
+      ],
+      "read": [
+        "ec2:DescribeAddresses"
+      ],
+      "update": [
+        "ec2:AssociateAddress",
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeAddresses",
+        "ec2:DisassociateAddress"
+      ]
+    },
+    "AWS::EC2::Instance": {
+      "create": [
+        "ec2:AssociateIamInstanceProfile",
+        "ec2:AttachVolume",
+        "ec2:CreateTags",
+        "ec2:DescribeIamInstanceProfileAssociations",
+        "ec2:DescribeInstanceAttribute",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeInstances",
+        "ec2:DescribeKeyPairs",
+        "ec2:DescribeLaunchTemplateVersions",
+        "ec2:DescribeLaunchTemplates",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeVpcs",
+        "ec2:DetachVolume",
+        "ec2:DisassociateIamInstanceProfile",
+        "ec2:ModifyInstanceAttribute",
+        "ec2:ModifyInstanceCreditSpecification",
+        "ec2:ModifyInstancePlacement",
+        "ec2:ModifyPrivateDnsNameOptions",
+        "ec2:MonitorInstances",
+        "ec2:ReplaceIamInstanceProfileAssociation",
+        "ec2:RunInstances",
+        "ec2:StartInstances",
+        "iam:PassRole",
+        "ssm:CreateAssociation",
+        "ssm:DescribeAssociation",
+        "ssm:ListAssociations"
+      ],
+      "delete": [
+        "ec2:DescribeInstanceAttribute",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ec2:DescribeInstances",
+        "ec2:DescribeLaunchTemplates",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeVolumes",
+        "ec2:TerminateInstances",
+        "ssm:DescribeAssociation",
+        "ssm:ListAssociations"
+      ],
+      "list": [
+        "ec2:DescribeInstances"
+      ],
+      "read": [
+        "ec2:DescribeInstanceAttribute",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ec2:DescribeInstances",
+        "ec2:DescribeLaunchTemplates",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeVolumes",
+        "ssm:DescribeAssociation",
+        "ssm:ListAssociations"
+      ],
+      "update": [
+        "ec2:AssociateIamInstanceProfile",
+        "ec2:AttachVolume",
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeIamInstanceProfileAssociations",
+        "ec2:DescribeInstanceAttribute",
+        "ec2:DescribeInstanceCreditSpecifications",
+        "ec2:DescribeInstances",
+        "ec2:DescribeKeyPairs",
+        "ec2:DescribeLaunchTemplates",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeVpcs",
+        "ec2:DetachVolume",
+        "ec2:DisassociateIamInstanceProfile",
+        "ec2:ModifyInstanceAttribute",
+        "ec2:ModifyInstanceCreditSpecification",
+        "ec2:ModifyInstanceMaintenanceOptions",
+        "ec2:ModifyInstanceMetadataOptions",
+        "ec2:ModifyInstancePlacement",
+        "ec2:ModifyPrivateDnsNameOptions",
+        "ec2:MonitorInstances",
+        "ec2:ReplaceIamInstanceProfileAssociation",
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "ec2:UnmonitorInstances",
+        "ssm:CreateAssociation",
+        "ssm:DeleteAssociation",
+        "ssm:DescribeAssociation",
+        "ssm:ListAssociations"
+      ]
+    },
+    "AWS::EC2::InternetGateway": {
+      "create": [
+        "ec2:CreateInternetGateway",
+        "ec2:CreateTags",
+        "ec2:DescribeInternetGateways"
+      ],
+      "delete": [
+        "ec2:DeleteInternetGateway",
+        "ec2:DescribeInternetGateways"
+      ],
+      "list": [
+        "ec2:DescribeInternetGateways"
+      ],
+      "read": [
+        "ec2:DescribeInternetGateways"
+      ],
+      "update": [
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeInternetGateways"
+      ]
+    },
+    "AWS::EC2::Route": {
+      "create": [
+        "ec2:CreateRoute",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeRouteTables"
+      ],
+      "delete": [
+        "ec2:DeleteRoute",
+        "ec2:DescribeRouteTables"
+      ],
+      "list": [
+        "ec2:DescribeRouteTables"
+      ],
+      "read": [
+        "ec2:DescribeRouteTables"
+      ],
+      "update": [
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeRouteTables",
+        "ec2:ReplaceRoute"
+      ]
+    },
+    "AWS::EC2::RouteTable": {
+      "create": [
+        "ec2:CreateRouteTable",
+        "ec2:CreateTags",
+        "ec2:DescribeRouteTables"
+      ],
+      "delete": [
+        "ec2:DeleteRouteTable",
+        "ec2:DescribeRouteTables"
+      ],
+      "list": [
+        "ec2:DescribeRouteTables"
+      ],
+      "read": [
+        "ec2:DescribeRouteTables"
+      ],
+      "update": [
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeRouteTables"
+      ]
+    },
+    "AWS::EC2::SecurityGroup": {
+      "create": [
+        "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:CreateSecurityGroup",
+        "ec2:CreateTags",
+        "ec2:DescribeSecurityGroups",
+        "ec2:RevokeSecurityGroupEgress"
+      ],
+      "delete": [
+        "ec2:DeleteSecurityGroup",
+        "ec2:DescribeInstances",
+        "ec2:DescribeSecurityGroups"
+      ],
+      "list": [
+        "ec2:DescribeSecurityGroups"
+      ],
+      "read": [
+        "ec2:DescribeSecurityGroups"
+      ],
+      "update": [
+        "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeSecurityGroups",
+        "ec2:ModifySecurityGroupAttribute",
+        "ec2:ResetSecurityGroupAttribute",
+        "ec2:RevokeSecurityGroupEgress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+        "ec2:UpdateSecurityGroupRuleDescriptionsIngress"
+      ]
+    },
+    "AWS::EC2::Subnet": {
+      "create": [
+        "ec2:CreateSubnet",
+        "ec2:CreateTags",
+        "ec2:DescribeSubnets",
+        "ec2:ModifySubnetAttribute"
+      ],
+      "delete": [
+        "ec2:DeleteSubnet",
+        "ec2:DescribeSubnets"
+      ],
+      "list": [
+        "ec2:DescribeNetworkAcls",
+        "ec2:DescribeSubnets"
+      ],
+      "read": [
+        "ec2:DescribeNetworkAcls",
+        "ec2:DescribeSubnets"
+      ],
+      "update": [
+        "ec2:AssociateSubnetCidrBlock",
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeSubnets",
+        "ec2:DisassociateSubnetCidrBlock",
+        "ec2:ModifySubnetAttribute"
+      ]
+    },
+    "AWS::EC2::SubnetRouteTableAssociation": {
+      "create": [
+        "ec2:AssociateRouteTable",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeSubnets",
+        "ec2:ReplaceRouteTableAssociation"
+      ],
+      "delete": [
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeSubnets",
+        "ec2:DisassociateRouteTable"
+      ],
+      "list": [
+        "ec2:DescribeRouteTables"
+      ],
+      "read": [
+        "ec2:DescribeRouteTables"
+      ]
+    },
+    "AWS::EC2::VPC": {
+      "create": [
+        "ec2:CreateTags",
+        "ec2:CreateVpc",
+        "ec2:CreateVpcEncryptionControl",
+        "ec2:DescribeVpcAttribute",
+        "ec2:DescribeVpcs",
+        "ec2:ModifyVpcAttribute"
+      ],
+      "delete": [
+        "ec2:DeleteVpc",
+        "ec2:DescribeVpcs"
+      ],
+      "list": [
+        "ec2:DescribeVpcEncryptionControls",
+        "ec2:DescribeVpcs"
+      ],
+      "read": [
+        "ec2:DescribeNetworkAcls",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVpcAttribute",
+        "ec2:DescribeVpcEncryptionControls",
+        "ec2:DescribeVpcs"
+      ],
+      "update": [
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "ec2:DescribeVpcAttribute",
+        "ec2:ModifyVpcAttribute",
+        "ec2:ModifyVpcTenancy"
+      ]
+    },
+    "AWS::EC2::VPCGatewayAttachment": {
+      "create": [
+        "ec2:AttachInternetGateway",
+        "ec2:AttachVpnGateway",
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeVpnGateways"
+      ],
+      "delete": [
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeVpnGateways",
+        "ec2:DetachInternetGateway",
+        "ec2:DetachVpnGateway"
+      ],
+      "list": [
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeVpnGateways"
+      ],
+      "read": [
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeVpnGateways"
+      ],
+      "update": [
+        "ec2:AttachInternetGateway",
+        "ec2:AttachVpnGateway",
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeVpnGateways",
+        "ec2:DetachInternetGateway",
+        "ec2:DetachVpnGateway"
+      ]
+    },
+    "AWS::IAM::InstanceProfile": {
+      "create": [
+        "iam:AddRoleToInstanceProfile",
+        "iam:CreateInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:PassRole"
+      ],
+      "delete": [
+        "iam:DeleteInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile"
+      ],
+      "list": [
+        "iam:ListInstanceProfiles"
+      ],
+      "read": [
+        "iam:GetInstanceProfile"
+      ],
+      "update": [
+        "iam:AddRoleToInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:PassRole",
+        "iam:RemoveRoleFromInstanceProfile"
+      ]
+    },
+    "AWS::IAM::OIDCProvider": {
+      "create": [
+        "iam:CreateOpenIDConnectProvider",
+        "iam:GetOpenIDConnectProvider",
+        "iam:TagOpenIDConnectProvider"
+      ],
+      "delete": [
+        "iam:DeleteOpenIDConnectProvider"
+      ],
+      "list": [
+        "iam:GetOpenIDConnectProvider",
+        "iam:ListOpenIDConnectProviders"
+      ],
+      "read": [
+        "iam:GetOpenIDConnectProvider"
+      ],
+      "update": [
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:GetOpenIDConnectProvider",
+        "iam:ListOpenIDConnectProviderTags",
+        "iam:RemoveClientIDFromOpenIDConnectProvider",
+        "iam:TagOpenIDConnectProvider",
+        "iam:UntagOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint"
+      ]
+    },
+    "AWS::IAM::Policy": {
+      "create": [
+        "iam:GetGroupPolicy",
+        "iam:GetRolePolicy",
+        "iam:GetUserPolicy",
+        "iam:PutGroupPolicy",
+        "iam:PutRolePolicy",
+        "iam:PutUserPolicy"
+      ],
+      "delete": [
+        "iam:DeleteGroupPolicy",
+        "iam:DeleteRolePolicy",
+        "iam:DeleteUserPolicy"
+      ],
+      "update": [
+        "iam:DeleteGroupPolicy",
+        "iam:DeleteRolePolicy",
+        "iam:DeleteUserPolicy",
+        "iam:PutGroupPolicy",
+        "iam:PutRolePolicy",
+        "iam:PutUserPolicy"
+      ]
+    },
+    "AWS::IAM::Role": {
+      "create": [
+        "iam:AttachRolePolicy",
+        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "delete": [
+        "iam:DeleteRole",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:GetRole",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "list": [
+        "iam:ListRoles"
+      ],
+      "read": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies"
+      ],
+      "update": [
+        "iam:AttachRolePolicy",
+        "iam:DeleteRolePermissionsBoundary",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:PutRolePermissionsBoundary",
+        "iam:PutRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:UpdateRole",
+        "iam:UpdateRoleDescription"
+      ]
+    },
+    "AWS::Route53::RecordSet": {
+      "create": [
+        "route53:ChangeResourceRecordSets",
+        "route53:GetChange",
+        "route53:GetHostedZone",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets"
+      ],
+      "delete": [
+        "route53:ChangeResourceRecordSets",
+        "route53:GetChange",
+        "route53:GetHostedZone",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets"
+      ],
+      "list": [
+        "route53:GetHostedZone",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets"
+      ],
+      "read": [
+        "route53:GetHostedZone",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets"
+      ],
+      "update": [
+        "route53:ChangeResourceRecordSets",
+        "route53:GetChange",
+        "route53:GetHostedZone",
+        "route53:ListHostedZones",
+        "route53:ListResourceRecordSets"
+      ]
+    },
+    "AWS::S3::Bucket": {
+      "create": [
+        "iam:PassRole",
+        "s3:CreateBucket",
+        "s3:CreateBucketMetadataTableConfiguration",
+        "s3:DeleteObject",
+        "s3:GetBucketAcl",
+        "s3:GetBucketMetadataTableConfiguration",
+        "s3:ListBucket",
+        "s3:PutAccelerateConfiguration",
+        "s3:PutAnalyticsConfiguration",
+        "s3:PutBucketAbac",
+        "s3:PutBucketCORS",
+        "s3:PutBucketDefaultStorageClass",
+        "s3:PutBucketLogging",
+        "s3:PutBucketNotification",
+        "s3:PutBucketObjectLockConfiguration",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutBucketReplication",
+        "s3:PutBucketTagging",
+        "s3:PutBucketVersioning",
+        "s3:PutBucketWebsite",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutIntelligentTieringConfiguration",
+        "s3:PutInventoryConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutMetricsConfiguration",
+        "s3:PutObjectAcl",
+        "s3:PutObjectLockConfiguration",
+        "s3:PutReplicationConfiguration",
+        "s3:TagResource",
+        "s3tables:CreateNamespace",
+        "s3tables:CreateTable",
+        "s3tables:CreateTableBucket",
+        "s3tables:GetTable",
+        "s3tables:GetTableMetadataLocation",
+        "s3tables:PutTableBucketPolicy",
+        "s3tables:PutTableEncryption",
+        "s3tables:PutTablePolicy",
+        "s3tables:UpdateTableMetadataLocation"
+      ],
+      "delete": [
+        "s3:DeleteBucket",
+        "s3:ListBucket"
+      ],
+      "list": [
+        "s3:ListAllMyBuckets"
+      ],
+      "read": [
+        "s3:GetAccelerateConfiguration",
+        "s3:GetAnalyticsConfiguration",
+        "s3:GetBucketAbac",
+        "s3:GetBucketCORS",
+        "s3:GetBucketDefaultStorageClass",
+        "s3:GetBucketLogging",
+        "s3:GetBucketMetadataTableConfiguration",
+        "s3:GetBucketNotification",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketOwnershipControls",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetBucketTagging",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketWebsite",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetIntelligentTieringConfiguration",
+        "s3:GetInventoryConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetMetricsConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucket",
+        "s3:ListTagsForResource"
+      ],
+      "update": [
+        "iam:PassRole",
+        "s3:CreateBucketMetadataTableConfiguration",
+        "s3:DeleteBucketAnalyticsConfiguration",
+        "s3:DeleteBucketCors",
+        "s3:DeleteBucketEncryption",
+        "s3:DeleteBucketLifecycle",
+        "s3:DeleteBucketMetadataTableConfiguration",
+        "s3:DeleteBucketMetricsConfiguration",
+        "s3:DeleteBucketReplication",
+        "s3:DeleteBucketWebsite",
+        "s3:GetBucketMetadataTableConfiguration",
+        "s3:ListBucket",
+        "s3:PutAccelerateConfiguration",
+        "s3:PutAnalyticsConfiguration",
+        "s3:PutBucketAbac",
+        "s3:PutBucketAcl",
+        "s3:PutBucketCORS",
+        "s3:PutBucketDefaultStorageClass",
+        "s3:PutBucketLogging",
+        "s3:PutBucketNotification",
+        "s3:PutBucketObjectLockConfiguration",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutBucketReplication",
+        "s3:PutBucketTagging",
+        "s3:PutBucketVersioning",
+        "s3:PutBucketWebsite",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutIntelligentTieringConfiguration",
+        "s3:PutInventoryConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutMetricsConfiguration",
+        "s3:PutObjectLockConfiguration",
+        "s3:PutReplicationConfiguration",
+        "s3:TagResource",
+        "s3:UntagResource",
+        "s3:UpdateBucketMetadataAnnotationTableConfiguration",
+        "s3:UpdateBucketMetadataInventoryTableConfiguration",
+        "s3:UpdateBucketMetadataJournalTableConfiguration",
+        "s3tables:CreateNamespace",
+        "s3tables:CreateTable",
+        "s3tables:CreateTableBucket",
+        "s3tables:GetTable",
+        "s3tables:GetTableMetadataLocation",
+        "s3tables:PutTableBucketPolicy",
+        "s3tables:PutTableEncryption",
+        "s3tables:PutTablePolicy",
+        "s3tables:UpdateTableMetadataLocation"
+      ]
+    },
+    "AWS::S3::BucketPolicy": {
+      "create": [
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy"
+      ],
+      "delete": [
+        "s3:DeleteBucketPolicy",
+        "s3:GetBucketPolicy"
+      ],
+      "list": [
+        "s3:GetBucketPolicy",
+        "s3:ListAllMyBuckets"
+      ],
+      "read": [
+        "s3:GetBucketPolicy"
+      ],
+      "update": [
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy"
+      ]
+    },
+    "AWS::SSM::Document": {
+      "create": [
+        "iam:PassRole",
+        "s3:GetObject",
+        "ssm:AddTagsToResource",
+        "ssm:CreateDocument",
+        "ssm:GetDocument",
+        "ssm:ListTagsForResource"
+      ],
+      "delete": [
+        "ssm:DeleteDocument",
+        "ssm:GetDocument"
+      ],
+      "list": [
+        "ssm:ListDocuments"
+      ],
+      "read": [
+        "ssm:DescribeDocument",
+        "ssm:GetDocument",
+        "ssm:ListTagsForResource"
+      ],
+      "update": [
+        "iam:PassRole",
+        "s3:GetObject",
+        "ssm:AddTagsToResource",
+        "ssm:DescribeDocument",
+        "ssm:ListTagsForResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:UpdateDocument",
+        "ssm:UpdateDocumentDefaultVersion"
+      ]
+    }
+  }
+}

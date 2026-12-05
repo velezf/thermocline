@@ -69,8 +69,11 @@ def test_the_ami_is_pinned_so_a_new_release_never_replaces_the_instance(srv):
 
 
 def test_the_instance_and_its_database_disk_outlive_the_stack(srv):
+    """Kept when the stack is deleted or would replace it. Not kept when the stack's own first
+    creation fails and rolls back: plain Retain would leave a running instance that neither
+    CloudFormation nor the operator role could remove (RetainExceptOnCreate)."""
     _, instance = only(srv, "AWS::EC2::Instance")
-    assert instance["DeletionPolicy"] == "Retain"
+    assert instance["DeletionPolicy"] == "RetainExceptOnCreate"
     assert instance["UpdateReplacePolicy"] == "Retain"
     (device,) = instance["Properties"]["BlockDeviceMappings"]
     ebs = device["Ebs"]
@@ -130,7 +133,9 @@ def test_first_boot_installs_docker_and_swap_and_records_the_backup_bucket(srv):
 def test_backups_go_to_a_private_versioned_bucket_that_keeps_35_days(srv):
     _, bucket = only(srv, "AWS::S3::Bucket")
     props = bucket["Properties"]
-    assert bucket["DeletionPolicy"] == "Retain"
+    # Kept on delete and replace; removed (still empty) if the stack's first creation fails.
+    assert bucket["DeletionPolicy"] == "RetainExceptOnCreate"
+    assert bucket["UpdateReplacePolicy"] == "Retain"
     assert props["VersioningConfiguration"] == {"Status": "Enabled"}
     assert props["PublicAccessBlockConfiguration"] == {
         "BlockPublicAcls": True,

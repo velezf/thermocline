@@ -25,13 +25,15 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | AWS names: stacks, domain, image, deploy document, budget | `infra/thermocline_infra/names.py` |
 | AMI, CDK qualifier and boundary, cost center | `infra/cdk.json` |
 | What runs on the server and how a deploy goes (ADR 0060) | `deploy/install.sh` |
+| What the IAM policies must allow and refuse; the simulator's last answers | `infra/thermocline_infra/iam_simulation.py`; `infra/iam/simulation.json` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 
 ## Working here
 
 - `uv sync`, then `uv run pytest`. Tests marked `libdc` skip unless the library is built
   (`scripts/build-libdc.sh`). The CDK app is its own uv project: `cd infra && uv sync && uv run
-  pytest` (needs Node).
+  pytest` (needs Node). After changing `infra/iam/*.json` or the stacks, run the policy
+  simulation again (`infra/iam/README.md` "Checks"); its tests fail until you do.
 - Run: `scripts/serve.sh` (background, on `DEFAULT_PORT`, log in `instance/server.log`);
   stop: `scripts/stop.sh`. Both take a port argument. In the foreground:
   `uv run flask --app thermocline run --port <DEFAULT_PORT>`.
