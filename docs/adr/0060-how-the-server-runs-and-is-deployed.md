@@ -159,6 +159,12 @@ here.
     refused, and the previous database back after a failed health check.
   - A copy in WAL mode opens read-only only as immutable when its folder can't be written;
     the test for that failed before `check_restorable` opened files that way.
+  - **On the server, 2026-12-05:** Frank's log, uploaded by the operator role under
+    `restore/`. The look said what the Mac's copy held (schema version 4, 78 dives, 1
+    account). `--replace` backed up the empty database to `backups/pre-restore/`, swapped
+    the file in (owner 10001, mode 600) and saw `/healthz` answer; `flask users list` then
+    showed the account. The shell was a Session Manager session driven through a
+    pseudo-terminal, since the operator role may open only the standard shell document.
 - Against the real image (built on the Mac, arm64): `backup.sh` made, compressed and handed
   over a verified copy. The rollback's schema reader opened both databases read-only, after
   a relative path that opened nothing was fixed. `scripts/smoke-image.sh` unpacks
