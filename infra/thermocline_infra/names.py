@@ -18,7 +18,11 @@ DOMAIN = "thermocline.blue"
 IMAGE = "ghcr.io/velezf/thermocline"
 
 # GitHub Actions may become the deploy role only from this repo's protected environment.
-GITHUB_REPO = "velezf/thermocline"
+# The subject prefix is GitHub's immutable form, owner@id/repo@id: what its tokens carry for
+# repositories created after 2026-07-15. GitHub reports it as sub_claim_prefix:
+#   gh api repos/velezf/thermocline/actions/oidc/customization/sub
+# Both IDs are public. The name-only form (repo:velezf/thermocline) is refused by AWS.
+GITHUB_SUBJECT = "repo:velezf@6929470/thermocline@1477913009"
 GITHUB_ENVIRONMENT = "production"
 
 # The SSM document the deploy role may send; cfn-exec allows document/thermocline-*.

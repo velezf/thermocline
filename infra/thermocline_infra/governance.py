@@ -106,7 +106,7 @@ class GovernanceStack(cdk.Stack):
                     "StringEquals": {
                         f"{GITHUB_OIDC}:aud": "sts.amazonaws.com",
                         f"{GITHUB_OIDC}:sub": (
-                            f"repo:{names.GITHUB_REPO}:environment:{names.GITHUB_ENVIRONMENT}"
+                            f"{names.GITHUB_SUBJECT}:environment:{names.GITHUB_ENVIRONMENT}"
                         ),
                     }
                 },
