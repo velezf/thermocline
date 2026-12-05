@@ -36,6 +36,14 @@ def test_runs_on_main_are_never_cancelled_by_a_newer_push(ci):
     assert ci["concurrency"]["cancel-in-progress"] == "${{ github.ref != 'refs/heads/main' }}"
 
 
+def test_a_run_on_main_never_waits_behind_another(ci):
+    """Each run on main is its own concurrency group. With one group for the whole branch, a
+    run whose deploy was waiting for approval held back the checks of the next push
+    (2026-12-05). Other branches keep one group each: a newer push replaces the older run."""
+    group = ci["concurrency"]["group"]
+    assert group == "ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}"
+
+
 def test_the_image_job_pushes_only_on_main_and_only_after_the_smoke_test(ci):
     job = ci["jobs"]["image"]
     assert job["permissions"] == {"contents": "read", "packages": "write"}

@@ -246,3 +246,23 @@ def test_the_deploy_document_pulls_the_image_by_digest_and_runs_its_installer(sr
     assert f"{IMAGE}@{{{{ digest }}}}" in script
     assert "docker pull" in script
     assert "install.sh" in script
+
+
+def test_security_group_descriptions_use_only_characters_ec2_accepts(srv):
+    """EC2 refuses a group or rule description with, say, an apostrophe; only the deploy shows
+    it (the first one stopped here, 2026-12-05). The set is from EC2's own error message."""
+    allowed = re.compile(r"[a-zA-Z0-9. _\-:/()#,@\[\]+=&;{}!$*]{1,255}")
+    for logical_id, group in resources(srv, "AWS::EC2::SecurityGroup").items():
+        props = group["Properties"]
+        described = [props["GroupDescription"]]
+        for rule in props.get("SecurityGroupIngress", []) + props.get("SecurityGroupEgress", []):
+            described.append(rule["Description"])
+        for text in described:
+            assert allowed.fullmatch(text), f"{logical_id}: {text!r}"
+
+
+def test_containers_cannot_reach_the_instance_role_s_credentials(srv):
+    """A metadata answer may travel one hop: to the host's own processes (the SSM agent,
+    deploy/backup.sh, deploy/load-secrets.sh), not on into a container. Amazon Linux 2023's
+    default is 2, which the first deploy showed (2026-12-05)."""
+    assert metadata_options(srv)["HttpPutResponseHopLimit"] == 1
