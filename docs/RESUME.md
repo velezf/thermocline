@@ -2,7 +2,7 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-12-01)
+## Status (2026-12-05)
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
@@ -196,7 +196,7 @@ worker comes before the deploy (ADR 0054 required it before go-live).
 | 9 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
 | 10 | `feat/pwa` | Web app manifest, so it installs on a phone |
 
-Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
+Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-05:
 
 - **Done.**
   - The five policies from `infra/iam/`.
@@ -206,14 +206,57 @@ Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
   - The CLI profile `thermocline`, tested: it reaches `assumed-role/thermocline-operator`
     with MFA.
   - `thermocline.blue`, registered in Route 53 with its hosted zone (Frank, 2026-12-04).
-- **Checked.** The account had no S3 buckets in any region (2026-12-03), so the account-wide
-  Block Public Access breaks nothing. Frank turns it on in the console.
+  - Account-wide S3 Block Public Access is on (Frank, 2026-12-05).
+  - The budget alert email is in `.env` as `THERMOCLINE_ALERT_EMAIL`; the cost-center code
+    is `thermocline` (Frank, 2026-12-04/05).
+  - **CDK bootstrap done, 2026-12-05:** `CDKToolkit-thermocline` is `CREATE_COMPLETE`,
+    template version 34, assets bucket with Block Public Access, `AWS_MANAGED_KEY`; the
+    operator role assumes `cdk-thermo-deploy-role`, `-lookup-role` and
+    `-file-publishing-role`. The first try stopped on an AccessDenied, fixed in
+    `infra/iam/bootstrap.json` (see `infra/iam/README.md` "Checks"); Frank pasted it.
+  - There is no GitHub OIDC identity provider in the account yet (Frank, 2026-12-05), so
+    `thermocline-governance` creates it.
 - **Open.**
-  - The budget alert email (`THERMOCLINE_ALERT_EMAIL` in `.env`). The cost-center code is
-    `thermocline` (Frank, 2026-12-04).
-  - The CDK bootstrap: `thermocline-bootstrap` stays attached to the role until it runs,
-    then is detached.
+  - **Frank: detach `thermocline-bootstrap` from the role `thermocline-operator`** (IAM →
+    Roles → `thermocline-operator` → Permissions → Remove). It is only needed to bootstrap.
   - A real Garmin dive file for stream 7.
+
+How Claude reaches AWS: the profile `thermocline` assumes the operator role with MFA, which
+Claude can't type. Frank runs `aws sts get-caller-identity --profile thermocline` in his own
+Terminal (a 1-hour session, cached by the AWS CLI); Claude then runs commands with
+`eval "$(aws configure export-credentials --profile thermocline --format env)"`, never
+printing the credentials or the account number. CDK CLI `npx -y aws-cdk@2.1149.0`
+(latest on 2026-12-05; aws-cdk-lib 2.278.0).
+
+Notes for `feat/infra` (found while planning, 2026-12-04/05; nothing built yet):
+
+- `thermocline-cfn-exec` allows no Lambda, so no CDK construct that makes a custom
+  resource: `Vpc(restrict_default_security_group=False)`, no `auto_delete_objects`, the
+  GitHub provider as `iam.CfnOIDCProvider` (the L2 `OpenIdConnectProvider` uses a Lambda),
+  no `delete_existing` on records.
+- Pin the AMI ID in `cdk.json` rather than reading the latest AL2023 parameter at deploy
+  time: a new AMI would replace the instance and its disk with the database. Put
+  `RemovalPolicy.RETAIN` on the instance as well.
+- Don't use `HostedZone.from_lookup`: `cdk.context.json` would hold the account number in
+  the public repo. Use the zone ID from the environment (or gitignore the context file).
+- Amazon Linux 2023 has no docker compose plugin: run the app and Caddy as systemd units
+  with `docker run`. The app reads `/thermocline/*` parameters into an env file under
+  `/run` at start.
+- Deploy scripts live in the image, so they version with it; the SSM document pulls the
+  image by digest and runs them.
+- Rolling back after a migration needs the pre-deploy copy of the database (an older image
+  refuses a newer `user_version`).
+- The operator role has no S3 access and no `ssm:SendCommand`. Moving Frank's database to
+  the server needs a reviewed `operator.json` change (put into `thermocline-*/restore/*`)
+  and a restore command on the instance, which disaster recovery uses too.
+- Frank's passkey is tied to `localhost`. On `thermocline.blue` he signs in through a
+  recovery link: `flask users recover 1`, run on the server.
+- The GHCR package must be made public once, after the first push.
+- CloudFormation needs `cloudformation:TagResource` to tag a stack on create; the
+  bootstrap ran without stack tags for that reason (its resources cost close to nothing).
+- Linux checks on the Mac: `docker build --target libdc -t thermocline-libdc:test .`, plus
+  uv from `ghcr.io/astral-sh/uv:0.13.12`, then run pytest on a copy of the tree. That is
+  how ADR 0059 was checked on arm64.
 
 ## Follow-ups (not started)
 
