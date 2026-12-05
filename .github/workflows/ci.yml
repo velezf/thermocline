@@ -1,5 +1,7 @@
 # The checks every push and pull request must pass (ADR 0054), and the same ones to run
-# locally before a merge. Actions are pinned to full commit SHAs, their tags in comments.
+# locally before a merge. On a push to main, the image the checks built is pushed to GHCR and
+# deployed by digest once Frank approves the production environment. Actions are pinned to
+# full commit SHAs, their tags in comments; tests/test_workflow.py checks the gates.
 name: CI
 
 on:
@@ -12,7 +14,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never on main: a newer push must not stop a deploy half way.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   python:
@@ -73,12 +76,39 @@ jobs:
       - run: node --test tests/js/logbook/*.test.js
       - run: node --test tests/js/auth/*.test.mjs
 
-  # ARM, like the instance. Built and checked here; pushing it to a registry comes with the
-  # deploy workflow (feat/infra).
+  # The CDK app's tests (infra/): they synthesize both stacks and check them against what the
+  # IAM policies allow. aws-cdk-lib runs on Node, which the runner has.
+  infra:
+    name: CDK app (infra/)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  # ARM, like the instance. Built and checked here; on main, this same image is pushed to GHCR
+  # (a public package: this public repo's code, no secrets) and its digest handed to deploy.
   image:
     name: container image (arm64)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,3 +123,59 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - run: scripts/smoke-image.sh thermocline:ci
+
+      # The image just smoke-tested, not a rebuild: a rebuild could differ, and the digest names
+      # exactly what was checked.
+      - name: Push to GHCR
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          IMAGE: ghcr.io/velezf/thermocline # infra/thermocline_infra/names.py IMAGE
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag thermocline:ci "$IMAGE:$GITHUB_SHA"
+          docker push ghcr.io/velezf/thermocline:"$GITHUB_SHA"
+          digest="$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{ .Manifest.Digest }}')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest for $IMAGE:$GITHUB_SHA: $digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "pushed $IMAGE@$digest"
+
+  # Waits for Frank: the production environment requires his approval in GitHub
+  # (docs/aws-setup.md). Then the deploy role runs the deploy document on the instance
+  # (scripts/deploy.sh), which backs up, switches, health-checks and rolls back on its own.
+  deploy:
+    name: deploy to thermocline.blue
+    needs: [python, js, infra, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: https://thermocline.blue
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Deploy the image by digest
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: scripts/deploy.sh "$DIGEST"
+      - name: thermocline.blue answers over HTTPS
+        run: |
+          for _ in $(seq 1 24); do
+            curl -fsS --max-time 5 https://thermocline.blue/healthz && exit 0
+            sleep 5
+          done
+          echo "https://thermocline.blue/healthz did not answer within 2 minutes"
+          exit 1

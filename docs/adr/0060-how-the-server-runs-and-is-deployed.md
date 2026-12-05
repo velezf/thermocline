@@ -1,0 +1,148 @@
+# 0060: How the server runs and is deployed: systemd around two containers, scripts from the image
+
+Status: proposed, 2026-12-05
+
+## Context
+
+ADR 0054 chose one EC2 instance built with CDK, the app and Caddy as containers, secrets in
+Parameter Store, nightly backups to S3, and deploys by digest once Frank approves. It left the
+mechanics to the infra stream (`feat/infra`), with notes in `docs/RESUME.md`. They are decided
+here.
+
+## Decision
+
+- **Two stacks, as ADR 0054 says,** in `infra/` (`infra/thermocline_infra/`, names in
+  `names.py`):
+  - `thermocline-governance`: the budget, the anomaly monitor and GitHub's deploy role;
+  - `thermocline-app`: the network, the instance, the backup bucket, the DNS records and the
+    deploy document.
+- **Nothing account-specific is written into the repo.**
+  - The stacks name only their region, `us-east-1`. The account is whichever one deploys, so
+    its number never appears in a template.
+  - Nothing is looked up at synth time, so there is no `cdk.context.json`. The hosted zone ID
+    and the alert email come from `.env` (`infra/thermocline_infra/settings.py`).
+  - The AMI is pinned in `infra/cdk.json`: a new AMI would replace the instance, and its disk
+    holds the database. It is read once, as the CDK lookup role (the operator role can't read
+    AWS's public parameters).
+- **Tags go on resources, not on stacks.** Tagging a stack needs
+  `cloudformation:TagResource`, which the CDK deploy role doesn't have (bootstrap template 34).
+  Version reporting (`AWS::CDK::Metadata`) and the CDK CLI's telemetry are off.
+- **The instance.**
+  - **Protection.** It is retained if the stack is deleted or would replace it. Its 16 GiB gp3
+    root volume is encrypted and kept if the instance is terminated.
+  - **Metadata.** IMDSv2 only, with a hop limit of 1, so the containers can't reach the
+    instance role's credentials; only the host's own scripts use them.
+  - **CPU credits: standard.** A busy spell slows the instance down rather than billing extra.
+  - **Network.** A single public subnet, in the first zone `Fn::GetAZs` lists, which offers
+    `t4g` (us-east-1a, checked 2026-12-05).
+- **First boot does little.** The user data (`infra/server/first-boot.sh`):
+  - installs Docker, logging to the journal;
+  - adds a 1 GiB swap file;
+  - makes the database folder, owned by the image's user (uid 10001);
+  - writes `/etc/thermocline/infra.env` (the bucket name, region and secrets path).
+- **Everything else ships in the image** (`deploy/`, allowed by `.dockerignore`), so it
+  versions with the app. The deploy document (`thermocline-deploy`):
+  1. takes only a digest (`^sha256:[0-9a-f]{64}$`);
+  2. pulls `ghcr.io/velezf/thermocline@<digest>`;
+  3. unpacks the image's `/app/deploy` to a release folder;
+  4. runs `install.sh` from it, as root.
+- **`deploy/install.sh`:**
+  1. installs the systemd units, the Caddyfile and the scripts;
+  2. backs up the database, using the image being replaced, since the new one may expect a
+     newer schema. A failed backup stops the deploy before anything switches;
+  3. points `thermocline.service` at the new digest and restarts it. Caddy restarts only if
+     its files changed;
+  4. waits up to 2 minutes for `/healthz` on `127.0.0.1`;
+  5. if health fails, goes back to the previous digest. If the new image changed
+     `PRAGMA user_version`, it also restores the pre-deploy copy, since an older image refuses
+     a newer database. It exits 1 either way, so the deploy shows as failed.
+- **systemd runs `docker run`.** Amazon Linux 2023 has no compose plugin.
+  - The app publishes its port on `127.0.0.1` only. Caddy reaches it over a Docker network,
+    named `thermocline`.
+  - Caddy (`caddy:2.11.9-alpine`, pinned by digest) serves `thermocline.blue`, redirects
+    `www`, and sets HSTS.
+  - The app gets `THERMOCLINE_ORIGIN=https://thermocline.blue` and
+    `THERMOCLINE_TRUST_PROXY=1`.
+- **Secrets** are SecureStrings under `/thermocline/app/`, one per variable named as in
+  `.env`. `deploy/load-secrets.sh` writes them, before each start, to `/run/thermocline/env`
+  (root only, mode 600, never logged). The Flask secret key ADR 0054 listed isn't needed:
+  sessions are server-side (ADR 0056).
+- **Backups.** `deploy/backup.sh` makes the copy with the app's own `make_backup` (online
+  backup, integrity check, row counts) in a throwaway container with no network. It
+  compresses the copy and uploads it to
+  `backups/<nightly|pre-deploy|manual>/<year>/<month>/` in the bucket.
+  - The bucket is versioned and private, refuses plain HTTP, and keeps 35 days.
+  - Locally, the newest three copies of each label stay in `/var/lib/thermocline/offsite`.
+  - Nightly runs at 07:15 UTC from a systemd timer, and catch up after a missed night.
+- **CI deploys the image it tested** (`.github/workflows/ci.yml`).
+  - **On a push to `main`,** after the smoke test, the `image` job pushes the very image it
+    built to GHCR and passes on its digest. A rebuild could differ.
+  - **The `deploy` job:**
+    - waits for every check (`python`, `js`, `infra`, `image`) and then for the `production`
+      environment's required reviewer, Frank;
+    - becomes the deploy role through OIDC;
+    - runs `scripts/deploy.sh <digest>`, which finds the stack's one running instance, sends
+      the document and follows it;
+    - finally checks `https://thermocline.blue/healthz`.
+  - **Runs on `main` are never cancelled** by a newer push.
+- **Alerts.** The budget emails at 50, 80 and 100% of actual spend and 100% of forecast. The
+  anomaly monitor emails daily once an anomaly's total impact reaches $5. Email can't be
+  sent immediately without SNS, which cfn-exec doesn't allow.
+
+## Alternatives
+
+- **docker compose:** not packaged for Amazon Linux 2023. Installing the plugin by hand
+  means one more thing to update outside the image.
+- **Scripts in the user data, or in an SSM document of their own:** they would change apart
+  from the image they install, and changing user data stops and starts the instance.
+- **Rebuilding the image in the deploy job:** the digest deployed would not be the one
+  smoke-tested.
+- **The host's `sqlite3` for backups:** opening the database as root could leave journal
+  files the app's user can't write. `make_backup` is already tested (ADR 0022).
+- **The CDK L2 `OpenIdConnectProvider`, `HostedZone.from_lookup` and the latest-AMI lookup:**
+  respectively, a Lambda (refused by cfn-exec), the account number in `cdk.context.json`, and
+  a replaced instance on a new AMI.
+
+## Evidence
+
+- `infra/tests/` (57 tests) synthesize both stacks with cdk.json's context. Among other
+  things they check:
+  - only resource types `cfn-exec.json` allows; no Lambda;
+  - the boundary on every role, and no managed policies;
+  - the cost tags on every taggable resource, and none on the stacks;
+  - no 12-digit number in any template;
+  - no lookups.
+- `tests/test_deploy.py` runs `install.sh`, `backup.sh`, `load-secrets.sh` and
+  `scripts/deploy.sh` against a throwaway host root with stand-ins for docker, systemctl,
+  curl and aws.
+  - Mutations it caught (2026-12-05): no pre-deploy backup; no database restore on rollback;
+    any digest accepted; a failed deploy reported as success; no rollback.
+  - It also found that the first deploy would have stopped silently: under `pipefail`, a
+    missing Caddyfile ended the script.
+- Against the real image (built on the Mac, arm64): `backup.sh` made, compressed and handed
+  over a verified copy. The rollback's schema reader opened both databases read-only, after
+  a relative path that opened nothing was fixed. `scripts/smoke-image.sh` unpacks
+  `/app/deploy` as the document does.
+- AWS, read 2026-12-05 through the lookup role:
+  - AMI `ami-0b8bfede19f8da7aa`: `al2023-ami-2023.12.20261204.0-kernel-6.18-arm64`, owner
+    `amazon`, root `/dev/xvda`;
+  - `t4g.micro` is offered in us-east-1a, b, c, d and f, not e;
+  - the account has no GitHub OIDC provider yet;
+  - `thermocline.blue`'s zone holds only NS and SOA.
+
+## Consequences
+
+- **The first deploy finds out what the IAM policies miss.** `cfn-exec.json` was written
+  before the stacks existed (ADR 0054). Each AccessDenied gets a reviewed change in
+  `infra/iam/`.
+- **GitHub needs setting up before the deploy job reaches `main`.** Without it, GitHub would
+  create `production` unprotected on the first run (`docs/aws-setup.md`):
+  - the `production` environment, with Frank as required reviewer, deploying from `main`
+    only;
+  - its secret `AWS_DEPLOY_ROLE_ARN`, from the governance stack's output.
+- **The GHCR package starts private.** Frank makes it public after the first push, while the
+  deploy waits for his approval; otherwise the instance can't pull it.
+- **The server starts with an empty database.** Moving Frank's log there needs a restore
+  path: a reviewed `operator.json` change, which disaster recovery uses too.
+- **A new AMI or Caddy release is a reviewed one-line change.** The AMI change replaces the
+  instance: back up and restore around it.

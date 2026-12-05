@@ -9,6 +9,8 @@
 !LICENSE
 !gunicorn.conf.py
 !scripts/build-libdc.sh
+# The server's side of a deploy: the deploy document unpacks /app/deploy (ADR 0054).
+!deploy
 
 # Caches inside the allowed folders.
 **/__pycache__

@@ -1,0 +1,13 @@
+# TLS for thermocline (ADR 0054). Caddy gets and renews the certificates itself (HTTP-01 on
+# port 80, TLS-ALPN on 443), redirects HTTP to HTTPS, and sets X-Forwarded-For, which the app
+# trusts one hop of (THERMOCLINE_TRUST_PROXY=1 in systemd/thermocline.service).
+# 8787 is DEFAULT_PORT (src/thermocline/__init__.py).
+thermocline.blue {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy thermocline:8787
+}
+
+www.thermocline.blue {
+	redir https://thermocline.blue{uri} permanent
+}

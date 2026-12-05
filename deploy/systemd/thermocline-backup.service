@@ -1,0 +1,9 @@
+# The nightly copy of the database to S3 (ADR 0054); thermocline-backup.timer starts it.
+[Unit]
+Description=thermocline backup to S3
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/thermocline/backup.sh nightly
