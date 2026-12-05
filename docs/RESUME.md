@@ -369,7 +369,8 @@ ADR 0060. Still open:
        immutable subject for this repo (ADR 0060); the first approved deploy job was refused
        at AWS sign-in until it did.
      - **The app is deployed and `https://thermocline.blue` answers** (the job for
-       `aae52cf`, approved by Frank; ADR 0060's Evidence). Its database is empty.
+       `aae52cf`, approved by Frank; ADR 0060's Evidence). Its database is empty. A second
+       deploy of the same image backed it up to the bucket first.
      - `fix/infra-first-deploy`, `fix/github-oidc-subject` and `feat/restore` are merged;
        `cdk diff` from `main` showed no differences after the first two (the third changes
        no stack). The policy simulation was run again for the changed `operator.json`.

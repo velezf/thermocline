@@ -193,9 +193,12 @@ here.
     Let's Encrypt certificate; `http://` redirects to `https://` and `www` to the apex; the
     front page sends a signed-out visitor to `/signin`.
   - Frank had also re-run the failed job of an older commit. It queued behind the one
-    waiting for approval and, as the newer request in `deploy-production`, GitHub cancelled
-    the queued deploy of a later push in its favour. Approve the waiting job; a re-run only
-    queues.
+    waiting for approval, and GitHub cancelled the queued deploy of a later push in its
+    favour: a concurrency group keeps one waiting request, the newest.
+  - That re-run was approved next and carried the same digest: the two commits build the
+    same image. `install.sh` backed up first, the copy reached the bucket under
+    `backups/pre-deploy/`, and it restarted the installed image. That was the first real
+    run of `backup.sh` on the instance and of a deploy over a running app.
 - AWS, read 2026-12-05 through the lookup role:
   - AMI `ami-0b8bfede19f8da7aa`: `al2023-ami-2023.12.20261204.0-kernel-6.18-arm64`, owner
     `amazon`, root `/dev/xvda`;
