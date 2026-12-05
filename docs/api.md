@@ -62,7 +62,14 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 |---|---|
 | `flask import-shearwater PATH [--user ID]` | Imports a Shearwater Cloud database export into one account's log. Prints `added N, already had M`. Re-running on the same or a newer export never duplicates and never overwrites user-edited logbook fields; the same export imported by another account becomes that account's own dives. |
 | `GET /import` | Upload page (template `importers/import.html`). |
-| `POST /import` (multipart field `file`) | Same import as the CLI, into the signed-in account's log. Redirects to `/inbox` when any new dive lacks a site, else to `/`. |
+| `POST /import` (multipart field `file`) | Same import as the CLI, into the signed-in account's log. Redirects to `/inbox` when any new dive lacks a site, else to `/`. The import page with a message, and nothing imported: `400` not an export; `413` over `MAX_CONTENT_LENGTH`; `422` the file could not be read (the worker crashed, timed out, or answered too much or nonsense); `503` libdivecomputer missing, or a Linux server that can't lock the worker down. |
+
+The file is read by a separate, locked-down worker process, `thermocline.importers.worker`
+(ADR 0059; what it is given and may do: `importers/sandbox.py`). The CLI reports the same
+failures as the page. Config keys, defaults in `sandbox.DEFAULTS` and `importers/cli.py`:
+`IMPORT_TIMEOUT_S` (wall clock), `IMPORT_CPU_S`, `IMPORT_MEMORY_MB` (Linux),
+`IMPORT_OUTPUT_MB` (the most of the worker's answer read), `MAX_CONTENT_LENGTH` (128 MB
+unless set). `IMPORT_WORKER_COMMAND` replaces the worker program, for tests only.
 
 ## Backups — owner `thermocline.backup`
 

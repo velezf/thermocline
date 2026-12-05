@@ -24,15 +24,20 @@ verified copy of your own data to keep somewhere else.
 Accounts (stream 3, merged 2026-12-04, ADR 0055): every personal row has an owner (the log
 from before is account 1, an admin), every route needs a signed-in account and shows only its
 own rows (`tests/test_isolation.py` calls every route as another account), and sites are a
-shared catalog with private ones and per-person wishlist and notes. Until passkeys, the Mac
-signs in as `THERMOCLINE_LOCAL_ACCOUNT` (ADR 0058, in `.env`) until a passkey is added.
+shared catalog with private ones and per-person wishlist and notes. Account 1 is "Frank"; on
+2026-12-04 he added a passkey ("MacbookNeo") and `THERMOCLINE_LOCAL_ACCOUNT` (ADR 0058) was
+taken out of `.env`, so the Mac signs in with Touch ID at `http://localhost:8787/` (tests
+still use the local account).
 Passkeys (stream 4, ADR 0056): sign-in with no username, invitations and recovery links
 (`flask users invite|recover`), server-side sessions, the cross-site check and per-address limits,
 the audit log; pages `/signin`, `/invite`, `/recover`, `/account` (server side merged 2026-12-04,
 the pages with stream 4's second branch). The database is versioned
-(`PRAGMA user_version`, `src/thermocline/migrations/`); Frank's was migrated 0 → 3 on
-2026-12-04 after a backup.
-ADRs 0001–0057 are accepted; 0025 in part; 0058 proposed (index: `docs/adr/README.md`).
+(`PRAGMA user_version`, `src/thermocline/migrations/`); Frank's was migrated 0 → 3, then
+3 → 4 (passkeys), on 2026-12-04, each after a backup.
+Imports read the uploaded file in a separate, locked-down worker process (stream 5,
+`feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
+Linux the worker can't open files, use the network or run programs once it holds its input.
+ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058 proposed (index: `docs/adr/README.md`).
 ADRs 0054–0058 plan hosting for invited friends; see "Hosting plan".
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
@@ -172,7 +177,11 @@ The app is going online for invited friends:
 - **Sign-in:** passkeys, by invitation only, working on PCs and phones (ADR 0056).
 - **Social:** buddies, and dives done together (ADR 0057).
 
-Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, streams 2–4 on 2026-12-04; the rest have not started.
+Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, streams 2–4 on
+2026-12-04, stream 5 on 2026-12-05; the rest have not started. The order changed on
+2026-12-04 (Frank): there is no Garmin file yet, so the infrastructure and the first deploy
+come next and the Garmin import becomes the first change deployed to production; the import
+worker comes before the deploy (ADR 0054 required it before go-live).
 
 | # | Stream | What it delivers |
 |---|---|---|
@@ -180,11 +189,12 @@ Streams run in this order, each on its own branch. Stream 1 merged 2026-12-03, s
 | 2 | `feat/ci` | GitHub Actions (pytest with libdivecomputer built, ruff, both JS suites); Dockerfile with gunicorn (merged 2026-12-04; the image is built and checked, not yet pushed anywhere) |
 | 3 | `feat/accounts` | Versioned migrations; `user` table, owners on personal rows, shared sites with `site_note`; two-account isolation tests; private by default (ADR 0055) (merged 2026-12-04; sign-in until passkeys is ADR 0058's local account) |
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) (merged 2026-12-04 in two branches, `feat/passkeys` and `feat/passkey-pages`) |
-| 5 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), parsed in a separate process |
-| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054) |
-| 7 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
-| 8 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
-| 9 | `feat/pwa` | Web app manifest, so it installs on a phone |
+| 5 | `feat/import-sandbox` | Uploads read in a separate, locked-down worker process: no secrets, no database, seccomp on Linux, limits, a checked answer; upload size limit (ADR 0059) (merged 2026-12-05) |
+| 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054); the first deploy |
+| 7 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), read through the import worker (ADR 0059); the first change deployed to production |
+| 8 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
+| 9 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
+| 10 | `feat/pwa` | Web app manifest, so it installs on a phone |
 
 Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
 
@@ -199,10 +209,11 @@ Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-04:
 - **Checked.** The account had no S3 buckets in any region (2026-12-03), so the account-wide
   Block Public Access breaks nothing. Frank turns it on in the console.
 - **Open.**
-  - The cost-center code and the budget alert email.
+  - The budget alert email (`THERMOCLINE_ALERT_EMAIL` in `.env`). The cost-center code is
+    `thermocline` (Frank, 2026-12-04).
   - The CDK bootstrap: `thermocline-bootstrap` stays attached to the role until it runs,
     then is detached.
-  - A real Garmin dive file for stream 5.
+  - A real Garmin dive file for stream 7.
 
 ## Follow-ups (not started)
 
