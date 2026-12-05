@@ -126,7 +126,10 @@ Tell Claude in the session (none of this goes in the repo):
 
 The infra stream then:
 
-1. runs the bootstrap (command in `infra/iam/README.md`);
+1. runs the bootstrap (command in `infra/iam/README.md`). If it stops on an AccessDenied,
+   the fix is a reviewed change to a file in `infra/iam/`, and you paste the new version:
+   IAM → **Policies** → the policy → **Edit** → **JSON** → paste → **Next** → **Save
+   changes**;
 2. asks you to **detach `thermocline-bootstrap`** from the role;
 3. deploys `thermocline-governance` first: the budget, the anomaly monitor and the GitHub
    OIDC role;

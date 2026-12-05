@@ -9,6 +9,7 @@
         "cloudformation:DescribeChangeSet",
         "cloudformation:ExecuteChangeSet",
         "cloudformation:DeleteChangeSet",
+        "cloudformation:DeleteStack",
         "cloudformation:DescribeStacks",
         "cloudformation:DescribeStackEvents",
         "cloudformation:GetTemplate"
@@ -85,7 +86,7 @@
       "Resource": "arn:aws:iam::*:role/cdk-thermo-*"
     },
     {
-      "Sid": "AttachOnlyTheExecutionPolicyAndLookupReadOnly",
+      "Sid": "AttachOnlyTheExecutionPolicyAndReadOnlyPolicies",
       "Effect": "Allow",
       "Action": "iam:AttachRolePolicy",
       "Resource": "arn:aws:iam::*:role/cdk-thermo-*",
@@ -93,7 +94,8 @@
         "ArnLike": {
           "iam:PolicyARN": [
             "arn:aws:iam::*:policy/thermocline-cfn-exec",
-            "arn:aws:iam::aws:policy/ReadOnlyAccess"
+            "arn:aws:iam::aws:policy/ReadOnlyAccess",
+            "arn:aws:iam::aws:policy/AWSCloudFormationReadOnlyAccess"
           ]
         }
       }
