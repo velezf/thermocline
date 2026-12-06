@@ -37,7 +37,7 @@ the pages with stream 4's second branch). The database is versioned
 Imports read the uploaded file in a separate, locked-down worker process (stream 5,
 `feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
 Linux the worker can't open files, use the network or run programs once it holds its input.
-ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058 and 0060 proposed (index:
+ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058, 0060 and 0061 proposed (index:
 `docs/adr/README.md`).
 **`feat/infra` (stream 6) merged into `main` on 2026-12-05:** the CDK app in `infra/` (two
 stacks), the server's side of a deploy in `deploy/` (shipped in the image), and CI's GHCR push
@@ -393,18 +393,22 @@ ADR 0060. Still open:
        - Merged from `fix/hardening`: the account number masked in CI, weekly host updates,
          an uptime check, dropped container privileges, four response headers, CAA/SPF/DMARC
          records (live since `cdk deploy thermocline-app` that evening), budget alerts at
-         85/100% and forecast.
-   - **Next:**
-     1. `fix/budget-name`: the budget's alerts could not be deployed, because CloudFormation
-        cannot replace a budget that keeps its name. The fix names it after its alerts.
-        Then `cdk deploy thermocline-governance`.
-     2. After the `fix/hardening` merge's deploy: the first real reboot of the instance, on
-        purpose, to see everything come back (about a minute away); `os-update.sh` run once
-        by hand; the uptime workflow run once by hand.
-     3. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
-        `CostCenter` activated once listed (`Project` is active); whether the account gets
-        an audit trail beyond 90 days.
-     4. Open: the CDK lookup role can read the backups (ADR 0061, Consequences).
+         85/100% and forecast (in the code; live after step 2 below).
+   - **Next** (left on the night of 2026-12-05; ADR 0061 "Not checked yet" has the detail):
+     1. **First, see that the server came back.** Its first update and reboot were the
+        timer's own, unwatched, on Sunday 2026-12-06 at about 08:30 UTC (3:30 AM US
+        Eastern). `/healthz` and the uptime workflow's runs need no AWS; the rest needs an
+        operator session. A session is usable until 15 minutes before it expires.
+     2. `cdk deploy thermocline-governance` from `main`: replaces the budget with the new
+        alerts (`fix/budget-name` is merged; Frank gave his word for `cdk deploy` on
+        2026-12-05). Check `cdk diff` first.
+     3. Waiting for Frank on GitHub: the newest deploy job on `main` (app code unchanged
+        since the hardening deploy); Dependabot's pull request #1 (`uv_build` to the 0.13
+        series, which CI and the Dockerfile already run; its checks passed), not merged
+        without his `APPROVED:`.
+     4. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
+        `CostCenter` (`Project` is active); whether the account gets an audit trail beyond
+        90 days.
      5. Later: let the uptime check see the age of the newest backup; a full
         Content-Security-Policy; the budget against January 2027's bill.
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's

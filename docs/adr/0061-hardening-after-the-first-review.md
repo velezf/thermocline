@@ -62,7 +62,7 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   `ReadOnlyAccess` reads any object: 16 bytes of a backup came back that way. The lookup
   role could not decrypt the app's secrets. The operator already has a root shell on the
   server, so this exposes nothing new; it is recorded because the simulation checks each
-  policy alone and cannot see it. Closing it is open (see Consequences).
+  policy alone and cannot see it. Frank's decision: left as it is (see Consequences).
 - **The domain.** Auto-renew is on, contact privacy is on, it expires on 2027-12-03. The
   transfer lock was off.
 - **Cost.**
@@ -73,10 +73,12 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   - The first billed hours match the estimate's rates: $0.0084 an hour for the instance and
     $0.005 an hour for its address.
   - The domain's registration was $27, once a year.
-- **Left to Frank, as account settings shared with his other projects:** the transfer lock,
-  whether the account keeps an audit trail beyond CloudTrail's 90 days, and what other
-  projects' users in the account may do. They were reported to him and are not thermocline
-  decisions.
+- **Left to Frank, as account settings shared with his other projects.** They were reported
+  to him and are not thermocline decisions:
+  - the transfer lock (recommended on; his to switch in the console);
+  - the two cost tags still to activate (the operator may only read billing data);
+  - whether the account keeps an audit trail beyond CloudTrail's 90 days (not decided);
+  - what other projects' users in the account may do (answered; not recorded here).
 
 ## Decision
 
@@ -181,9 +183,33 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
 - **The tag-filtered budget does not see everything.** The hosted zone ($0.50 a month), the
   domain's renewal and any tax carry no `Project` tag.
 - **The stack changes** reach AWS with `cdk deploy`, on Frank's word: the DNS records are
-  live; the budget's alerts wait for the name fix to be merged. The rest comes with the
-  merge's own deploy.
+  live. The budget's name fix is merged; `cdk deploy thermocline-governance` was not run
+  yet, so the live budget still has the alerts of ADR 0054. The rest came with the merge's
+  own deploy.
 - **Replacing the budget starts its history again.** It was two days old.
-- **The lookup role still reads the backups.** Two ways to close it: a bucket policy that
-  refuses that role, or an operator that may not become it (then `cdk diff` and the policy
-  simulation need another way to read). Not decided.
+- **The lookup role still reads the backups,** by Frank's decision on 2026-12-05: the
+  operator can read the database on the server anyway. If that changes, two ways to close
+  it: a bucket policy that refuses that role, or an operator that may not become it (then
+  `cdk diff` and the policy simulation need another way to read).
+
+## Not checked yet
+
+As of the night of 2026-12-05 (US Eastern). This ADR stays `proposed` until these are done
+and recorded here.
+
+- **The first reboot was not watched.** The deliberate one was not run: the operator
+  session ran out before the command reached the server. So the first update and reboot
+  are the timer's own, on Sunday 2026-12-06 at about 08:30 UTC, after the nightly backup at
+  about 07:15 UTC. What to read afterwards:
+  1. from outside: `/healthz`, and the uptime workflow's runs;
+  2. on the server: `journalctl -u thermocline-os-update.service`, the release in
+     `/etc/os-release`, that the app, Caddy and both timers are active, and the containers'
+     capabilities;
+  3. `os-update.sh` run once more by hand: nothing to update, no reboot.
+- **The uptime workflow has run only by hand.** No scheduled run had started in its first
+  hour on `main`; GitHub can take a while to begin a new schedule. Until one has, a stopped
+  site may still tell nobody.
+- **On the server, the deploy of the hardening merge was seen only from outside:** the
+  deploy job succeeded and the site sends the headers. That the update timer is installed
+  and the containers run without capabilities has not been read on the server itself.
+- **The budget's new alerts are not live** (above).
