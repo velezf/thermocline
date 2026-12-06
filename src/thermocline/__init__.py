@@ -21,6 +21,15 @@ DEFAULT_PORT = 8787
 
 # How long browsers may keep /favicon.ico before asking again (a week).
 FAVICON_MAX_AGE_S = 7 * 24 * 3600
+# What every response tells the browser (docs/api.md): take the declared content type as it
+# is, never show a page inside another site's frame, and send other sites only this site's
+# origin, never the path. HSTS is Caddy's (deploy/Caddyfile): it belongs to the TLS end.
+BROWSER_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
 
 FEATURES = (
     # First: its sign-in check runs before every other feature's request hooks (ADR 0055).
@@ -88,6 +97,14 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     # After the features: migrating an older database needs the backup feature first.
     db.upgrade(app)
+
+    @app.after_request
+    def browser_headers(response):
+        # On every answer (docs/api.md): pages, JSON, static files and errors alike. A route
+        # that sets one of these itself keeps its own value.
+        for name, value in BROWSER_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
 
     @app.errorhandler(404)
     @app.errorhandler(405)

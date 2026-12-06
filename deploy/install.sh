@@ -5,7 +5,8 @@
 #
 #   install.sh sha256:<64 hex digits>
 #
-# 1. Installs the files around the containers: systemd units, the Caddyfile, scripts.
+# 1. Installs the files around the containers: systemd units (the nightly backup's and the
+#    weekly host update's timers among them), the Caddyfile, scripts.
 # 2. Backs up the database (deploy/backup.sh); a failed backup stops the deploy here.
 # 3. Points thermocline.service at the new image and restarts it (Caddy only if its files
 #    changed).
@@ -61,7 +62,8 @@ user_version() { # <image> <path relative to /app/instance>
 install -d -m 755 "$etc" "$lib" "$units"
 # Not there before the first deploy; under pipefail a failing cat would end the script here.
 caddy_before="$({ cat "$etc/Caddyfile" "$units/caddy.service" 2>/dev/null || true; } | cksum)"
-install -m 755 "$here/backup.sh" "$here/load-secrets.sh" "$here/restore.sh" "$lib/"
+install -m 755 "$here/backup.sh" "$here/load-secrets.sh" "$here/restore.sh" "$here/os-update.sh" \
+  "$lib/"
 install -m 644 "$here/Caddyfile" "$etc/Caddyfile"
 install -m 644 "$here"/systemd/*.service "$here"/systemd/*.timer "$units/"
 caddy_after="$(cat "$etc/Caddyfile" "$units/caddy.service" | cksum)"
@@ -90,12 +92,15 @@ fi
 
 echo "IMAGE=$image" >"$etc/image.new"
 mv "$etc/image.new" "$etc/image"
-systemctl enable thermocline.service caddy.service thermocline-backup.timer
+timers="thermocline-backup.timer thermocline-os-update.timer"
+# shellcheck disable=SC2086  # two unit names
+systemctl enable thermocline.service caddy.service $timers
 systemctl restart thermocline.service
 if [ "$caddy_before" != "$caddy_after" ] || ! systemctl is-active --quiet caddy.service; then
   systemctl restart caddy.service
 fi
-systemctl start thermocline-backup.timer
+# shellcheck disable=SC2086
+systemctl start $timers
 
 # --- 4. Healthy, or back to the previous image ----------------------------------------------
 

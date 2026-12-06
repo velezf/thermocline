@@ -2,8 +2,8 @@
 document runs its installer on the instance as root.
 
 The scripts run here for real, against a throwaway host root (``THERMOCLINE_HOST_ROOT``) with
-stand-ins for ``docker``, ``systemctl``, ``curl``, ``journalctl``, ``aws``, ``chown`` and
-``sleep`` that log their arguments and answer as the test says. ``scripts/deploy.sh`` (GitHub's side) is
+stand-ins for ``docker``, ``systemctl``, ``curl``, ``journalctl``, ``aws``, ``chown``,
+``dnf``, ``rpm`` and ``sleep`` that log their arguments and answer as the test says. ``scripts/deploy.sh`` (GitHub's side) is
 tested the same way. The first real deploy checks them on the instance itself.
 """
 
@@ -77,6 +77,13 @@ echo '{"ok": true}'
     "journalctl": 'echo "journalctl $*" >>"$STUB_LOG"; echo "app log line"\n',
     "sleep": 'echo "sleep $*" >>"$STUB_LOG"\n',
     "chown": 'echo "chown $*" >>"$STUB_LOG"\n',
+    # The installed packages are the lines of $STUB_STATE/rpm-qa; an upgrade adds one.
+    "dnf": r"""
+echo "dnf $*" >>"$STUB_LOG"
+[ -z "${STUB_DNF_FAIL:-}" ] || { echo "Error: Failed to download metadata for repo" >&2; exit 1; }
+[ -z "${STUB_DNF_UPGRADES:-}" ] || echo "kernel-6.18.99" >>"$STUB_STATE/rpm-qa"
+""",
+    "rpm": 'cat "$STUB_STATE/rpm-qa" 2>/dev/null || echo "kernel-6.18.1"\n',
     "aws": r"""
 echo "aws $*" >>"$STUB_LOG"
 case "$1 $2" in
@@ -191,17 +198,20 @@ def test_first_deploy_installs_the_units_and_starts_the_image_with_no_backup(hos
         "caddy.service",
         "thermocline-backup.service",
         "thermocline-backup.timer",
+        "thermocline-os-update.service",
+        "thermocline-os-update.timer",
         "thermocline.service",
     ]
     assert (host.root / "etc/thermocline/Caddyfile").is_file()
     lib = host.root / "usr/local/lib/thermocline"
     assert os.access(lib / "backup.sh", os.X_OK) and os.access(lib / "load-secrets.sh", os.X_OK)
+    assert os.access(lib / "os-update.sh", os.X_OK)
     assert backups_made(host) == [], "no database yet, so nothing to back up"
     systemctl = host.calls("systemctl")
     assert "systemctl daemon-reload" in systemctl
-    assert (
-        "systemctl enable thermocline.service caddy.service thermocline-backup.timer" in systemctl
-    )
+    timers = "thermocline-backup.timer thermocline-os-update.timer"
+    assert f"systemctl enable thermocline.service caddy.service {timers}" in systemctl
+    assert f"systemctl start {timers}" in systemctl
     assert "systemctl restart thermocline.service" in systemctl
     assert "systemctl restart caddy.service" in systemctl, "Caddy wasn't running yet"
     assert any(f"127.0.0.1:{DEFAULT_PORT}/healthz" in c for c in host.calls("curl"))
@@ -532,6 +542,80 @@ def test_the_operator_may_upload_only_where_restore_reads():
     assert stmt["Resource"] == f"arn:aws:s3:::{NAMES['APP_STACK']}-*/restore/*"
     assert "Condition" not in stmt
     assert re.search(r"\^\(restore\|backups\)/", (DEPLOY / "restore.sh").read_text())
+
+
+# --- os-update.sh --------------------------------------------------------------------------
+
+UPGRADE = "dnf -y upgrade --releasever=latest"
+
+
+def os_update(host, **stub_env: str):
+    return host.run(DEPLOY / "os-update.sh", **stub_env)
+
+
+def test_os_update_asks_for_the_latest_release_and_leaves_a_current_host_running(host):
+    """Amazon Linux 2023 stays on the release it launched with until told otherwise."""
+    result = os_update(host)
+    assert result.returncode == 0, result.stderr
+    assert host.calls("dnf") == [UPGRADE]
+    assert host.calls("systemctl") == [], "nothing changed: no reboot"
+    assert "nothing to update" in result.stdout
+
+
+def test_os_update_reboots_when_packages_changed(host):
+    """A new kernel, glibc or Docker only takes effect once what uses it restarts."""
+    result = os_update(host, STUB_DNF_UPGRADES="1")
+    assert result.returncode == 0, result.stderr
+    calls = host.calls()
+    assert calls.index(UPGRADE) < calls.index("systemctl reboot")
+    assert "rebooting" in result.stdout
+
+
+def test_a_failed_update_does_not_reboot(host):
+    result = os_update(host, STUB_DNF_FAIL="1")
+    assert result.returncode != 0
+    assert "Failed to download metadata" in result.stderr
+    assert host.calls("systemctl") == []
+
+
+def test_the_weekly_update_runs_well_after_the_nightly_backup():
+    """So the newest copy in the bucket is from before the update."""
+    timer = (DEPLOY / "systemd/thermocline-os-update.timer").read_text()
+    update = re.search(r"^OnCalendar=\w{3} \*-\*-\* (\d\d):(\d\d):00 UTC$", timer, re.MULTILINE)
+    assert update, "one day a week, at a fixed time in UTC"
+    backup = re.search(
+        r"^OnCalendar=\*-\*-\* (\d\d):(\d\d):00 UTC$",
+        (DEPLOY / "systemd/thermocline-backup.timer").read_text(),
+        re.MULTILINE,
+    )
+
+    def minutes(found: re.Match) -> int:
+        return int(found[1]) * 60 + int(found[2])
+
+    # The backup may start up to 15 minutes late (RandomizedDelaySec).
+    assert minutes(update) - minutes(backup) >= 60
+    assert "Persistent=true" in timer
+    service = (DEPLOY / "systemd/thermocline-os-update.service").read_text()
+    assert "Type=oneshot" in service
+    assert "ExecStart=/usr/local/lib/thermocline/os-update.sh" in service
+
+
+# --- What the containers may do ------------------------------------------------------------
+
+
+def test_the_app_container_can_gain_no_privileges():
+    """It already runs as an unprivileged user; this empties what it could ever regain."""
+    unit = (DEPLOY / "systemd/thermocline.service").read_text()
+    assert "--cap-drop ALL" in unit
+    assert "--cap-add" not in unit
+    assert "--security-opt no-new-privileges" in unit
+
+
+def test_caddy_keeps_only_the_capability_to_bind_its_ports():
+    unit = (DEPLOY / "systemd/caddy.service").read_text()
+    assert "--cap-drop ALL" in unit
+    assert re.findall(r"--cap-add (\S+)", unit) == ["NET_BIND_SERVICE"]
+    assert "--security-opt no-new-privileges" in unit
 
 
 # --- load-secrets.sh -----------------------------------------------------------------------

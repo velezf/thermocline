@@ -117,6 +117,9 @@ own role and stop it building anything.
   - **2026-12-05, again: 514 checks, none wrong,** with the operator's upload under
     `restore/` and three refusals around it (the server's own backups, reading or deleting
     the upload, another project's bucket).
+  - **2026-12-05, a third time: 568 checks, none wrong,** with the CAA, SPF and DMARC
+    records the app stack gained (ADR 0061). No policy changed: `cfn-exec.json` already
+    allowed any record under the domain.
   - **Run it again after changing a policy here or the stacks** (`infra/tests/` fails until
     you do): `cd infra && uv run python -m thermocline_infra.iam_simulation run`, with
     credentials that may simulate (the CDK lookup role).

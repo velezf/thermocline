@@ -193,3 +193,41 @@ def test_the_home_screen_icon_is_180_pixels(client):
 def test_api_paths_still_404_as_json_beside_the_icon(client):
     resp = client.get("/api/favicon.ico")
     assert resp.status_code == 404 and resp.is_json
+
+
+# --- Headers on every response (docs/api.md) ------------------------------------------------
+
+BROWSER_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/signin", "/healthz", "/api/dives", "/api/no-such-route", "/no-such-page",
+     "/static/js/units.js", "/favicon.ico"],
+)  # fmt: skip
+def test_every_response_tells_the_browser_not_to_sniff_frame_or_leak_the_path(client, path):
+    response = client.get(path)
+    for name, value in BROWSER_HEADERS.items():
+        assert response.headers.get(name) == value, (path, response.status_code, name)
+
+
+def test_a_signed_out_answer_carries_the_headers_too(app):
+    app.config["LOCAL_ACCOUNT"] = None
+    response = app.test_client().get("/api/dives")
+    assert response.status_code == 401
+    assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_a_route_s_own_header_is_kept(app):
+    @app.get("/healthz/own-policy")
+    def own_policy():
+        return {"ok": True}, 200, {"Referrer-Policy": "no-referrer"}
+
+    response = app.test_client().get("/healthz/own-policy")
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"

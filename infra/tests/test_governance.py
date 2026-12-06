@@ -24,13 +24,16 @@ def test_a_15_dollar_monthly_budget_filtered_to_the_project_tag(gov):
     assert data["CostFilters"] == {"TagKeyValue": ["user:Project$thermocline"]}
 
 
-def test_budget_emails_at_50_80_and_100_percent_actual_and_100_forecast(gov):
+def test_budget_emails_only_when_a_month_runs_above_normal(gov):
+    """An ordinary month costs about three quarters of the budget (ADR 0061), so an alert at
+    50% would arrive every month and teach nothing. 85% of actual spend is the first sign of
+    something extra; 100% of actual and of forecast are the budget itself."""
     _, budget = only(gov, "AWS::Budgets::Budget")
     notes = budget["Properties"]["NotificationsWithSubscribers"]
     got = sorted(
         (n["Notification"]["NotificationType"], n["Notification"]["Threshold"]) for n in notes
     )
-    assert got == [("ACTUAL", 50), ("ACTUAL", 80), ("ACTUAL", 100), ("FORECASTED", 100)]
+    assert got == [("ACTUAL", 85), ("ACTUAL", 100), ("FORECASTED", 100)]
     for n in notes:
         assert n["Notification"]["ComparisonOperator"] == "GREATER_THAN"
         assert n["Notification"]["ThresholdType"] == "PERCENTAGE"

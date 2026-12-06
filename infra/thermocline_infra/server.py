@@ -180,6 +180,27 @@ class AppStack(cdk.Stack):
                 target=route53.RecordTarget.from_ip_addresses(address.ref),
                 ttl=cdk.Duration.minutes(5),
             )
+        # Only Let's Encrypt, where Caddy gets its certificates, may issue for the domain and
+        # the names under it (ADR 0061).
+        route53.CaaRecord(
+            self,
+            "Caa",
+            zone=zone,
+            values=[
+                route53.CaaRecordValue(flag=0, tag=route53.CaaTag.ISSUE, value="letsencrypt.org")
+            ],
+            ttl=cdk.Duration.hours(1),
+        )
+        # The domain sends no mail: SPF lists no senders, DMARC asks receivers to reject.
+        route53.TxtRecord(self, "Spf", zone=zone, values=["v=spf1 -all"], ttl=cdk.Duration.hours(1))
+        route53.TxtRecord(
+            self,
+            "Dmarc",
+            zone=zone,
+            record_name="_dmarc",
+            values=["v=DMARC1; p=reject; adkim=s; aspf=s"],
+            ttl=cdk.Duration.hours(1),
+        )
 
         ssm.CfnDocument(
             self,

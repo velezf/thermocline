@@ -152,6 +152,17 @@ up first. In the repository: **Settings → Environments → New environment** �
    `thermocline-governance` stack's output `DeployRoleArn` (Claude reads it for you; it holds
    the account number, so it stays out of the repo).
 
+**Repository settings** (set 2026-12-05, ADR 0061; set them again if the repository is ever
+recreated):
+
+- **Settings → Advanced Security:** secret scanning and push protection on; Dependabot alerts
+  and security updates on.
+- **Settings → Rules → Rulesets:** one ruleset on the default branch with "Restrict
+  deletions" and "Block force pushes", no bypass.
+- **Re-running a job with debug logging** prints more than a normal run. The AWS sign-in
+  step masks the account number; still, read a debug log before leaving it public, and
+  delete it if in doubt (the run's menu → Delete all logs).
+
 ## 9. After the first deploy
 
 - **The image package.** The first push to `main` creates the package

@@ -198,18 +198,49 @@ def test_the_instance_reads_thermocline_secrets_and_writes_only_its_backup_bucke
 # --- DNS -----------------------------------------------------------------------------------
 
 
+def records(srv, kind: str) -> dict[str, dict]:
+    """The stack's DNS records of one type, by name."""
+    return {
+        r["Properties"]["Name"]: r["Properties"]
+        for r in resources(srv, "AWS::Route53::RecordSet").values()
+        if r["Properties"]["Type"] == kind
+    }
+
+
 def test_thermocline_blue_and_www_point_at_the_elastic_ip_in_the_given_zone(srv):
     eip_id, _ = only(srv, "AWS::EC2::EIP")
-    records = resources(srv, "AWS::Route53::RecordSet").values()
-    assert sorted(r["Properties"]["Name"] for r in records) == [
-        "thermocline.blue.",
-        "www.thermocline.blue.",
-    ]
-    for r in records:
-        props = r["Properties"]
-        assert props["Type"] == "A"
+    addresses = records(srv, "A")
+    assert sorted(addresses) == ["thermocline.blue.", "www.thermocline.blue."]
+    for props in addresses.values():
         assert props["HostedZoneId"] == ZONE_ID
         assert props["ResourceRecords"] == [{"Ref": eip_id}]
+
+
+def test_only_let_s_encrypt_may_issue_certificates_for_the_domain(srv):
+    """Caddy gets its certificates there (deploy/Caddyfile). A CAA record at the apex also
+    covers www and every other name under it."""
+    caa = records(srv, "CAA")
+    assert list(caa) == ["thermocline.blue."]
+    assert caa["thermocline.blue."]["ResourceRecords"] == ['0 issue "letsencrypt.org"']
+    assert caa["thermocline.blue."]["HostedZoneId"] == ZONE_ID
+
+
+def test_the_domain_says_it_sends_no_mail(srv):
+    """Nothing here sends mail, so a message claiming to be from the domain is forged: SPF
+    lists no senders and DMARC asks receivers to reject."""
+    txt = records(srv, "TXT")
+    assert sorted(txt) == ["_dmarc.thermocline.blue.", "thermocline.blue."]
+    assert txt["thermocline.blue."]["ResourceRecords"] == ['"v=spf1 -all"']
+    (dmarc,) = txt["_dmarc.thermocline.blue."]["ResourceRecords"]
+    assert dmarc.startswith('"v=DMARC1; p=reject')
+    assert all(props["HostedZoneId"] == ZONE_ID for props in txt.values())
+
+
+def test_every_record_is_under_the_domain_cfn_exec_allows(srv):
+    """cfn-exec lets CloudFormation change only thermocline.blue and names under it."""
+    for r in resources(srv, "AWS::Route53::RecordSet").values():
+        name = r["Properties"]["Name"]
+        assert name == "thermocline.blue." or name.endswith(".thermocline.blue."), name
 
 
 # --- The deploy document -------------------------------------------------------------------
