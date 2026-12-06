@@ -77,7 +77,10 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   to him and are not thermocline decisions:
   - the transfer lock (recommended on; his to switch in the console);
   - the two cost tags still to activate (the operator may only read billing data);
-  - whether the account keeps an audit trail beyond CloudTrail's 90 days (not decided);
+  - an audit trail beyond CloudTrail's 90 days: on 2026-12-06 Frank decided to have one,
+    management events only. He creates it in the console: no thermocline policy has a
+    CloudTrail action, and cfn-exec reaches only buckets named `thermocline-*`, so the
+    roles the trail records can neither stop it nor remove its files;
   - what other projects' users in the account may do (answered; not recorded here).
 
 ## Decision
@@ -91,10 +94,11 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
      whole release, since releases are tested as sets;
   2. reboots if any package changed. That is what makes a new kernel, C library or Docker
      take effect. systemd brings Docker, the app, Caddy and the timers back.
-- **The site is checked from outside.** `.github/workflows/uptime.yml` asks `/healthz` twice
-  an hour and fails when it gets no answer within two minutes, or when the certificate has
-  under two weeks left. GitHub mails the owner of a scheduled workflow that fails. It has no
-  token permissions, no secrets and uses no actions.
+- **The site is checked from outside.** `.github/workflows/uptime.yml` is scheduled to ask
+  `/healthz` twice an hour and fails when it gets no answer within two minutes, or when the
+  certificate has under two weeks left. GitHub mails the owner of a scheduled workflow that
+  fails. It has no token permissions, no secrets and uses no actions. How often GitHub
+  really starts it is under "Still open".
 - **Dependabot** alerts and security updates are on; `.github/dependabot.yml` asks monthly
   for the pinned actions, the Dockerfile's images and the app's locked packages. The CDK
   project gets security fixes only: its library version is the one the IAM simulation
@@ -130,8 +134,9 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   restarted too; one reboot covers everything and is a minute once a week at most.
 - **A Route 53 health check with an alarm** instead of the scheduled workflow: about $0.50 a
   month plus SNS and CloudWatch resources cfn-exec would have to allow. The workflow costs
-  nothing and needs no AWS change. Its limit: GitHub pauses scheduled workflows in a
-  repository with no activity for 60 days, and says so by mail.
+  nothing and needs no AWS change. Its limits: GitHub starts scheduled runs late, or drops
+  them, when it is busy ("Still open"), and pauses them in a repository with no activity
+  for 60 days, saying so by mail.
 - **A full Content-Security-Policy:** worth having, but it needs an inventory of every script,
   style and tile host first. `frame-ancestors` alone restricts nothing else.
 - **A version number in the budget's name, raised by hand:** works until someone changes an
@@ -167,10 +172,38 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   answer 404; Dependabot alerts are enabled; the rules in force on `main` are `deletion` and
   `non_fast_forward`.
 
+Read on 2026-12-06, with an operator session (times in UTC; US Eastern is five hours
+earlier):
+
+- **The budget.** `cdk diff` from `8bf22ed` showed one change, the budget replaced under its
+  new name; `cdk deploy thermocline-governance` took 19 s (12:41). Read back: $15 a month,
+  filtered by the `Project` tag, alerts at 85% and 100% of actual spend and 100% of
+  forecast; the budget of ADR 0054 is gone.
+- **The first run of the update timer** started at 08:43, after the nightly backup (07:21,
+  in the bucket). `dnf` had nothing to do: the instance was launched the day before from the
+  newest image (release 2023.12.20261204). The script said "nothing to update" and did not
+  reboot.
+- **The hardening deploy, on the server.** Docker, the app, Caddy and both timers were
+  active and enabled, with no failed unit. The app's container: every capability dropped,
+  none added, `no-new-privileges`, uid 10001, empty effective and bounding sets,
+  `NoNewPrivs: 1`. Caddy's: the same with `NET_BIND_SERVICE` as its one capability.
+- **The first reboot,** deliberate, on Frank's word (12:58): `sudo systemctl reboot`, with
+  `/healthz` asked from outside every 2 s. The site was away for 20 s. Read on the server
+  afterwards: a new boot, started in 9.7 s; Docker, the app, Caddy, both timers and the SSM
+  agent active; no failed unit; the timers kept their last runs and their next times; the
+  containers had the same flags. From outside: the four headers and HSTS.
+- **The uptime workflow's schedule.** The first scheduled run started at 08:56, 7 h 50 min
+  after the workflow reached `main`, and passed. It was the only one by 13:00: of the 24
+  times scheduled in those twelve hours, GitHub started one.
+
 ## Consequences
 
-- **A weekly reboot is possible,** early on a Sunday, US Eastern. The site is away for about
-  a minute. The first real reboot of the instance is the check that everything comes back.
+- **A weekly reboot is possible,** early on a Sunday, US Eastern, in a week with a new
+  release. The site is away for under a minute (20 s when measured). The first one was done
+  by hand and watched (Evidence); the timer's own first reboot is still to come.
+- **The uptime check is not prompt.** It is scheduled twice an hour; in its first twelve
+  hours GitHub started it once. Until that is better understood, a stopped site can go
+  hours before the mail ("Still open").
 - **An update can break the host.** The nightly backup is in the bucket before it runs;
   rebuilding is a new instance and `deploy/restore.sh` (ADR 0060).
 - **A failed nightly backup still tells nobody.** Each deploy backs up first and fails
@@ -182,34 +215,25 @@ Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack'
   `infra/cdk.json`).
 - **The tag-filtered budget does not see everything.** The hosted zone ($0.50 a month), the
   domain's renewal and any tax carry no `Project` tag.
-- **The stack changes** reach AWS with `cdk deploy`, on Frank's word: the DNS records are
-  live. The budget's name fix is merged; `cdk deploy thermocline-governance` was not run
-  yet, so the live budget still has the alerts of ADR 0054. The rest came with the merge's
-  own deploy.
+- **The stack changes** reach AWS with `cdk deploy`, on Frank's word: the DNS records since
+  2026-12-05, the budget's new alerts since 2026-12-06. The rest came with the merge's own
+  deploy.
 - **Replacing the budget starts its history again.** It was two days old.
 - **The lookup role still reads the backups,** by Frank's decision on 2026-12-05: the
   operator can read the database on the server anyway. If that changes, two ways to close
   it: a bucket policy that refuses that role, or an operator that may not become it (then
   `cdk diff` and the policy simulation need another way to read).
 
-## Not checked yet
+## Still open
 
-As of the night of 2026-12-05 (US Eastern). This ADR stays `proposed` until these are done
-and recorded here.
+This ADR stays `proposed` until this is settled. What was unchecked on the night of
+2026-12-05 (the first reboot, the server's side of the hardening deploy, the budget's new
+alerts, a scheduled run of the uptime workflow) was read on 2026-12-06 and is under
+Evidence.
 
-- **The first reboot was not watched.** The deliberate one was not run: the operator
-  session ran out before the command reached the server. So the first update and reboot
-  are the timer's own, on Sunday 2026-12-06 at about 08:30 UTC, after the nightly backup at
-  about 07:15 UTC. What to read afterwards:
-  1. from outside: `/healthz`, and the uptime workflow's runs;
-  2. on the server: `journalctl -u thermocline-os-update.service`, the release in
-     `/etc/os-release`, that the app, Caddy and both timers are active, and the containers'
-     capabilities;
-  3. `os-update.sh` run once more by hand: nothing to update, no reboot.
-- **The uptime workflow has run only by hand.** No scheduled run had started in its first
-  hour on `main`; GitHub can take a while to begin a new schedule. Until one has, a stopped
-  site may still tell nobody.
-- **On the server, the deploy of the hardening merge was seen only from outside:** the
-  deploy job succeeded and the site sends the headers. That the update timer is installed
-  and the containers run without capabilities has not been read on the server itself.
-- **The budget's new alerts are not live** (above).
+- **How often the uptime workflow really runs.** One scheduled run in twelve hours is far
+  from twice an hour. It may be a new schedule settling in, or how GitHub treats this
+  repository. To do: count the scheduled runs over a few days
+  (`gh run list --workflow uptime.yml`). If they stay hours apart, the check moves to, or
+  gains, the Route 53 health check under Alternatives, which costs a little and needs
+  cfn-exec to allow it.

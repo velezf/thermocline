@@ -2,7 +2,7 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-12-05)
+## Status (2026-12-06)
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
@@ -42,9 +42,9 @@ ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058, 0060 and 0061 propos
 **`feat/infra` (stream 6) merged into `main` on 2026-12-05:** the CDK app in `infra/` (two
 stacks), the server's side of a deploy in `deploy/` (shipped in the image), and CI's GHCR push
 and gated deploy job; how it all works is ADR 0060. The IAM policies were simulated before the
-deploy, at Frank's request (`infra/iam/README.md` "Checks"). **Both stacks were deployed on
-2026-12-05; the app itself is not on the instance yet** (the deploy job waits for Frank's
-approval). Where things stand is in "Next" below.
+deploy, at Frank's request (`infra/iam/README.md` "Checks"). **Both stacks and the app were
+deployed on 2026-12-05; `https://thermocline.blue` answers,** with Frank's log on the
+server. Where things stand is in "Next" below.
 ADRs 0054–0058 plan hosting for invited friends; see "Hosting plan".
 Live ships are enabled (`AISSTREAM_API_KEY` in the gitignored `.env`); see "Verified live". The
 map's pill shows the relay's state (ADR 0042); on 2026-12-01 it mostly read "retrying" (the
@@ -393,23 +393,35 @@ ADR 0060. Still open:
        - Merged from `fix/hardening`: the account number masked in CI, weekly host updates,
          an uptime check, dropped container privileges, four response headers, CAA/SPF/DMARC
          records (live since `cdk deploy thermocline-app` that evening), budget alerts at
-         85/100% and forecast (in the code; live after step 2 below).
-   - **Next** (left on the night of 2026-12-05; ADR 0061 "Not checked yet" has the detail):
-     1. **First, see that the server came back.** Its first update and reboot were the
-        timer's own, unwatched, on Sunday 2026-12-06 at about 08:30 UTC (3:30 AM US
-        Eastern). `/healthz` and the uptime workflow's runs need no AWS; the rest needs an
-        operator session. A session is usable until 15 minutes before it expires.
-     2. `cdk deploy thermocline-governance` from `main`: replaces the budget with the new
-        alerts (`fix/budget-name` is merged; Frank gave his word for `cdk deploy` on
-        2026-12-05). Check `cdk diff` first.
-     3. Waiting for Frank on GitHub: the newest deploy job on `main` (app code unchanged
-        since the hardening deploy); Dependabot's pull request #1 (`uv_build` to the 0.13
-        series, which CI and the Dockerfile already run; its checks passed), not merged
-        without his `APPROVED:`.
-     4. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
-        `CostCenter` (`Project` is active); whether the account gets an audit trail beyond
-        90 days.
-     5. Later: let the uptime check see the age of the newest backup; a full
+         85/100% and forecast (live since 2026-12-06, below).
+   - **Done 2026-12-06** (ADR 0061's Evidence has the readings):
+     - `cdk deploy thermocline-governance` from `main`: the budget is replaced and its
+       alerts are live (85% and 100% of actual spend, 100% of forecast).
+     - The update timer's first run found nothing to update, so it did not reboot. The
+       first reboot was done by hand on Frank's word and watched: the site was away for
+       20 s, and Docker, the app, Caddy and both timers came back by themselves.
+     - Read on the server: the timers are installed and the containers run with their
+       capabilities dropped.
+     - Frank approved the two waiting deploy jobs (`46ade20`, `8bf22ed`); both succeeded.
+     - Dependabot's pull request #1 (`uv_build` 0.13, the series the Dockerfile's `uv` is
+       in) is merged on his `APPROVED:`.
+   - **Next:**
+     1. Waiting for Frank on GitHub: the deploy job for the merge of pull request #1 (the
+        first image built with `uv_build` 0.13; app code unchanged).
+     2. **The uptime workflow's real cadence** (ADR 0061 "Still open", the one thing that
+        keeps it `proposed`): GitHub started one scheduled run in the first twelve hours.
+        Count the runs over a few days (`gh run list --workflow uptime.yml`), then keep it,
+        or add the Route 53 health check, and finalise the ADR.
+     3. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
+        `CostCenter` (`Project` is active); **a CloudTrail trail,** which he decided on
+        2026-12-06 to turn on (ADR 0061 "Left to Frank" says why it is his to create).
+        Management events only, a new bucket under the name the console suggests, SSE-KMS
+        off: the first copy of management events is free, and what it would store came to
+        under 1 MiB compressed for the day of the review (5,795 events in the 24 hours to
+        2026-12-06 13:00 UTC; a quiet hour has about 25), cents a month in S3. Afterwards,
+        with an operator session, read it back through the lookup role: logging, every
+        Region, the bucket closed to the public, the first files arrived.
+     4. Later: let the uptime check see the age of the newest backup; a full
         Content-Security-Policy; the budget against January 2027's bill.
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
