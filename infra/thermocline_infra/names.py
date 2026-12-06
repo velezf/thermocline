@@ -28,6 +28,7 @@ GITHUB_ENVIRONMENT = "production"
 # The SSM document the deploy role may send; cfn-exec allows document/thermocline-*.
 DEPLOY_DOCUMENT = "thermocline-deploy"
 
+# How the budget's name starts; governance.py adds a digest of its alerts.
 BUDGET_NAME = "thermocline-monthly"
 BUDGET_USD = 15
 ANOMALY_MONITOR = "thermocline-cost"

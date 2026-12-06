@@ -5,6 +5,7 @@ Deployed before the app stack, so the alerts exist before anything costs money (
 
 from __future__ import annotations
 
+import hashlib
 import json
 
 import aws_cdk as cdk
@@ -18,6 +19,11 @@ from .settings import Settings
 
 GITHUB_OIDC = "token.actions.githubusercontent.com"
 
+# The budget's alerts: what is compared, and at what percent of the budget. An ordinary month
+# is about three quarters of the budget (ADR 0061): the first alert sits above that, so every
+# alert means something changed.
+ALERTS = [("ACTUAL", 85), ("ACTUAL", 100), ("FORECASTED", 100)]
+
 
 class GovernanceStack(cdk.Stack):
     def __init__(self, scope: Construct, settings: Settings, **kwargs) -> None:
@@ -30,10 +36,7 @@ class GovernanceStack(cdk.Stack):
 
     def _budget(self, email: str) -> None:
         subscriber = budgets.CfnBudget.SubscriberProperty(subscription_type="EMAIL", address=email)
-        # An ordinary month is about three quarters of the budget (ADR 0061): the first alert
-        # sits above that, so every alert means something changed.
-        alerts = [("ACTUAL", 85), ("ACTUAL", 100), ("FORECASTED", 100)]
-        budgets.CfnBudget(
+        budget = budgets.CfnBudget(
             self,
             "Budget",
             budget=budgets.CfnBudget.BudgetDataProperty(
@@ -55,9 +58,15 @@ class GovernanceStack(cdk.Stack):
                     ),
                     subscribers=[subscriber],
                 )
-                for kind, percent in alerts
+                for kind, percent in ALERTS
             ],
         )
+        # CloudFormation replaces a budget when its alerts or their address change, and
+        # cannot replace a resource that keeps its name (ADR 0061). So the name ends in a
+        # digest of the alerts as CloudFormation gets them: new alerts, new name.
+        alerts = json.dumps(self.resolve(budget.notifications_with_subscribers), sort_keys=True)
+        digest = hashlib.sha256(alerts.encode()).hexdigest()[:8]
+        budget.add_property_override("Budget.BudgetName", f"{names.BUDGET_NAME}-{digest}")
 
     def _anomaly_monitor(self, email: str) -> None:
         monitor = ce.CfnAnomalyMonitor(
