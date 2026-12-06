@@ -1,0 +1,9 @@
+# The weekly update of the host's packages (ADR 0061); thermocline-os-update.timer starts it.
+[Unit]
+Description=Update the host to the latest Amazon Linux 2023 release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/thermocline/os-update.sh

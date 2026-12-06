@@ -1,7 +1,9 @@
 # thermocline under gunicorn in its container (ADR 0054), installed by deploy/install.sh.
 # The image is pinned by digest in /etc/thermocline/image; the database lives on the host in
 # /var/lib/thermocline. Caddy reaches it over the "thermocline" Docker network; the host's
-# health check on 127.0.0.1. 8787 is DEFAULT_PORT (src/thermocline/__init__.py).
+# health check on 127.0.0.1. 8787 is DEFAULT_PORT (src/thermocline/__init__.py). The image
+# runs as an unprivileged user; with every capability dropped and no-new-privileges, nothing
+# in the container can become more than that (ADR 0061).
 [Unit]
 Description=thermocline
 Requires=docker.service
@@ -16,6 +18,7 @@ ExecStartPre=/usr/local/lib/thermocline/load-secrets.sh
 ExecStartPre=-/usr/bin/docker rm -f thermocline
 ExecStartPre=/bin/sh -c 'docker network inspect thermocline >/dev/null 2>&1 || docker network create thermocline'
 ExecStart=/usr/bin/docker run --rm --name thermocline --network thermocline \
+  --cap-drop ALL --security-opt no-new-privileges \
   --publish 127.0.0.1:8787:8787 \
   --volume /var/lib/thermocline:/app/instance \
   --env-file /run/thermocline/env \

@@ -1,0 +1,34 @@
+# Is thermocline.blue up? (ADR 0061.) GitHub mails the owner of a scheduled workflow when a
+# run fails, which is the only alert a stopped server sends: the instance cannot report its
+# own absence. No token permissions, no actions, no secrets: it only asks the public site.
+# tests/test_workflow.py checks this file.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthz:
+    name: thermocline.blue answers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: /healthz over HTTPS
+        run: |
+          # Two minutes of tries: a deploy or a reboot after updates takes about one.
+          for _ in $(seq 1 12); do
+            curl -fsS --max-time 10 https://thermocline.blue/healthz && exit 0
+            sleep 10
+          done
+          echo "::error::https://thermocline.blue/healthz did not answer within 2 minutes"
+          exit 1
+      - name: The certificate has more than two weeks left
+        run: |
+          # Caddy renews with about a month to go; less than two weeks means it is failing.
+          echo | openssl s_client -connect thermocline.blue:443 -servername thermocline.blue 2>/dev/null |
+            openssl x509 -noout -enddate -checkend 1209600 ||
+            { echo "::error::thermocline.blue's certificate expires within two weeks"; exit 1; }

@@ -30,7 +30,9 @@ class GovernanceStack(cdk.Stack):
 
     def _budget(self, email: str) -> None:
         subscriber = budgets.CfnBudget.SubscriberProperty(subscription_type="EMAIL", address=email)
-        alerts = [("ACTUAL", 50), ("ACTUAL", 80), ("ACTUAL", 100), ("FORECASTED", 100)]
+        # An ordinary month is about three quarters of the budget (ADR 0061): the first alert
+        # sits above that, so every alert means something changed.
+        alerts = [("ACTUAL", 85), ("ACTUAL", 100), ("FORECASTED", 100)]
         budgets.CfnBudget(
             self,
             "Budget",
