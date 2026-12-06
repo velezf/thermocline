@@ -1,0 +1,131 @@
+# 0061: Hardening after the first review: updates, privileges, headers, DNS, alerts that mean something
+
+Status: proposed, 2026-12-05
+
+## Context
+
+thermocline went live on 2026-12-05 (ADR 0060). The same day Frank asked for a review of
+three things: is it as secure as it should be, are costs managed, and does anything on
+GitHub hold a secret. This records what the review found outside AWS, what was changed, and
+what stays as it is. The live AWS half of the review (IAM users, the bucket, CloudTrail, the
+domain's registration, actual spend) needs an operator session and is not recorded here yet.
+
+## What the review found
+
+- **No secret in the repository.** Every version of every file GitHub holds (1,253) and
+  every commit message were searched for the exact values in `.env` (four app secrets, the
+  alert address, the zone ID), the account number, and the formats of provider keys, tokens
+  and private keys. Nothing. GitHub's own secret scanning and push protection were on, with
+  no alerts. The published image holds none of those values either, and runs unprivileged.
+- **The account number was in one public CI log.** A re-run with debug logging printed it:
+  the AWS sign-in action sets it as an output, which debug logging shows. Session tokens
+  were masked everywhere.
+- **Frank's e-mail address is public** as the author of his commits, and from there in every
+  CI log (the image build prints the commit). It is in no file. Frank's decision: no action.
+- **The host never updated itself.** Amazon Linux 2023 stays on the release it launched
+  with; a plain `dnf upgrade` on an older release offered nothing.
+- **Nothing reported a stopped site.** A failed deploy shows in GitHub; a server that stops
+  on a Tuesday night shows nowhere.
+- **Nothing reported a vulnerable dependency.** Dependabot alerts were off.
+- **`main` could be force-pushed or deleted.**
+- **The site sent HSTS and no other browser header;** the domain had no CAA, SPF or DMARC
+  record.
+- **The containers kept Docker's default capabilities.**
+- **The budget would mail every month.** By AWS's list prices as Claude knew them (no bill
+  exists yet to check against), the tagged resources cost about $11 a month: the instance
+  about $6, its public address about $3.65, the disk about $1.30. That is roughly three
+  quarters of the $15 budget, so the alert at 50% was a monthly certainty.
+
+From outside, the site itself was as intended: only ports 80 and 443 open, TLS 1.2 and 1.3
+only, every page redirecting to sign-in and every API route answering 401 when signed out.
+
+## Decision
+
+- **The account number stays out of the logs.** The sign-in step sets
+  `mask-aws-account-id`, so the action registers the number as a secret. The logs of the
+  run that printed it were deleted.
+- **The host updates itself weekly.** `deploy/os-update.sh`, from
+  `thermocline-os-update.timer` on Sundays after the nightly backup:
+  1. asks for the latest Amazon Linux 2023 release by name (`--releasever=latest`): the
+     whole release, since releases are tested as sets;
+  2. reboots if any package changed. That is what makes a new kernel, C library or Docker
+     take effect. systemd brings Docker, the app, Caddy and the timers back.
+- **The site is checked from outside.** `.github/workflows/uptime.yml` asks `/healthz` twice
+  an hour and fails when it gets no answer within two minutes, or when the certificate has
+  under two weeks left. GitHub mails the owner of a scheduled workflow that fails. It has no
+  token permissions, no secrets and uses no actions.
+- **Dependabot** alerts and security updates are on; `.github/dependabot.yml` asks monthly
+  for the pinned actions, the Dockerfile's images and the app's locked packages. The CDK
+  project gets security fixes only: its library version is the one the IAM simulation
+  checked.
+- **A ruleset on `main`** refuses force-pushes and deletion, with no bypass. Ordinary pushes
+  are unchanged.
+- **Every response carries four headers,** set by the app (`BROWSER_HEADERS` in
+  `src/thermocline/__init__.py`, `docs/api.md`): `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` and
+  `Referrer-Policy: strict-origin-when-cross-origin`. HSTS stays with Caddy.
+- **DNS** (the app stack): a CAA record lets only Let's Encrypt issue for the domain; SPF
+  (`v=spf1 -all`) and DMARC (`p=reject`) say it sends no mail. cfn-exec already allows any
+  record under `thermocline.blue`, so no policy changed.
+- **The containers can gain nothing.** The app runs with every capability dropped and
+  `no-new-privileges`; Caddy the same, keeping only `NET_BIND_SERVICE`.
+- **Budget alerts that mean something.** $15 stays. The alerts are now at 85% and 100% of
+  actual spend and 100% of forecast: an ordinary month sends nothing. This replaces the
+  50/80/100 of ADR 0054. To be checked against the first full month's bill (January 2027).
+
+## Alternatives
+
+- **Security fixes only** (`dnf upgrade --security`): fewer changes each week, but a mix of
+  package versions no release was tested with.
+- **Systems Manager Patch Manager:** the same result with a maintenance window, a baseline
+  and an association to configure; cfn-exec allows none of those today.
+- **Reboot only when the kernel changed:** a new C library or Docker needs running programs
+  restarted too; one reboot covers everything and is a minute once a week at most.
+- **A Route 53 health check with an alarm** instead of the scheduled workflow: about $0.50 a
+  month plus SNS and CloudWatch resources cfn-exec would have to allow. The workflow costs
+  nothing and needs no AWS change. Its limit: GitHub pauses scheduled workflows in a
+  repository with no activity for 60 days, and says so by mail.
+- **A full Content-Security-Policy:** worth having, but it needs an inventory of every script,
+  style and tile host first. `frame-ancestors` alone restricts nothing else.
+- **Rewriting history to remove the e-mail address:** it would change every commit hash of a
+  public repository, and copies exist. Declined by Frank.
+- **A larger budget, alerts unchanged:** hides the same noise behind a bigger number.
+
+## Evidence
+
+- `tests/test_workflow.py`, `tests/test_app.py`, `tests/test_deploy.py`,
+  `infra/tests/test_server.py` and `infra/tests/test_governance.py` hold a test for each
+  decision above; each failed before its change.
+- Against the image built from this branch, started with the unit's own flags: `/healthz`
+  answered; the four headers were on a page and on a static file (served as
+  `text/javascript`); the process ran as uid 10001 with no effective or bounding
+  capabilities and `NoNewPrivs: 1`; an import through the locked-down worker added its two
+  dives; a backup was made and checked; `scripts/smoke-image.sh` passed.
+- Caddy's pinned image with its unit's flags served HTTPS on 443, redirected port 80, and
+  wrote its certificates to its data volume, with `NET_BIND_SERVICE` as its only capability.
+- `os-update.sh` in Amazon Linux's own 2023.9.20251110 image: a plain upgrade offered
+  nothing; the script moved it to 2023.12.20261204 and asked for the reboot; a second run
+  found nothing to update and did not.
+- The policy simulation, run again with the three new records in the app stack: 568 checks,
+  none wrong, with no policy changed (`infra/iam/README.md` "Checks").
+- GitHub, read back after the changes: the logs of the run that printed the account number
+  answer 404; Dependabot alerts are enabled; the rules in force on `main` are `deletion` and
+  `non_fast_forward`.
+
+## Consequences
+
+- **A weekly reboot is possible,** early on a Sunday, US Eastern. The site is away for about
+  a minute. The first real reboot of the instance is the check that everything comes back.
+- **An update can break the host.** The nightly backup is in the bucket before it runs;
+  rebuilding is a new instance and `deploy/restore.sh` (ADR 0060).
+- **A failed nightly backup still tells nobody.** Each deploy backs up first and fails
+  loudly, but between deploys only the bucket shows it. A next step: let the uptime check
+  see how old the newest backup is.
+- **Dependabot pull requests are merges like any other:** CI runs, Frank decides, and a
+  merge to `main` ends in a deploy that waits for him.
+- **Caddy's image and the AMI are still updated by hand** (`deploy/systemd/caddy.service`,
+  `infra/cdk.json`).
+- **The tag-filtered budget does not see everything.** The hosted zone ($0.50 a month), the
+  domain's renewal and any tax carry no `Project` tag.
+- **The stack changes** (the DNS records and the alerts) reach AWS with `cdk deploy` of both
+  stacks, on Frank's word; the rest with the merge's own deploy.

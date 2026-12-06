@@ -114,9 +114,10 @@ here.
   - **Each run on `main` is its own concurrency group.** A newer push can't stop a deploy
     half way, and a deploy waiting for approval doesn't hold back the next push's checks.
     Deploys themselves queue in one group.
-- **Alerts.** The budget emails at 50, 80 and 100% of actual spend and 100% of forecast. The
-  anomaly monitor emails daily once an anomaly's total impact reaches $5. Email can't be
-  sent immediately without SNS, which cfn-exec doesn't allow.
+- **Alerts.** The budget emails at the thresholds in `governance.py` (ADR 0061 moved them
+  above an ordinary month's spend). The anomaly monitor emails daily once an anomaly's total
+  impact reaches $5. Email can't be sent immediately without SNS, which cfn-exec doesn't
+  allow.
 
 ## Alternatives
 

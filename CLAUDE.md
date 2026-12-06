@@ -26,6 +26,8 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | AMI, CDK qualifier and boundary, cost center | `infra/cdk.json` |
 | What runs on the server and how a deploy goes (ADR 0060) | `deploy/install.sh` |
 | How a database is put on the server or restored there | `deploy/restore.sh` |
+| When the host updates itself and reboots; the check that the site is up (ADR 0061) | `deploy/os-update.sh`, `deploy/systemd/thermocline-os-update.timer`; `.github/workflows/uptime.yml` |
+| Headers on every response | `BROWSER_HEADERS` in `src/thermocline/__init__.py` |
 | What the IAM policies must allow and refuse; the simulator's last answers | `infra/thermocline_infra/iam_simulation.py`; `infra/iam/simulation.json` |
 | What goes into the container image | `.dockerignore` (an allowlist); server settings `gunicorn.conf.py` |
 

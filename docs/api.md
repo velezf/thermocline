@@ -15,7 +15,10 @@ first"}` under `/api/`; a page request (GET) goes to `/signin?next=<path>` and b
 in; any other request gets a short 401 page. Unknown paths answer the same way. **A state-changing request
 (POST, PUT, PATCH, DELETE) from another site is refused** with 403: `Sec-Fetch-Site` other than
 `same-origin`, or else an `Origin` whose host is not the request's (ADR 0056). Every route shows and changes only the signed-in account's
-own rows. Sites are a shared catalog: a shared site is everyone's to find and dive, a private
+own rows. **Every response** (pages, JSON, static files, errors) carries the headers in
+`BROWSER_HEADERS` (`src/thermocline/__init__.py`, ADR 0061): no content-type sniffing, no
+framing by any site, and only the origin as referrer to other sites; a route that sets one
+of them itself keeps its own value. Sites are a shared catalog: a shared site is everyone's to find and dive, a private
 one only its creator's. Another account's dive, trip, course, combination or private site
 answers exactly as a missing one does (404, never 403); in a request body, its ids are
 "unknown" like ids that do not exist. `tests/test_isolation.py` checks every route.
