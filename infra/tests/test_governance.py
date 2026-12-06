@@ -5,10 +5,15 @@ Deployed first, so the alerts exist before anything costs money.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
+import aws_cdk as cdk
+from aws_cdk.assertions import Template
 from conftest import ALERT_EMAIL
 from helpers import actions, as_list, flat, only, resources, role_statements
+
+from thermocline_infra import build, governance
 
 GITHUB = "token.actions.githubusercontent.com"
 DEPLOY_DOCUMENT_ARN = "arn:${AWS::Partition}:ssm:us-east-1:${AWS::AccountId}:document/{name}"
@@ -38,6 +43,39 @@ def test_budget_emails_only_when_a_month_runs_above_normal(gov):
         assert n["Notification"]["ComparisonOperator"] == "GREATER_THAN"
         assert n["Notification"]["ThresholdType"] == "PERCENTAGE"
         assert n["Subscribers"] == [{"SubscriptionType": "EMAIL", "Address": ALERT_EMAIL}]
+
+
+def budget_as_built(cdk_json, settings) -> dict:
+    """The budget's properties in a fresh synthesis of the governance stack."""
+    app = cdk.App(context=cdk_json["context"])
+    stack, _ = build(app, settings)
+    _, budget = only(Template.from_stack(stack), "AWS::Budgets::Budget")
+    return budget["Properties"]
+
+
+def test_a_budget_whose_alerts_change_gets_a_new_name(cdk_json, settings, monkeypatch):
+    """CloudFormation replaces a budget when its alerts or their address change, and cannot
+    replace a resource that keeps its name: the first retune stopped there (ADR 0061). So the
+    name differs whenever the alerts do, and only then."""
+    now = budget_as_built(cdk_json, settings)
+    name = now["Budget"]["BudgetName"]
+    assert name.startswith("thermocline-monthly-"), "names.BUDGET_NAME, then what tells them apart"
+    assert budget_as_built(cdk_json, settings)["Budget"]["BudgetName"] == name, (
+        "the same alerts must give the same name, or every deploy replaces the budget"
+    )
+
+    moved = dataclasses.replace(settings, alert_email="elsewhere@example.com")
+    other_address = budget_as_built(cdk_json, moved)
+    assert other_address["NotificationsWithSubscribers"] != now["NotificationsWithSubscribers"]
+    assert other_address["Budget"]["BudgetName"] != name
+
+    monkeypatch.setattr(governance, "ALERTS", [("ACTUAL", 90), *governance.ALERTS[1:]])
+    other_threshold = budget_as_built(cdk_json, settings)
+    assert other_threshold["NotificationsWithSubscribers"] != now["NotificationsWithSubscribers"]
+    assert other_threshold["Budget"]["BudgetName"] not in (
+        name,
+        other_address["Budget"]["BudgetName"],
+    )
 
 
 def test_a_cost_anomaly_monitor_on_the_project_tag_emails_daily(gov):

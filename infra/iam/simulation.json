@@ -1,6 +1,6 @@
 {
   "what": "AWS policy simulator answers for infra/iam/ (thermocline_infra/iam_simulation.py)",
-  "cases_digest": "9ce435f69fd2ff82d56b415f7f60d12b95f3ed674de99470316db9cb47e32567",
+  "cases_digest": "1cd00e555b52e54aabc076f834f06326c9aa11b36683a5c55c685ccd4df4fabc",
   "policies": {
     "action-resources.json": "2f146a3f1e4d87807764fe63984c143cf957907755b2d4ec873471c7417711c8",
     "bootstrap.json": "7bff8852993f6af81fba9d84cac305ff0068e9b9878d6ba76d56a3edcf8d20db",

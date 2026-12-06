@@ -7,8 +7,9 @@ Status: proposed, 2026-12-05
 thermocline went live on 2026-12-05 (ADR 0060). The same day Frank asked for a review of
 three things: is it as secure as it should be, are costs managed, and does anything on
 GitHub hold a secret. This records what the review found outside AWS, what was changed, and
-what stays as it is. The live AWS half of the review (IAM users, the bucket, CloudTrail, the
-domain's registration, actual spend) needs an operator session and is not recorded here yet.
+what stays as it is. The live AWS half of the review (IAM, the server, the bucket, the
+domain's registration, actual spend) was done the same evening with an operator session; it
+has its own section below.
 
 ## What the review found
 
@@ -38,6 +39,44 @@ domain's registration, actual spend) needs an operator session and is not record
 
 From outside, the site itself was as intended: only ports 80 and 443 open, TLS 1.2 and 1.3
 only, every page redirecting to sign-in and every API route answering 401 when signed out.
+
+## What the review found in AWS
+
+Read on 2026-12-05 through the CDK lookup role (read-only), after the app stack's deploy.
+
+- **Sign-in.** The root user has MFA and no access keys. thermocline's own user has MFA and
+  one key, and can do one thing: become the operator role, with MFA.
+- **The live policies are the repo's.** The operator, cfn-exec, boundary, bootstrap and
+  user policies each equal their file in `infra/iam/`. The bootstrap policy is attached to
+  nothing.
+- **Roles.** Both roles the stacks made carry the boundary. GitHub's role trusts only this
+  repository's `production` environment. The CDK roles trust the account, as bootstrap
+  makes them; that is the operator and the account's administrator in practice.
+- **The server.** No key pair. Instance metadata needs a session token and stops at one
+  hop. The firewall admits ports 80 and 443 and nothing else. The disk is encrypted and is
+  kept if the instance is terminated.
+- **The backup bucket.** Public access is blocked on the bucket and account-wide; objects
+  are encrypted, versioned, refused without TLS, and expire after 35 days.
+- **One refusal that a second hop gets around.** The operator's policy refuses reading the
+  server's backups, but the operator may become the CDK lookup role, whose AWS-managed
+  `ReadOnlyAccess` reads any object: 16 bytes of a backup came back that way. The lookup
+  role could not decrypt the app's secrets. The operator already has a root shell on the
+  server, so this exposes nothing new; it is recorded because the simulation checks each
+  policy alone and cannot see it. Closing it is open (see Consequences).
+- **The domain.** Auto-renew is on, contact privacy is on, it expires on 2027-12-03. The
+  transfer lock was off.
+- **Cost.**
+  - The account already had a budget over everything in it, which is the backstop for
+    costs that carry no tag.
+  - `Project` is now an active cost allocation tag, and the project's budget has begun to
+    count. `Environment` and `CostCenter` were not active yet.
+  - The first billed hours match the estimate's rates: $0.0084 an hour for the instance and
+    $0.005 an hour for its address.
+  - The domain's registration was $27, once a year.
+- **Left to Frank, as account settings shared with his other projects:** the transfer lock,
+  whether the account keeps an audit trail beyond CloudTrail's 90 days, and what other
+  projects' users in the account may do. They were reported to him and are not thermocline
+  decisions.
 
 ## Decision
 
@@ -72,6 +111,12 @@ only, every page redirecting to sign-in and every API route answering 401 when s
 - **Budget alerts that mean something.** $15 stays. The alerts are now at 85% and 100% of
   actual spend and 100% of forecast: an ordinary month sends nothing. This replaces the
   50/80/100 of ADR 0054. To be checked against the first full month's bill (January 2027).
+- **The budget's name follows its alerts.** CloudFormation changes a budget's alerts only by
+  replacing the budget, and cannot replace a resource that keeps its name. The first retune
+  showed it: `cdk diff` marked the budget "replace" under the fixed name
+  `thermocline-monthly`. The name now ends in a digest of the alerts as CloudFormation gets
+  them (`governance.py`), so new alerts or a new address always mean a new name, and the
+  same alerts always the same one.
 
 ## Alternatives
 
@@ -87,6 +132,10 @@ only, every page redirecting to sign-in and every API route answering 401 when s
   repository with no activity for 60 days, and says so by mail.
 - **A full Content-Security-Policy:** worth having, but it needs an inventory of every script,
   style and tile host first. `frame-ancestors` alone restricts nothing else.
+- **A version number in the budget's name, raised by hand:** works until someone changes an
+  alert and forgets, and then fails only at deploy. The digest cannot be forgotten.
+- **No name, letting AWS pick one:** it would no longer start with `thermocline-`, which is
+  what cfn-exec allows.
 - **Rewriting history to remove the e-mail address:** it would change every commit hash of a
   public repository, and copies exist. Declined by Frank.
 - **A larger budget, alerts unchanged:** hides the same noise behind a bigger number.
@@ -108,6 +157,10 @@ only, every page redirecting to sign-in and every API route answering 401 when s
   found nothing to update and did not.
 - The policy simulation, run again with the three new records in the app stack: 568 checks,
   none wrong, with no policy changed (`infra/iam/README.md` "Checks").
+- `cdk deploy thermocline-app` from the merged commit `6255597`: the three records were
+  created in 52 s. A public resolver and the zone's own name servers both answer with them.
+- The merge's own deploy succeeded on 2026-12-05 (20:45 US Eastern); the site then answered
+  with the four headers, and the uptime workflow, run once by hand, passed both steps.
 - GitHub, read back after the changes: the logs of the run that printed the account number
   answer 404; Dependabot alerts are enabled; the rules in force on `main` are `deletion` and
   `non_fast_forward`.
@@ -127,5 +180,10 @@ only, every page redirecting to sign-in and every API route answering 401 when s
   `infra/cdk.json`).
 - **The tag-filtered budget does not see everything.** The hosted zone ($0.50 a month), the
   domain's renewal and any tax carry no `Project` tag.
-- **The stack changes** (the DNS records and the alerts) reach AWS with `cdk deploy` of both
-  stacks, on Frank's word; the rest with the merge's own deploy.
+- **The stack changes** reach AWS with `cdk deploy`, on Frank's word: the DNS records are
+  live; the budget's alerts wait for the name fix to be merged. The rest comes with the
+  merge's own deploy.
+- **Replacing the budget starts its history again.** It was two days old.
+- **The lookup role still reads the backups.** Two ways to close it: a bucket policy that
+  refuses that role, or an operator that may not become it (then `cdk diff` and the policy
+  simulation need another way to read). Not decided.

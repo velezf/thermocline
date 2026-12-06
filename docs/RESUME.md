@@ -384,24 +384,27 @@ ADR 0060. Still open:
        **From here the server's database is the one that counts**; the Mac's is a copy from
        2026-12-05 for development. Frank signed in on `thermocline.blue` through a recovery
        link and has a passkey there.
-     - **A review of security, cost and secrets** (ADR 0061). Outside AWS it is done: no
-       secret in the repo's history, the image or (after one log was deleted) the CI logs.
-       On GitHub: Dependabot alerts and security updates on, a ruleset on `main`. From
-       `fix/hardening`: the account number masked in CI, weekly host updates, an uptime
-       check, dropped container privileges, four response headers, CAA/SPF/DMARC records,
-       budget alerts at 85/100% and forecast.
+     - **A review of security, cost and secrets** (ADR 0061), done on 2026-12-05.
+       - Outside AWS: no secret in the repo's history, the image or (after one log was
+         deleted) the CI logs. On GitHub: Dependabot alerts and security updates on, a
+         ruleset on `main`.
+       - In AWS: sign-in, the live policies, the server, the bucket and the domain are as
+         intended, with what ADR 0061 lists as open.
+       - Merged from `fix/hardening`: the account number masked in CI, weekly host updates,
+         an uptime check, dropped container privileges, four response headers, CAA/SPF/DMARC
+         records (live since `cdk deploy thermocline-app` that evening), budget alerts at
+         85/100% and forecast.
    - **Next:**
-     1. `cdk deploy` of both stacks from the merged `fix/hardening` (the records, the
-        alerts): Frank gave his word on 2026-12-05. The policy simulation was run again
-        first (568 checks, none wrong).
-     2. After that merge's deploy: the first real reboot of the instance, on purpose, to see
-        everything come back (about a minute away); `os-update.sh` run once by hand.
-     3. The live AWS half of the review: IAM users and keys, who can assume the thermocline
-        roles, the bucket, CloudTrail, the domain's lock and privacy, orphaned volumes,
-        budgets and actual spend.
-     4. Cost tags activated (`Project`, `Environment`, `CostCenter`: they were not listed
-        yet on 2026-12-05; lowercase `project` is another project's key); the alert emails'
-        subscriptions confirmed if AWS asks (`docs/aws-setup.md` 9).
+     1. `fix/budget-name`: the budget's alerts could not be deployed, because CloudFormation
+        cannot replace a budget that keeps its name. The fix names it after its alerts.
+        Then `cdk deploy thermocline-governance`.
+     2. After the `fix/hardening` merge's deploy: the first real reboot of the instance, on
+        purpose, to see everything come back (about a minute away); `os-update.sh` run once
+        by hand; the uptime workflow run once by hand.
+     3. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
+        `CostCenter` activated once listed (`Project` is active); whether the account gets
+        an audit trail beyond 90 days.
+     4. Open: the CDK lookup role can read the backups (ADR 0061, Consequences).
      5. Later: let the uptime check see the age of the newest backup; a full
         Content-Security-Policy; the budget against January 2027's bill.
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
