@@ -71,7 +71,9 @@ def test_the_public_allowlist_needs_nobody(app, client):
         "auth.link_verify",
     }
     pages = {"auth.signin_page", "auth.invite_page", "auth.recover_page"}
-    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"} | signing_in | pages
+    front_page = {"web.welcome_page"}  # ADR 0062
+    assert PUBLIC_ENDPOINTS == {"static", "healthz", "favicon"} | signing_in | pages | front_page
+    assert client.get("/welcome").status_code == 200
     assert client.get("/healthz").status_code == 200
     assert client.get("/favicon.ico").status_code == 200
     assert client.get("/static/icons/thermocline.svg").status_code == 200

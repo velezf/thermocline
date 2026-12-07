@@ -189,6 +189,7 @@ CASES: dict[tuple[str, str], dict] = {
     ("GET", "/invite"): {},
     ("GET", "/recover"): {},
     ("GET", "/account"): {},
+    ("GET", "/welcome"): {},  # the public front page (ADR 0062)
 }
 PUBLIC = {"static", "healthz", "favicon"}
 

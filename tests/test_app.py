@@ -159,7 +159,7 @@ def _png_size(body: bytes) -> tuple[int, int]:
     return int.from_bytes(body[16:20], "big"), int.from_bytes(body[20:24], "big")
 
 
-@pytest.mark.parametrize("path", ["/", "/logbook", "/import", "/trips"])
+@pytest.mark.parametrize("path", ["/", "/logbook", "/import", "/trips", "/welcome"])
 def test_every_page_links_the_icon(client, path):
     """Pages extend base.html, so each names the SVG icon, the PNG fallback and the
     home-screen icon."""
@@ -207,7 +207,7 @@ BROWSER_HEADERS = {
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/signin", "/healthz", "/api/dives", "/api/no-such-route", "/no-such-page",
+    ["/", "/signin", "/welcome", "/healthz", "/api/dives", "/api/no-such-route", "/no-such-page",
      "/static/js/units.js", "/favicon.ico"],
 )  # fmt: skip
 def test_every_response_tells_the_browser_not_to_sniff_frame_or_leak_the_path(client, path):
