@@ -1,12 +1,18 @@
-"""Pages: the home map ``/`` and the site inbox ``/inbox`` (docs/api.md, owner thermocline.web).
+"""Pages: the home map ``/``, the site inbox ``/inbox`` and the public front page
+``/welcome`` (docs/api.md, owner thermocline.web).
 
-The pages are thin shells; the browser modules in ``static/js/map/`` fetch everything from
-the JSON APIs and hide any layer group whose endpoint is missing or disabled.
+The map and inbox are thin shells; the browser modules in ``static/js/map/`` fetch everything
+from the JSON APIs and hide any layer group whose endpoint is missing or disabled. The front
+page is the one page anyone may read (ADR 0062): it is the same for everyone, reads nothing
+stored, runs no script and loads nothing from another site.
 """
 
 from __future__ import annotations
 
-from flask import Blueprint, Flask, render_template
+from flask import Blueprint, Flask, current_app, render_template
+
+# Where the code is published; the front page links it.
+SOURCE_URL = "https://github.com/velezf/thermocline"
 
 # MapLibre GL JS from the CDN, pinned. v6 ships ES modules only; the page maps the bare
 # specifier "maplibre-gl" to the CDN URL with an import map. Hashes are of the npm tarball
@@ -75,6 +81,15 @@ def map_page():
 @bp.get("/inbox")
 def inbox_page():
     return render_template("web/inbox.html")
+
+
+@bp.get("/welcome")
+def welcome_page():
+    """The public front page. ``origin`` is where the app is served (thermocline.auth sets
+    it): the page's own address, for search engines and link previews."""
+    return render_template(
+        "web/welcome.html", source_url=SOURCE_URL, origin=current_app.config["ORIGIN"]
+    )
 
 
 def init_app(app: Flask) -> None:

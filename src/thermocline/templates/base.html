@@ -11,6 +11,7 @@
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}"{% block body_attrs %}{% endblock %}>
+  {% block header %}
   <header class="topbar">
     <a class="brand" href="/">Thermocline</a>
     <nav>
@@ -22,6 +23,7 @@
     </nav>
     {% if signed_in %}<a class="account" href="/account">{{ signed_in.name }}</a>{% endif %}
   </header>
+  {% endblock %}
   <main>{% block content %}{% endblock %}</main>
   {% block scripts %}{% endblock %}
 </body>

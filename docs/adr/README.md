@@ -68,3 +68,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0059](0059-uploads-are-read-in-a-locked-down-worker-process.md) | Uploaded exports are read in a separate, locked-down worker process | accepted |
 | [0060](0060-how-the-server-runs-and-is-deployed.md) | How the server runs and is deployed: systemd around two containers, scripts from the image | proposed |
 | [0061](0061-hardening-after-the-first-review.md) | Hardening after the first review: weekly host updates, an uptime check, dropped privileges, browser headers, CAA/SPF/DMARC, quieter budget alerts | proposed |
+| [0062](0062-a-public-front-page.md) | A public front page at `/welcome`; the bare home address leads there when nobody is signed in | accepted |

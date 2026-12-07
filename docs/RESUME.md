@@ -37,8 +37,10 @@ the pages with stream 4's second branch). The database is versioned
 Imports read the uploaded file in a separate, locked-down worker process (stream 5,
 `feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
 Linux the worker can't open files, use the network or run programs once it holds its input.
-ADRs 0001–0057 and 0059 are accepted; 0025 in part; 0058, 0060 and 0061 proposed (index:
+ADRs 0001–0057, 0059 and 0062 are accepted; 0025 in part; 0058, 0060 and 0061 proposed (index:
 `docs/adr/README.md`).
+A public front page (`/welcome`, ADR 0062, built 2026-12-06) says what Thermocline is to anyone
+not signed in, who is sent there from the bare home address; it shows invented dives only.
 **`feat/infra` (stream 6) merged into `main` on 2026-12-05:** the CDK app in `infra/` (two
 stacks), the server's side of a deploy in `deploy/` (shipped in the image), and CI's GHCR push
 and gated deploy job; how it all works is ADR 0060. The IAM policies were simulated before the
@@ -114,6 +116,7 @@ ADR 0043).
 | IAM policies paste as they are (`*` for the account, trust made by the console) | `fix/iam-paste-ready` | `infra/iam/`, `docs/aws-setup.md` |
 | One-time `ruff format` (45 files, formatting only) | `chore/ruff-format` | `src/`, `tests/` |
 | CI on GitHub Actions; the container image (gunicorn, libdivecomputer, an allowlist of what goes in) and its smoke test | `feat/ci` | `.github/workflows/`, `Dockerfile`, `gunicorn.conf.py`, `scripts/smoke-image.sh` |
+| A public front page at `/welcome`; signed out, the bare home address leads there (ADR 0062) | `feat/front-page` | `thermocline.web`, `.auth`, `templates/base.html` |
 | Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 | Passkeys, server side: migration 4; sign-in, invitation and recovery links, sessions, passkey management, the cross-site check, rate limits, the audit log; tested through a software authenticator (`tests/softauthn.py`) | `feat/passkeys` | `thermocline.auth` |
 | Passkeys, pages: `/signin`, `/invite`, `/recover`, `/account`; signed-out pages go to sign-in; your name in the top bar; `static/js/auth/` and its `node --test` suite | `feat/passkey-pages` | `thermocline.auth`, `templates/auth/`, `static/js/auth/` |
@@ -405,24 +408,29 @@ ADR 0060. Still open:
      - Frank approved the two waiting deploy jobs (`46ade20`, `8bf22ed`); both succeeded.
      - Dependabot's pull request #1 (`uv_build` 0.13, the series the Dockerfile's `uv` is
        in) is merged on his `APPROVED:`.
+     - The deploys of `dc8fd48` (the first image built with `uv_build` 0.13) and of
+       `d0768ac` succeeded too.
+     - The public front page (`feat/front-page`, ADR 0062).
    - **Next:**
-     1. Waiting for Frank on GitHub: the deploy job for the merge of pull request #1 (the
-        first image built with `uv_build` 0.13; app code unchanged).
-     2. **The uptime workflow's real cadence** (ADR 0061 "Still open", the one thing that
-        keeps it `proposed`): GitHub started one scheduled run in the first twelve hours.
-        Count the runs over a few days (`gh run list --workflow uptime.yml`), then keep it,
-        or add the Route 53 health check, and finalise the ADR.
-     3. Frank's, in the console: the domain's transfer lock; cost tags `Environment` and
-        `CostCenter` (`Project` is active); **a CloudTrail trail,** which he decided on
-        2026-12-06 to turn on (ADR 0061 "Left to Frank" says why it is his to create).
-        Management events only, a new bucket under the name the console suggests, SSE-KMS
-        off: the first copy of management events is free, and what it would store came to
-        under 1 MiB compressed for the day of the review (5,795 events in the 24 hours to
-        2026-12-06 13:00 UTC; a quiet hour has about 25), cents a month in S3. Afterwards,
-        with an operator session, read it back through the lookup role: logging, every
-        Region, the bucket closed to the public, the first files arrived.
-     4. Later: let the uptime check see the age of the newest backup; a full
-        Content-Security-Policy; the budget against January 2027's bill.
+     1. Once `feat/front-page` is deployed: open `https://thermocline.blue/` signed out
+        (a private window) and read the page on a phone too.
+     2. **The uptime workflow** (ADR 0061 "Still open", the one thing that keeps it
+        `proposed`). GitHub started three scheduled runs in the first 23 hours, six to nine
+        hours apart. Frank, 2026-12-06: that is fine, "but an email would be nice". Still to
+        settle with him: nobody has seen the failure mail arrive, so prove it with one run
+        made to fail on purpose (or add the Route 53 health check); then finalise the ADR.
+     3. Frank's, in the console: the domain's transfer lock; **a CloudTrail trail,** which
+        he decided on 2026-12-06 to turn on (ADR 0061 "Left to Frank" says why it is his to
+        create: management events only, a new bucket under the name the console suggests,
+        SSE-KMS off). He does not remember whether he made it: read it back through the
+        lookup role with an operator session (logging, every Region, the bucket closed to
+        the public, the first files arrived).
+     4. Cost allocation tags and budgets across projects now belong to the `aws-billing`
+        repo and its role (`~/code/CLAUDE.md` "Shared AWS account: billing"), which
+        activated `Environment` and `CostCenter` on 2026-12-06. Nothing to do here.
+     5. Later: let the uptime check see the age of the newest backup; a full
+        Content-Security-Policy; the budget against January 2027's bill; on the front page,
+        a link back from the sign-in page and a wider picture for link previews.
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
    name the offshore Key Largo reefs' area once; then `flask capture-conditions --missing`

@@ -10,9 +10,11 @@ Errors are JSON: `{"error": "<message>"}` with a 4xx/5xx status. Any route that 
 network returns `503 {"error": "network disabled"}` when `NETWORK_ENABLED` is false.
 
 **Every route needs a signed-in account** (ADR 0055) except `GET /healthz`, `GET /favicon.ico`,
-`/static/` and the sign-in and link routes and pages below. Without one: `401 {"error": "sign in
+`/static/`, the front page `GET /welcome` and the sign-in and link routes and pages below
+(`PUBLIC_ENDPOINTS` in `src/thermocline/auth/__init__.py`). Without one: `401 {"error": "sign in
 first"}` under `/api/`; a page request (GET) goes to `/signin?next=<path>` and back after signing
-in; any other request gets a short 401 page. Unknown paths answer the same way. **A state-changing request
+in, except the home address with no query, which goes to `/welcome` (ADR 0062); any other request
+gets a short 401 page. Unknown paths answer the same way. **A state-changing request
 (POST, PUT, PATCH, DELETE) from another site is refused** with 403: `Sec-Fetch-Site` other than
 `same-origin`, or else an `Origin` whose host is not the request's (ADR 0056). Every route shows and changes only the signed-in account's
 own rows. **Every response** (pages, JSON, static files, errors) carries the headers in
@@ -125,6 +127,11 @@ or it is shared and you are an admin; ADR 0055).
 
 ## Pages — owner `thermocline.web`
 
+`GET /welcome` the front page, public (ADR 0062; template `web/welcome.html`, stylesheet
+`static/css/welcome.css`): what Thermocline is, in words and drawings of invented dives. The same
+for everyone, it reads nothing stored, runs no script and loads nothing from another site; it
+links `/signin` (or `/`, as "Open your map", when signed in) and the code (`SOURCE_URL` in
+`src/thermocline/web/__init__.py`). Not signed in, `GET /` with no query leads here.
 `GET /` map (the home screen; its site panel edits, moves and deletes a site you may change, or
 keeps your note on a shared one someone else added, and "+ Add a site" drops a new one, shared
 unless "Keep it private" is ticked, ADR 0055; a "Reefs" group toggles Allen Coral Atlas reef zones, ADR 0028; the Places
