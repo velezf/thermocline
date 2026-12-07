@@ -8,6 +8,9 @@
   --lb-faint: color-mix(in srgb, var(--ink) 58%, transparent);
   --lb-tint: color-mix(in srgb, var(--shallow) 7%, var(--paper));
   --lb-pen: var(--shallow);
+  /* Cold and warm water on paper: the theme's teal and amber, darkened to show on it. */
+  --lb-cold: color-mix(in srgb, var(--accent) 68%, var(--ink));
+  --lb-warm: color-mix(in srgb, var(--wish) 86%, var(--ink));
 }
 .logbook-page main { overflow-y: auto; }
 .logbook-page [hidden] { display: none !important; }
@@ -98,10 +101,12 @@
 /* profile */
 .profile { margin: 0 0 18px; border: 1px solid var(--lb-rule); border-radius: 3px; padding: 8px 10px 4px; background: var(--lb-tint); }
 .profile figcaption { display: flex; justify-content: space-between; align-items: baseline; }
-.legend { display: flex; gap: 14px; font-size: .7rem; color: var(--lb-faint); }
+.legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; font-size: .7rem; color: var(--lb-faint); }
+.key { white-space: nowrap; }
 .key::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
 .key-depth::before { background: var(--shallow); }
 .key-temp::before { height: 2px; background: var(--danger); }
+.key-tz::before { height: 3px; background: linear-gradient(90deg, var(--lb-cold), var(--lb-warm)); }
 .key-ndl::before { background: color-mix(in srgb, var(--wish) 45%, transparent); }
 .key-deco::before { background: color-mix(in srgb, var(--danger) 30%, transparent); }
 .profile-chart { position: relative; min-height: 120px; }
@@ -121,6 +126,15 @@
 .pf-cursor { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 2; }
 .pf-dot { fill: var(--shallow); stroke: var(--paper); stroke-width: 2; }
 .pf-hit { fill: transparent; cursor: crosshair; }
+/* Temperature by depth beside the profile, and the thermocline across both (ADR 0063). */
+.pf-thermo-band { fill: color-mix(in srgb, var(--accent) 24%, transparent); }
+.pf-thermo-label { fill: var(--lb-cold); font: 700 9px var(--font); letter-spacing: .14em; text-transform: uppercase; }
+.pf-tz { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pf-stop-cold { stop-color: var(--lb-cold); }
+.pf-stop-warm { stop-color: var(--lb-warm); }
+.pf-zline { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 2; }
+.pf-zdot { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
+.pf-note { margin: 2px 2px 6px; color: var(--lb-faint); font-size: .8rem; }
 .pf-readout {
   position: absolute; top: 6px; pointer-events: none; padding: 6px 9px; border-radius: 6px;
   background: color-mix(in srgb, var(--ink) 92%, transparent); color: var(--paper);
@@ -373,7 +387,7 @@
   .value.big { font-size: 1rem; }
   .profile { padding: 4px 6px 2px; }
   .profile-chart svg { max-height: 52mm; }
-  .pf-readout, .pf-cursor, .pf-dot { display: none; }
+  .pf-readout, .pf-cursor, .pf-dot, .pf-zline, .pf-zdot { display: none; }
   .columns { gap: 0 24px; }
   .form-list dt { padding: 4px 0 1px; }
   .form-list dd { padding: 2px 0 1px; min-height: 1.4em; font-size: .95rem; }

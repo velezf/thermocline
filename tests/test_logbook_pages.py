@@ -170,6 +170,23 @@ def test_no_samples_embeds_empty_list(client, day):
     assert json_script(page(client, f"/dives/{day['first']}"), "dive-samples") == []
 
 
+def test_the_profile_legend_names_temperature_by_depth(client, conn, day):
+    """The panel beside the profile (ADR 0063), drawn by static/js/logbook/thermocline.js."""
+    add_samples(conn, day["second"], [(0, 0.0, 27.5, None, None), (10, 5.0, 27.0, None, None)])
+    body = page(client, f"/dives/{day['second']}")
+    assert '<span class="key key-tz">temperature by depth</span>' in body
+    assert "key-tz" not in page(client, f"/dives/{day['first']}")  # no samples, no legend
+
+
+def test_the_chart_draws_its_depth_panel_from_the_thermocline_module(client):
+    chart = (STATIC / "js" / "logbook" / "profilechart.js").read_text()
+    assert 'from "./thermocline.js"' in chart
+    assert client.get("/static/js/logbook/thermocline.js").status_code == 200
+    css = (STATIC / "css" / "logbook.css").read_text()
+    for name in (".pf-tz", ".pf-thermo-band", ".pf-note", ".key-tz"):
+        assert name in css, name
+
+
 def test_dive_data_json_for_the_page_script(client, day):
     data = json_script(page(client, f"/dives/{day['second']}"), "dive-data")
     assert data["id"] == day["second"]

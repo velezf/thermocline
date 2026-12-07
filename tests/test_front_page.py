@@ -150,6 +150,16 @@ def test_its_drawings_take_their_colours_from_the_theme_too():
     assert not re.findall(r"\brgba?\(|\bhsla?\(", template)
 
 
+def test_its_drawings_have_a_name_for_screen_readers_and_no_hover_tooltip(signed_out, client):
+    """A browser shows an SVG's <title> as a tooltip over the drawing; aria-label names it
+    without one."""
+    page = _page(client)
+    pictures = [tag for tag in re.findall(r"<svg\b[^>]*>", page) if 'role="img"' in tag]
+    assert len(pictures) == 2
+    assert all(re.search(r'aria-label="[^"]{20,}"', tag) for tag in pictures), pictures
+    assert "<title" not in page.split("</head>", 1)[1]
+
+
 def test_nothing_on_it_comes_from_the_database(signed_out, client, make_site, make_dive):
     """A public page: no account's dives or sites can reach it."""
     before = _page(client)

@@ -83,7 +83,8 @@ function tempPoints(samples, maxPoints) {
 
 const TIME_STEPS_MIN = [1, 2, 5, 10, 15, 20, 30, 60, 120];
 
-export function buildProfile(samples, { width, height, margin, units = "metric", maxPoints } = {}) {
+// maxTimeTicks: the most steps the time axis may have (a narrow plot asks for fewer).
+export function buildProfile(samples, { width, height, margin, units = "metric", maxPoints, maxTimeTicks = 8 } = {}) {
   const plot = { x0: margin.left, x1: width - margin.right, y0: margin.top, y1: height - margin.bottom };
   const unit = unitLabel.depth(units);
   const withDepth = samples.filter((s) => s.depth_m != null);
@@ -113,7 +114,7 @@ export function buildProfile(samples, { width, height, margin, units = "metric",
 
   // time axis in whole minutes
   const minutes = (tMax - t0) / 60;
-  const tStep = TIME_STEPS_MIN.find((m) => minutes / m <= 8) ?? 240;
+  const tStep = TIME_STEPS_MIN.find((m) => minutes / m <= maxTimeTicks) ?? 240;
   const xTicks = ticks(0, minutes, 0, tStep).map((m) => ({ x: px(x(t0 + m * 60)), value: m, label: label(m) }));
   const yTicks = ticks(0, depthMax, 0, dStep).map((v) => ({
     y: px(plot.y0 + (v / depthMax) * (plot.y1 - plot.y0)), value: v, label: label(v),

@@ -54,8 +54,7 @@
     The code is open, so you can also run your own.</p>
 
   <figure class="wl-figure wl-dive">
-    <svg viewBox="0 0 1000 452" role="img" aria-labelledby="wl-dive-title wl-dive-desc">
-      <title id="wl-dive-title">An example dive, and the thermocline it passed through</title>
+    <svg viewBox="0 0 1000 452" role="img" aria-label="An example dive, and the thermocline it passed through" aria-describedby="wl-dive-desc">
       <desc id="wl-dive-desc">On the left, depth against time: down to 30.2 metres in six
         minutes, a slow climb, three minutes at 5 metres, 47 minutes in all. On the right,
         temperature against depth: 27 °C from the surface to about 17 metres, 21 °C below
@@ -106,7 +105,8 @@
       <text class="wl-note wl-note-cold" x="804" y="376">21 °C</text>
     </svg>
     <figcaption>A thermocline is the layer where the sea turns cold in a few metres. Your dive
-      computer records it on every dive; most logs never show it to you.</figcaption>
+      computer records the water's temperature all the way down; Thermocline draws it by
+      depth beside every profile, and marks the layer when you passed through one.</figcaption>
   </figure>
 </section>
 
@@ -151,9 +151,7 @@
       where that trip already is.</p>
   </div>
   <figure class="wl-figure wl-chart">
-    <svg viewBox="0 0 560 400" role="img" aria-labelledby="wl-chart-title">
-      <title id="wl-chart-title">An example chart: an island with a reef, depth contours, three
-        dived sites, one wishlist site, a wreck, a passing ship and the current</title>
+    <svg viewBox="0 0 560 400" role="img" aria-label="An example chart: an island with a reef, depth contours, three dived sites, one wishlist site, a wreck, a passing ship and the current">
       <defs>
         <linearGradient id="wl-g-sea" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" class="wl-stop-sea-near"/>
@@ -246,6 +244,7 @@
       gas and weights, a journal in your own words. Title it, tag it, gather dives into trips
       and courses, and print it when someone wants paper.</p>
     <ul class="wl-points">
+      <li>Temperature by depth beside each profile, with the thermocline marked if there was one.</li>
       <li>Import the same file twice and nothing doubles; what you wrote is never overwritten.</li>
       <li>Two computers on one dive show as one dive, with both logs kept.</li>
       <li>No computer that day? Enter the dive by hand.</li>
