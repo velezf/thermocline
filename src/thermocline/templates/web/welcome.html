@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{# The public front page (ADR 0062). Everything on it is written here: nothing comes from the
+   database, no script runs, and nothing loads from another site. The drawings are inline SVG
+   coloured by css/welcome.css (theme tokens only); every dive, place and number in them is an
+   invented example. Each section's "depth" is decoration: the page reads as a descent. #}
+{% block title %}Thermocline: a dive log built around an oceanographer's map{% endblock %}
+{% block body_class %}page-welcome{% endblock %}
+{% block head %}
+<meta name="description" content="A private, map-first scuba dive log: your dives on a chart of the sea, with the water's temperature, current and clarity from that day. By invitation, and open source.">
+<link rel="canonical" href="{{ origin }}/welcome">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Thermocline">
+<meta property="og:title" content="Thermocline: a dive log built around an oceanographer's map">
+<meta property="og:description" content="Your dives on a chart of the sea, with the water's temperature, current and clarity from that day. By invitation, and open source.">
+<meta property="og:url" content="{{ origin }}/welcome">
+<meta property="og:image" content="{{ origin }}{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/welcome.css') }}">
+{% endblock %}
+
+{% block header %}
+<header class="wl-top">
+  <a class="wl-brand" href="#top">
+    <img src="{{ url_for('static', filename='icons/thermocline.svg') }}" alt="" width="26" height="26">
+    Thermocline
+  </a>
+  <nav class="wl-nav" aria-label="On this page">
+    <a href="#chart">The map</a>
+    <a href="#dives">Your dives</a>
+    <a href="#sea">The sea that day</a>
+    <a href="#yours">Your data</a>
+  </nav>
+  <div class="wl-actions">
+    <a class="wl-quiet" href="{{ source_url }}">Source</a>
+    {% if signed_in %}<a class="wl-btn wl-btn-accent" href="/">Open your map</a>
+    {% else %}<a class="wl-btn wl-btn-accent" href="/signin">Sign in</a>{% endif %}
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="wl-column">
+
+<section class="wl-hero" id="top">
+  <p class="wl-depth">0 m · the surface</p>
+  <h1>A dive log built around an oceanographer's map.</h1>
+  <p class="wl-lede">Thermocline puts every dive back where it happened: on a chart of the sea,
+    beside the water's temperature, current and clarity from that day.</p>
+  <p class="wl-cta">
+    {% if signed_in %}<a class="wl-btn wl-btn-accent wl-btn-big" href="/">Open your map</a>
+    {% else %}<a class="wl-btn wl-btn-accent wl-btn-big" href="/signin">Sign in</a>{% endif %}
+    <a class="wl-btn wl-btn-big" href="{{ source_url }}">Read the source</a>
+  </p>
+  <p class="wl-fine">Accounts are by invitation: whoever runs a Thermocline sends you a link.
+    The code is open, so you can also run your own.</p>
+
+  <figure class="wl-figure wl-dive">
+    <svg viewBox="0 0 1000 452" role="img" aria-labelledby="wl-dive-title wl-dive-desc">
+      <title id="wl-dive-title">An example dive, and the thermocline it passed through</title>
+      <desc id="wl-dive-desc">On the left, depth against time: down to 30.2 metres in six
+        minutes, a slow climb, three minutes at 5 metres, 47 minutes in all. On the right,
+        temperature against depth: 27 °C from the surface to about 17 metres, 21 °C below
+        22 metres. A band marks the layer between them on both drawings.</desc>
+      <defs>
+        <linearGradient id="wl-g-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="wl-stop-area-top"/>
+          <stop offset="1" class="wl-stop-area-bottom"/>
+        </linearGradient>
+        <linearGradient id="wl-g-temp" gradientUnits="userSpaceOnUse" x1="0" y1="44" x2="0" y2="404">
+          <stop offset="0.42" class="wl-stop-warm"/>
+          <stop offset="0.6" class="wl-stop-cold"/>
+        </linearGradient>
+      </defs>
+
+      <g class="wl-grid">
+        <path d="M64 44H940M64 144H940M64 244H940M64 344H940"/>
+        <path d="M772 44V404M854 44V404M936 44V404"/>
+      </g>
+      <rect class="wl-band" x="64" y="214" width="876" height="50"/>
+      <text class="wl-band-label" x="130" y="243">thermocline</text>
+
+      <g class="wl-tick">
+        <text x="52" y="48" text-anchor="end">0</text>
+        <text x="52" y="148" text-anchor="end">10</text>
+        <text x="52" y="248" text-anchor="end">20</text>
+        <text x="52" y="348" text-anchor="end">30 m</text>
+        <text x="64" y="432" text-anchor="middle">0</text>
+        <text x="199.3" y="432" text-anchor="middle">10</text>
+        <text x="334.6" y="432" text-anchor="middle">20</text>
+        <text x="470" y="432" text-anchor="middle">30</text>
+        <text x="605.3" y="432" text-anchor="middle">40 min</text>
+        <text x="772" y="30" text-anchor="middle">20°</text>
+        <text x="854" y="30" text-anchor="middle">24°</text>
+        <text x="936" y="30" text-anchor="middle">28 °C</text>
+      </g>
+      <text class="wl-plot-title" x="64" y="22">an example dive</text>
+      <text class="wl-plot-title" x="772" y="12">temperature by depth</text>
+
+      <path class="wl-profile-area" fill="url(#wl-g-area)" d="M64.0 44.0C70.8 74.0 77.5 102.3 84.3 134.0C91.1 165.7 97.8 204.0 104.6 234.0C111.4 264.0 118.1 295.3 124.9 314.0C131.7 332.7 138.4 346.0 145.2 346.0C158.7 346.0 172.3 341.7 185.8 338.0C199.3 334.3 212.9 328.8 226.4 324.0C239.9 319.2 253.4 314.8 267.0 309.0C280.5 303.2 294.0 296.5 307.6 289.0C321.1 281.5 334.6 272.3 348.2 264.0C361.7 255.7 375.2 246.5 388.8 239.0C402.3 231.5 415.8 226.5 429.4 219.0C442.9 211.5 456.4 203.2 470.0 194.0C483.5 184.8 497.0 173.2 510.6 164.0C524.1 154.8 537.6 148.2 551.1 139.0C562.4 131.4 573.7 121.9 585.0 114.0C594.0 107.7 603.0 99.7 612.0 96.0C616.6 94.2 621.1 94.0 625.6 94.0C639.1 94.0 652.6 94.0 666.2 94.0C670.7 94.0 675.2 80.7 679.7 74.0C686.5 64.0 693.2 54.0 700.0 44.0Z"/>
+      <path class="wl-profile" pathLength="1" d="M64.0 44.0C70.8 74.0 77.5 102.3 84.3 134.0C91.1 165.7 97.8 204.0 104.6 234.0C111.4 264.0 118.1 295.3 124.9 314.0C131.7 332.7 138.4 346.0 145.2 346.0C158.7 346.0 172.3 341.7 185.8 338.0C199.3 334.3 212.9 328.8 226.4 324.0C239.9 319.2 253.4 314.8 267.0 309.0C280.5 303.2 294.0 296.5 307.6 289.0C321.1 281.5 334.6 272.3 348.2 264.0C361.7 255.7 375.2 246.5 388.8 239.0C402.3 231.5 415.8 226.5 429.4 219.0C442.9 211.5 456.4 203.2 470.0 194.0C483.5 184.8 497.0 173.2 510.6 164.0C524.1 154.8 537.6 148.2 551.1 139.0C562.4 131.4 573.7 121.9 585.0 114.0C594.0 107.7 603.0 99.7 612.0 96.0C616.6 94.2 621.1 94.0 625.6 94.0C639.1 94.0 652.6 94.0 666.2 94.0C670.7 94.0 675.2 80.7 679.7 74.0C686.5 64.0 693.2 54.0 700.0 44.0"/>
+      <circle class="wl-point" cx="145.2" cy="346" r="5"/>
+      <text class="wl-note" x="158" y="368">30.2 m</text>
+      <text class="wl-note" x="604" y="76" text-anchor="end">3 min at 5 m</text>
+
+      <path class="wl-temp" pathLength="1" stroke="url(#wl-g-temp)" d="M919.6 44V180C919.6 222 792.5 256 792.5 300V404"/>
+      <text class="wl-note wl-note-warm" x="908" y="124" text-anchor="end">27 °C</text>
+      <text class="wl-note wl-note-cold" x="804" y="376">21 °C</text>
+    </svg>
+    <figcaption>A thermocline is the layer where the sea turns cold in a few metres. Your dive
+      computer records it on every dive; most logs never show it to you.</figcaption>
+  </figure>
+</section>
+
+<section class="wl-why" aria-label="What is different">
+  <article>
+    <h2>The map is the home screen.</h2>
+    <p>Most dive logs are a list with a map attached. Here the sea comes first, and the list
+      is one click away.</p>
+  </article>
+  <article>
+    <h2>The ocean's data sits beside yours.</h2>
+    <p>Satellite sea temperature, modelled currents, water clarity, reef zones, wrecks, even
+      the ships passing overhead.</p>
+  </article>
+  <article>
+    <h2>Nothing is locked in.</h2>
+    <p>Your whole log leaves whenever you like, as a file Subsurface opens or as the database
+      itself.</p>
+  </article>
+</section>
+
+<section class="wl-feature" id="chart">
+  <div class="wl-text">
+    <p class="wl-depth">5 m · the map</p>
+    <h2>Your dives on a chart of the sea</h2>
+    <p>The places you have dived are teal; the ones you still want are amber. Under them is an
+      ocean chart with depth shading, satellite imagery, or bathymetry that hands over to
+      NOAA's nautical charts in US waters.</p>
+    <p>Then switch on what the water is doing:</p>
+    <ul class="wl-chips">
+      <li>Sea surface temperature</li>
+      <li>Temperature anomaly</li>
+      <li>Current speed and direction</li>
+      <li>Wind and current as moving particles</li>
+      <li>Chlorophyll, for water clarity</li>
+      <li>Reef zones</li>
+      <li>Wrecks and dive spots</li>
+      <li>Dive shops</li>
+      <li>Live ships</li>
+    </ul>
+    <p class="wl-fine">New dives wait in an inbox until you place them, and the picker opens
+      where that trip already is.</p>
+  </div>
+  <figure class="wl-figure wl-chart">
+    <svg viewBox="0 0 560 400" role="img" aria-labelledby="wl-chart-title">
+      <title id="wl-chart-title">An example chart: an island with a reef, depth contours, three
+        dived sites, one wishlist site, a wreck, a passing ship and the current</title>
+      <defs>
+        <linearGradient id="wl-g-sea" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" class="wl-stop-sea-near"/>
+          <stop offset="1" class="wl-stop-sea-far"/>
+        </linearGradient>
+        <linearGradient id="wl-g-sst" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" class="wl-stop-cold"/>
+          <stop offset="1" class="wl-stop-warm"/>
+        </linearGradient>
+        <filter id="wl-f-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="20"/></filter>
+        <clipPath id="wl-clip-chart"><rect width="560" height="400" rx="14"/></clipPath>
+      </defs>
+      <g clip-path="url(#wl-clip-chart)">
+        <rect width="560" height="400" fill="url(#wl-g-sea)"/>
+        <path class="wl-warm" filter="url(#wl-f-soft)" d="M-30 40C70 20 170 60 236 128C282 176 258 252 186 266C104 282 40 250-30 262Z"/>
+        <g class="wl-contour">
+          <path d="M214 44C330-52 574-14 610 134C636 232 546 326 420 316C312 308 236 244 218 166C206 116 198 76 214 44Z"/>
+          <path d="M262 56C346-10 520 12 556 128C580 204 516 280 420 272C332 266 276 214 262 152C254 112 248 82 262 56Z"/>
+          <path d="M-10 236C84 214 150 282 232 318C316 354 430 350 572 306"/>
+          <path d="M-10 302C92 290 160 342 252 368C344 392 452 384 572 356"/>
+          <path d="M-10 150C52 142 110 168 160 206"/>
+        </g>
+        <path class="wl-reef" d="M296 62C364 16 494 34 530 122C552 186 504 250 420 244C346 240 300 198 286 146C278 112 280 84 296 62Z"/>
+        <path class="wl-land" d="M330 78C380 46 468 62 498 124C518 172 480 216 420 212C362 208 332 178 320 140C312 112 314 92 330 78Z"/>
+        <g class="wl-hill">
+          <path d="M356 98C392 76 452 88 472 130C486 162 458 190 420 188C380 186 358 164 350 138C344 120 346 108 356 98Z"/>
+          <path d="M388 118C408 106 440 112 450 136C456 152 440 166 420 164C400 162 388 150 384 138C382 130 382 124 388 118Z"/>
+        </g>
+        <g class="wl-current">
+          <path d="M40 92q34-14 66-2"/>
+          <path d="M78 132q36-12 70 2"/>
+          <path d="M34 176q32-10 62 4"/>
+          <path d="M120 186q34-8 66 8"/>
+          <path d="M150 84q30-12 60-2"/>
+          <path d="M64 226q30-6 58 10"/>
+        </g>
+        <g class="wl-sounding">
+          <text x="228" y="100">18</text>
+          <text x="246" y="216">31</text>
+          <text x="180" y="262">46</text>
+          <text x="96" y="342">120</text>
+          <text x="470" y="296">27</text>
+          <text x="392" y="360">64</text>
+        </g>
+        <g class="wl-wreck" transform="translate(146 296)">
+          <ellipse rx="22" ry="11"/>
+          <path d="M-13 0H13M-7-5V5M0-6V6M7-5V5"/>
+        </g>
+        <text class="wl-map-label" x="174" y="300">wreck, 24 m</text>
+        <g class="wl-ship" transform="translate(112 54) rotate(108)">
+          <path class="wl-wake" d="M0 12V44"/>
+          <path d="M0-12L7 9H-7Z"/>
+        </g>
+        <text class="wl-map-label" x="128" y="48">11 kn</text>
+        <g class="wl-site">
+          <circle class="wl-halo" cx="292" cy="186" r="13"/>
+          <circle cx="292" cy="186" r="6"/>
+          <circle cx="352" cy="240" r="6"/>
+          <circle cx="282" cy="118" r="6"/>
+        </g>
+        <g class="wl-site wl-site-wish">
+          <circle class="wl-halo" cx="486" cy="250" r="13"/>
+          <circle cx="486" cy="250" r="6"/>
+        </g>
+        <text class="wl-map-label wl-map-label-strong" x="204" y="182">Crystal Bay</text>
+        <text class="wl-map-label" x="500" y="232">someday</text>
+        <g class="wl-scale">
+          <path d="M24 372H104M24 366V378M104 366V378"/>
+          <text x="64" y="362" text-anchor="middle">2 km</text>
+        </g>
+        <g class="wl-legend">
+          <rect x="436" y="368" width="100" height="8" rx="4" fill="url(#wl-g-sst)"/>
+          <text x="436" y="360">26</text>
+          <text x="536" y="360" text-anchor="end">30 °C</text>
+        </g>
+      </g>
+    </svg>
+  </figure>
+</section>
+
+<section class="wl-feature wl-flip" id="dives">
+  <div class="wl-text">
+    <p class="wl-depth">12 m · the log</p>
+    <h2>Every dive, sample by sample</h2>
+    <p>Thermocline reads the export from Shearwater Cloud with libdivecomputer, the library
+      Subsurface is built on. It keeps every sample your computer recorded (depth,
+      temperature, tank pressure, deco) and the original bytes as well, so a better parser
+      can read them again later.</p>
+    <p>Each dive gets a page that looks like a logbook page: the profile, the numbers, your
+      gas and weights, a journal in your own words. Title it, tag it, gather dives into trips
+      and courses, and print it when someone wants paper.</p>
+    <ul class="wl-points">
+      <li>Import the same file twice and nothing doubles; what you wrote is never overwritten.</li>
+      <li>Two computers on one dive show as one dive, with both logs kept.</li>
+      <li>No computer that day? Enter the dive by hand.</li>
+      <li>Metres or feet, your choice.</li>
+    </ul>
+  </div>
+  <figure class="wl-figure wl-sheet-wrap">
+    <div class="wl-sheet">
+      <div class="wl-sheet-head">
+        <span>Dive 86</span>
+        <span>Sat 14 June 2025 · 09:12</span>
+      </div>
+      <p class="wl-sheet-title">Mola at the cleaning station</p>
+      <p class="wl-sheet-site">Crystal Bay, Nusa Penida</p>
+      <dl class="wl-stats">
+        <div><dt>Max depth</dt><dd>30.2 <small>m</small></dd></div>
+        <div><dt>Bottom time</dt><dd>47 <small>min</small></dd></div>
+        <div><dt>Water temp</dt><dd>21 <small>°C</small></dd></div>
+        <div><dt>Visibility</dt><dd>25 <small>m</small></dd></div>
+      </dl>
+      <svg class="wl-mini" viewBox="0 0 320 96" aria-hidden="true">
+        <path class="wl-mini-band" d="M0 51H320V64H0Z"/>
+        <path class="wl-mini-area" d="M2 4C12 30 22 60 34 78C40 86 44 88 50 87C90 82 130 70 170 54C205 40 240 28 268 19C276 17 282 16 290 16H306C310 16 314 8 318 4Z"/>
+        <path class="wl-mini-line" d="M2 4C12 30 22 60 34 78C40 86 44 88 50 87C90 82 130 70 170 54C205 40 240 28 268 19C276 17 282 16 290 16H306C310 16 314 8 318 4"/>
+        <path class="wl-mini-temp" d="M2 24H20C30 24 30 74 42 74H148C162 74 164 24 178 24H318"/>
+      </svg>
+      <dl class="wl-kit">
+        <div><dt>Gas</dt><dd>EAN32</dd></div>
+        <div><dt>Pressure</dt><dd>200 → 60 bar</dd></div>
+        <div><dt>Weight</dt><dd>4 kg</dd></div>
+        <div><dt>Buddy</dt><dd>Sam</dd></div>
+      </dl>
+      <p class="wl-journal">Thermocline at 18 m: six degrees colder in two kicks. Three mola
+        came up from the deep to be cleaned and nobody breathed for a minute.</p>
+      <p class="wl-tags"><span>drift</span><span>mola mola</span><span>cold</span></p>
+    </div>
+    <figcaption>An invented dive, on a page laid out like the real one.</figcaption>
+  </figure>
+</section>
+
+<section class="wl-feature wl-thermo" id="sea">
+  <div class="wl-text">
+    <p class="wl-depth">18 m · the thermocline</p>
+    <h2>The sea that day</h2>
+    <p>Once a dive has a place and a date, one click looks up what the water was doing there
+      and keeps it with the dive: sea temperature, current, waves, clarity, the moon, and
+      how heat-stressed the reef was.</p>
+    <p>Every value names the dataset it came from. It is captured once and never rewritten,
+      so the page still says what the sea was like long after the forecasts have moved on.</p>
+  </div>
+  <figure class="wl-figure">
+    <dl class="wl-conditions">
+      <div><dt>Sea surface</dt><dd>27.4 °C</dd><dd class="wl-src">MUR satellite analysis</dd></div>
+      <div><dt>Current</dt><dd>1.2 kn toward WSW</dd><dd class="wl-src">Copernicus Marine model</dd></div>
+      <div><dt>Waves</dt><dd>1.1 m</dd><dd class="wl-src">WaveWatch III model</dd></div>
+      <div><dt>Chlorophyll</dt><dd>0.21 mg/m³</dd><dd class="wl-src">MODIS Aqua</dd></div>
+      <div><dt>Moon</dt><dd>Waxing gibbous, 82%</dd><dd class="wl-src">worked out, not looked up</dd></div>
+      <div><dt>Coral bleaching</dt><dd>No Stress</dd><dd class="wl-src">NOAA Coral Reef Watch</dd></div>
+    </dl>
+    <figcaption>Example values, in the fields a dive's page keeps.</figcaption>
+  </figure>
+</section>
+
+<section class="wl-feature wl-flip" id="outlook">
+  <div class="wl-text">
+    <p class="wl-depth">24 m · tomorrow</p>
+    <h2>Is it diveable tomorrow?</h2>
+    <p>For any site on the sea, a three-day outlook from forecast wind, waves and current,
+      judged against how exposed that particular site is: the same swell is nothing in a
+      sheltered bay and a problem on an open point.</p>
+    <p>There are four levels, named the way divers talk. The fourth is ruder than these
+      three.</p>
+  </div>
+  <figure class="wl-figure">
+    <ol class="wl-outlook">
+      <li class="wl-l1"><span class="wl-day">Sat</span><b>Sunday afternoons and wide boulevards</b>
+        <span class="wl-why-line">wind offshore · waves 0.4 m · slack current</span></li>
+      <li class="wl-l2"><span class="wl-day">Sun</span><b>Sporty</b>
+        <span class="wl-why-line">wind onshore · waves 1.2 m</span></li>
+      <li class="wl-l3"><span class="wl-day">Mon</span><b>Expect to self-rescue</b>
+        <span class="wl-why-line">waves 2.4 m · strong current</span></li>
+    </ol>
+    <figcaption>An example outlook. It is a hint, not a dive plan.</figcaption>
+  </figure>
+</section>
+
+<section class="wl-yours" id="yours">
+  <p class="wl-depth">30 m · yours</p>
+  <h2>Yours, and it stays that way</h2>
+  <div class="wl-grid-cards">
+    <article>
+      <h3>Passkeys, no passwords</h3>
+      <p>Sign in with Face ID, Touch ID, Windows Hello or your phone. There is no password to
+        forget, reuse or steal.</p>
+    </article>
+    <article>
+      <h3>By invitation</h3>
+      <p>There is no sign-up form. Each Thermocline is a small server someone runs for the
+        divers they invite.</p>
+    </article>
+    <article>
+      <h3>Your log is yours alone</h3>
+      <p>Dives, trips and journals belong to one account, and no one else's pages show them.
+        Dive sites are a shared catalog, and you can keep a site to yourself.</p>
+    </article>
+    <article>
+      <h3>Said plainly</h3>
+      <p>Whoever runs the server can read its database. The invitation tells you so before
+        you join, because you should know who you are trusting.</p>
+    </article>
+    <article>
+      <h3>Take it all with you</h3>
+      <p>Export the whole log for Subsurface, or download a checked copy of your own data,
+        any time, from the Data tab.</p>
+    </article>
+    <article>
+      <h3>Open source</h3>
+      <p>MIT licensed. Read it, run it on your own computer, or host it for your own
+        friends.</p>
+    </article>
+  </div>
+</section>
+
+<footer class="wl-foot">
+  <p class="wl-depth">36 m · the bottom</p>
+  <p class="wl-foot-cta">
+    {% if signed_in %}<a class="wl-btn wl-btn-accent wl-btn-big" href="/">Open your map</a>
+    {% else %}<a class="wl-btn wl-btn-accent wl-btn-big" href="/signin">Sign in</a>{% endif %}
+    <a class="wl-btn wl-btn-big" href="{{ source_url }}">Get the source</a>
+    <a class="wl-quiet" href="#top">Back to the surface ↑</a>
+  </p>
+  <p class="wl-credits">The app's charts and ocean layers come from Esri, GEBCO, NOAA, NASA
+    GIBS, Copernicus Marine, OpenStreetMap and the Allen Coral Atlas. Not for navigation.</p>
+</footer>
+
+</div>
+{% endblock %}

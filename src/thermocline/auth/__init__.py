@@ -10,7 +10,8 @@ Every request, in order:
    (ADR 0058: ``LOCAL_ACCOUNT``, for a request from this machine with no proxy header).
 4. **Every route is private** (ADR 0055) unless its endpoint is in ``PUBLIC_ENDPOINTS``:
    anyone else gets 401 (JSON under ``/api/``), and a page request goes to ``/signin``,
-   coming back afterwards.
+   coming back afterwards. The bare home address goes to the public front page instead
+   (ADR 0062).
 
 Owned queries take the owner from ``current_owner()``, never from the request.
 """
@@ -38,7 +39,10 @@ RATE_LIMITED = frozenset(
     {"auth.signin_options", "auth.signin_verify", "auth.link_options", "auth.link_verify"}
 )
 PAGES = frozenset({"auth.signin_page", "auth.invite_page", "auth.recover_page"})
-PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon"}) | RATE_LIMITED | PAGES
+# The public front page (thermocline.web, ADR 0062). Someone not signed in who asks for the
+# home address is sent here, to read what this is before being asked for a passkey.
+FRONT_PAGE = "web.welcome_page"
+PUBLIC_ENDPOINTS = frozenset({"static", "healthz", "favicon", FRONT_PAGE}) | RATE_LIMITED | PAGES
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 LOOPBACK = frozenset({"127.0.0.1", "::1"})
 # Any of these means the request came through a proxy (Caddy adds X-Forwarded-For, ADR 0054).
@@ -115,6 +119,16 @@ def _session_account() -> sqlite3.Row | None:
     return sessions.find(get_db(), token) if token else None
 
 
+def _front_door() -> bool:
+    """The home address with nothing after it. With a query it is a link into the map
+    (``/?site=...``), which goes through sign-in and comes back."""
+    return (
+        request.path == "/"
+        and not request.query_string
+        and FRONT_PAGE in current_app.view_functions
+    )
+
+
 def _sign_in():
     if request.method in UNSAFE_METHODS and _cross_site():
         if request.path.startswith("/api/"):
@@ -132,7 +146,10 @@ def _sign_in():
     if g.account is None and request.endpoint not in PUBLIC_ENDPOINTS:
         if request.path.startswith("/api/"):
             return {"error": "sign in first"}, 401
-        if request.method == "GET":  # a page: sign in, then come back to it
+        if request.method == "GET":
+            if _front_door():
+                return redirect(url_for(FRONT_PAGE))
+            # any other page: sign in, then come back to it
             return redirect(url_for("auth.signin_page", next=request.full_path.rstrip("?")))
         return UNAUTHORIZED_PAGE, 401, {"Content-Type": "text/html; charset=utf-8"}
     return None
