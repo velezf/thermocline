@@ -2,7 +2,7 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-12-06)
+## Status (2026-12-07)
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
@@ -37,8 +37,10 @@ the pages with stream 4's second branch). The database is versioned
 Imports read the uploaded file in a separate, locked-down worker process (stream 5,
 `feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
 Linux the worker can't open files, use the network or run programs once it holds its input.
-ADRs 0001–0057, 0059 and 0062 are accepted; 0025 in part; 0058, 0060 and 0061 proposed (index:
-`docs/adr/README.md`).
+ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060 and 0061 proposed
+(index: `docs/adr/README.md`).
+A dive's page draws temperature by depth beside the profile and marks the thermocline when
+the dive passed through one (ADR 0063, built 2026-12-07); in Frank's log one dive has one.
 A public front page (`/welcome`, ADR 0062, built 2026-12-06) says what Thermocline is to anyone
 not signed in, who is sent there from the bare home address; it shows invented dives only.
 **`feat/infra` (stream 6) merged into `main` on 2026-12-05:** the CDK app in `infra/` (two
@@ -117,6 +119,7 @@ ADR 0043).
 | One-time `ruff format` (45 files, formatting only) | `chore/ruff-format` | `src/`, `tests/` |
 | CI on GitHub Actions; the container image (gunicorn, libdivecomputer, an allowlist of what goes in) and its smoke test | `feat/ci` | `.github/workflows/`, `Dockerfile`, `gunicorn.conf.py`, `scripts/smoke-image.sh` |
 | A public front page at `/welcome`; signed out, the bare home address leads there (ADR 0062) | `feat/front-page` | `thermocline.web`, `.auth`, `templates/base.html` |
+| Temperature by depth beside the profile, with the thermocline marked (ADR 0063); no tooltips over the front page's drawings | `feat/thermocline-chart` | `thermocline.logbook`, `.web` |
 | Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 | Passkeys, server side: migration 4; sign-in, invitation and recovery links, sessions, passkey management, the cross-site check, rate limits, the audit log; tested through a software authenticator (`tests/softauthn.py`) | `feat/passkeys` | `thermocline.auth` |
 | Passkeys, pages: `/signin`, `/invite`, `/recover`, `/account`; signed-out pages go to sign-in; your name in the top bar; `static/js/auth/` and its `node --test` suite | `feat/passkey-pages` | `thermocline.auth`, `templates/auth/`, `static/js/auth/` |
@@ -412,8 +415,9 @@ ADR 0060. Still open:
        `d0768ac` succeeded too.
      - The public front page (`feat/front-page`, ADR 0062).
    - **Next:**
-     1. Once `feat/front-page` is deployed: open `https://thermocline.blue/` signed out
-        (a private window) and read the page on a phone too.
+     1. The front page is live (`05fc536`, deployed 2026-12-06). Once
+        `feat/thermocline-chart` is deployed: open a few dives on `thermocline.blue`, among
+        them the cold one that has a thermocline.
      2. **The uptime workflow** (ADR 0061 "Still open", the one thing that keeps it
         `proposed`). GitHub started three scheduled runs in the first 23 hours, six to nine
         hours apart. Frank, 2026-12-06: that is fine, "but an email would be nice". Still to
@@ -430,7 +434,9 @@ ADR 0060. Still open:
         activated `Environment` and `CostCenter` on 2026-12-06. Nothing to do here.
      5. Later: let the uptime check see the age of the newest backup; a full
         Content-Security-Policy; the budget against January 2027's bill; on the front page,
-        a link back from the sign-in page and a wider picture for link previews.
+        a link back from the sign-in page and a wider picture for link previews; on a dive's
+        page, a "Water temp" range without the first, air-warmed reading (ADR 0063); a top
+        bar that fits a phone's screen.
 1. Frank places sites from `/inbox` for the 17 dives still without one, or selects a day's
    dives in the logbook and uses Change site; on `/sites`, **Fill in missing areas**, then
    name the offshore Key Largo reefs' area once; then `flask capture-conditions --missing`
