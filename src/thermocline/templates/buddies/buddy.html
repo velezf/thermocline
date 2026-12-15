@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}{{ buddy.name }} · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('buddies') }}
+  <article class="sheet ledger">
+    <header class="ledger-head"><h1>{{ buddy.name }}</h1></header>
+    {% if dives %}
+    <div class="cards">
+      {% for d in dives %}
+      <a class="dive-card" href="/buddies/{{ buddy.id }}/dives/{{ d.id }}">
+        <span class="card-no">No. {{ d.dive_number if d.dive_number is not none else '—' }}</span>
+        {% if d.title %}<span class="card-title">{{ d.title }}</span>{% endif %}
+        <span class="card-date">{{ sheet.long_date(d.start_local) }} · {{ sheet.clock(d.start_local) }}</span>
+        <span class="card-site">{% if d.site_name %}{{ d.site_name }}{% elif d.at_private_site %}<em>a private site</em>{% else %}<em>no site yet</em>{% endif %}</span>
+        <span class="card-stats">
+          <span title="Max depth">{{ m.q('depth', d.max_depth_m) }}</span>
+          <span title="Bottom time">{{ sheet.minutes(d.duration_s) }}</span>
+          <span title="Water temperature">{{ m.q('temp', d.min_temp_c) }}</span>
+          {% if d.rating %}<span class="card-stars">{{ m.stars(d.rating) }}</span>{% endif %}
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty-note">{{ buddy.name }} hasn't shared any dives yet.</p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/buddies/dive.js') }}"></script>
+{% endblock %}

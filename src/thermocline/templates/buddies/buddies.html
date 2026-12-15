@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}Buddies · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  {{ m.subnav('buddies') }}
+  <article class="sheet ledger" id="buddies">
+    <header class="ledger-head"><h1>Buddies</h1></header>
+    <p class="status" id="buddy-status" role="status"></p>
+
+    {% if asking %}
+    <h2>Waiting for your answer</h2>
+    <ul class="people">
+      {% for p in asking %}
+      <li data-person="{{ p.id }}"><span class="person">{{ p.name }}</span> wants to be buddies
+        <span class="person-actions"><button type="button" class="btn" data-action="accept">Accept</button>
+        <button type="button" class="btn btn-quiet" data-action="decline">Decline</button></span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <h2>Your buddies</h2>
+    {% if buddies %}
+    <ul class="people">
+      {% for p in buddies %}
+      <li data-person="{{ p.id }}" data-name="{{ p.name }}"><a class="person" href="/buddies/{{ p.id }}">{{ p.name }}</a>
+        <small>{{ p.dives }} shared dive{{ '' if p.dives == 1 else 's' }}</small>
+        <span class="person-actions"><button type="button" class="btn btn-quiet" data-action="end">End</button></span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty-note">None yet. Buddies see each other's shared dives.</p>
+    {% endif %}
+
+    {% if asked or others %}
+    <h2>People on Thermocline</h2>
+    <ul class="people">
+      {% for p in asked %}
+      <li data-person="{{ p.id }}"><span class="person">{{ p.name }}</span> <small>asked</small>
+        <span class="person-actions"><button type="button" class="btn btn-quiet" data-action="cancel">Take back</button></span></li>
+      {% endfor %}
+      {% for p in others %}
+      <li data-person="{{ p.id }}"><span class="person">{{ p.name }}</span>
+        <span class="person-actions"><button type="button" class="btn" data-action="ask">Ask to be buddies</button></span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <h2>What you share</h2>
+    <p>{{ shared }} of your {{ total }} dive{{ '' if total == 1 else 's' }} {{ 'is' if shared == 1 else 'are' }} open to your buddies.
+      They see the place, times, depths, profile, conditions, title and rating. Gear, tags and people stay yours, and the journal too unless you share it on the dive's page.</p>
+    <p class="sharing-row">
+      <label>New dives are open to <select id="new-dives">
+        <option value="buddies"{% if new_dives == 'buddies' %} selected{% endif %}>your buddies</option>
+        <option value="private"{% if new_dives == 'private' %} selected{% endif %}>only you</option>
+      </select></label>
+    </p>
+    {% if total %}
+    <p class="sharing-row">
+      <button type="button" class="btn" data-all="buddies"{% if shared == total %} disabled{% endif %}>Share all my dives</button>
+      <button type="button" class="btn btn-quiet" data-all="private"{% if not shared %} disabled{% endif %}>Make all private</button>
+    </p>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/buddies/buddies.js') }}"></script>
+{% endblock %}

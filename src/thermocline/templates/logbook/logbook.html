@@ -44,6 +44,11 @@
         <label>Tank <input name="tank" type="text" autocomplete="off"></label>
         <label>Entry <input name="entry" type="text" autocomplete="off" placeholder="boat, shore"></label>
         <label><span>Weight (<span id="batch-weight-unit">lb</span>)</span> <input name="weight" type="text" inputmode="decimal" autocomplete="off"></label>
+        <label>Who can see them <select name="audience">
+          <option value="">Keep each dive's own</option>
+          <option value="buddies">Your buddies</option>
+          <option value="private">Only you</option>
+        </select></label>
         <label class="wide">Add tags <input name="tags" type="text" autocomplete="off" placeholder="comma-separated, or pick below"></label>
         <div class="wide tag-suggest" id="batch-tag-suggestions" aria-label="Tag suggestions"></div>
       </div>

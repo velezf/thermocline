@@ -561,3 +561,13 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 @media print {
   .session { break-inside: avoid; }
 }
+
+/* buddies and sharing (ADR 0057) */
+#buddies h2, .sharing h2 { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin: 26px 0 10px; }
+.people { list-style: none; margin: 0; padding: 0; }
+.people li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid #0000001a; }
+.people .person { font-weight: 600; overflow-wrap: anywhere; }
+.people .person-actions { margin-left: auto; display: flex; gap: 8px; }
+.sharing label, .sharing-row { display: inline-flex; align-items: center; gap: 8px; margin: 0 18px 6px 0; }
+.sharing .hint { font-size: .8rem; color: var(--lb-faint); margin: 4px 0 18px; }
+.tab-badge { background: var(--accent); color: var(--abyss); border-radius: 999px; padding: 1px 8px; font-size: .75rem; font-weight: 600; }

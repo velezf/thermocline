@@ -57,6 +57,8 @@
   <a href="/trips"{% if active == 'trips' %} aria-current="page"{% endif %}>Trips</a>
   <a href="/courses"{% if active == 'courses' %} aria-current="page"{% endif %}>Courses</a>
   <a href="/sites"{% if active == 'sites' %} aria-current="page"{% endif %}>Sites</a>
+  {% set waiting = buddy_requests_waiting() %}
+  <a href="/buddies"{% if active == 'buddies' %} aria-current="page"{% endif %}>Buddies{% if waiting %} <span class="tab-badge">{{ waiting }} request{{ '' if waiting == 1 else 's' }}</span>{% endif %}</a>
   <a href="/data"{% if active == 'data' %} aria-current="page"{% endif %}>Data</a>
 </nav>
 {%- endmacro %}

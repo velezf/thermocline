@@ -17,6 +17,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..buddies.sharing import new_dive_audience
 from .reading import GARMIN, SHEARWATER, DiveReading, Reader
 
 # raw_log.format, by importer.
@@ -161,8 +162,8 @@ def _insert_dive(conn, owner: int, dive: DiveReading, result: ImportResult) -> i
             user_id, fingerprint, computer_vendor, computer_model, computer_serial, dive_number,
             start_local, duration_s, max_depth_m, avg_depth_m, min_temp_c, max_temp_c,
             surface_pressure_bar, dive_mode, gases_json, source_location, source_site,
-            buddy, journal, import_source_id, gps_lat, gps_lon
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            buddy, journal, import_source_id, gps_lat, gps_lon, audience
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             owner,
             dive.fingerprint,
@@ -186,6 +187,7 @@ def _insert_dive(conn, owner: int, dive: DiveReading, result: ImportResult) -> i
             result.import_source_id,
             dive.gps_lat,
             dive.gps_lon,
+            new_dive_audience(conn, owner),
         ),
     )
     dive_id = cur.lastrowid

@@ -96,30 +96,7 @@
     <section class="conditions" aria-label="Ocean conditions">
       <h2>Ocean conditions</h2>
       {% if cond %}
-      <div id="conditions" class="cond-grid">
-        <div class="cond"><span class="label">Sea surface</span><span class="value">{{ m.q('temp', cond.sst_c, 1) }}</span></div>
-        <div class="cond"><span class="label">Current</span><span class="value">
-          {% if cond.current_dir_deg is not none %}
-          <svg class="current-arrow" viewBox="-10 -10 20 20" width="22" height="22" aria-hidden="true"><g transform="rotate({{ cond.current_dir_deg }})"><path d="M0,8 L0,-7 M-4,-3 L0,-8 L4,-3"/></g></svg>
-          {% endif %}
-          {{ m.q('knots', cond.current_speed_ms) }}
-          {% if cond.current_dir_deg is not none %}<small>toward {{ sheet.compass(cond.current_dir_deg) }} ({{ '%.0f'|format(cond.current_dir_deg) }}°)</small>{% endif %}
-        </span></div>
-        <div class="cond"><span class="label">Chlorophyll</span><span class="value">{% if cond.chlorophyll_mg_m3 is not none %}{{ '%.2f'|format(cond.chlorophyll_mg_m3) }} <small>mg/m³</small>{% else %}—{% endif %}</span></div>
-        <div class="cond"><span class="label">Clarity (Kd490)</span><span class="value">{% if cond.kd490_per_m is not none %}{{ '%.3f'|format(cond.kd490_per_m) }} <small>/m · {{ sheet.clarity_label(cond.kd490_per_m) }}</small>{% else %}—{% endif %}</span></div>
-        <div class="cond"><span class="label">Waves</span><span class="value">{{ m.q('depth', cond.wave_height_m, 1) }}</span></div>
-        <div class="cond"><span class="label">Moon</span><span class="value">
-          {% if cond.moon_phase is not none %}
-          <svg class="moon" viewBox="-11 -11 22 22" width="22" height="22" aria-hidden="true"><circle r="10" class="moon-dark"/><path class="moon-lit" d="{{ sheet.moon_lit_path(cond.moon_phase, 10) }}"/></svg>
-          {{ sheet.moon_name(cond.moon_phase) }}{% if cond.moon_illumination is not none %} <small>{{ '%.0f'|format(cond.moon_illumination * 100) }}%</small>{% endif %}
-          {% else %}—{% endif %}
-        </span></div>
-        {% set level = sheet.bleaching_level(cond.bleaching_alert) %}
-        <div class="cond cond-wide"><span class="label">Coral bleaching</span><span class="value">
-          {% if cond.bleaching_alert %}<span class="alert-chip level-{{ level if level is not none else 'x' }}">{{ cond.bleaching_alert }}</span>{% else %}—{% endif %}
-          {% if cond.dhw_c_weeks is not none %}<small>{{ '%.1f'|format(cond.dhw_c_weeks) }} °C-weeks heat stress</small>{% endif %}
-        </span></div>
-      </div>
+      {% include "logbook/_conditions.html" %}
       <details class="sources">
         <summary>Sources · captured {{ sheet.long_date(cond.captured_at) }}</summary>
         <ul>
@@ -159,6 +136,16 @@
           <button type="button" class="btn" data-action="save-journal">Save</button>
         </div>
       </div>
+    </section>
+
+    <section class="sharing no-print" aria-label="Sharing">
+      <h2>Sharing</h2>
+      <label>Who can see this dive <select id="dive-audience">
+        <option value="private"{% if dive.audience == 'private' %} selected{% endif %}>Only you</option>
+        <option value="buddies"{% if dive.audience == 'buddies' %} selected{% endif %}>Your buddies</option>
+      </select></label>
+      <label class="notes-shared"><input type="checkbox" id="notes-shared"{% if dive.notes_shared %} checked{% endif %}> with the journal</label>
+      <p class="hint">Buddies see the place, times, depths, profile, conditions, title and rating. Gear, tags and people stay yours. <a href="/buddies">Buddies</a></p>
     </section>
 
     <section class="where-map">

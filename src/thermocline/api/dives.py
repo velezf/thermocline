@@ -11,6 +11,7 @@ from datetime import datetime
 from flask import jsonify, url_for
 
 from ..auth import current_owner
+from ..buddies.sharing import AUDIENCES, new_dive_audience
 from ..db import get_db
 from ..libdc import DIVEMODES
 from .blueprint import (
@@ -51,7 +52,8 @@ TEXT_FIELDS = frozenset(
 NONNEG_NUMBER_FIELDS = frozenset(
     {"visibility_m", "weight_kg", "start_pressure_bar", "end_pressure_bar"}
 )
-PATCHABLE = TEXT_FIELDS | NONNEG_NUMBER_FIELDS | {"rating", "trip_id"}
+SHARING_FIELDS = frozenset({"audience", "notes_shared"})  # ADR 0057
+PATCHABLE = TEXT_FIELDS | NONNEG_NUMBER_FIELDS | SHARING_FIELDS | {"rating", "trip_id"}
 
 # A dive entered by hand (ADR 0052) is known by this fingerprint prefix alone; an imported
 # dive's fingerprint is ``<serial>:<libdivecomputer fingerprint hex>`` (schema.sql).
@@ -105,6 +107,7 @@ def dive_json(dive_id: int) -> dict:
     dive["site"] = site
     dive["gases"] = gases
     dive["manual"] = is_manual(dive)
+    dive["notes_shared"] = bool(dive["notes_shared"])
     return dive
 
 
@@ -159,6 +162,12 @@ def _check_field(key: str, value) -> None:
     elif key == "rating":
         if value is not None and not (is_int(value) and 0 <= value <= 5):
             raise ApiError("rating must be an integer 0-5 or null")
+    elif key == "audience":
+        if value not in AUDIENCES:
+            raise ApiError(f"audience must be one of: {', '.join(AUDIENCES)}")
+    elif key == "notes_shared":
+        if not isinstance(value, bool):
+            raise ApiError("notes_shared must be true or false")
     elif key in ("trip_id", "site_id") and value is not None:
         table = key.removesuffix("_id")
         if not is_int(value):
@@ -268,6 +277,7 @@ def create_dive():
     columns = {
         "user_id": current_owner(),
         "fingerprint": f"{MANUAL_PREFIX}{uuid.uuid4()}",
+        "audience": new_dive_audience(get_db(), current_owner()),
         **_columns(body, CREATABLE),
     }
     _check_ranges(columns)
@@ -283,7 +293,7 @@ def create_dive():
 
 # Batch edit (the logbook's "Edit details"): fields that repeat across a day or trip.
 # Per-dive fields (journal, rating, visibility, pressures, trip) stay single-dive edits.
-BULK_FIELDS = frozenset({"buddy", "divemaster", "suit", "tank", "entry", "weight_kg"})
+BULK_FIELDS = frozenset({"buddy", "divemaster", "suit", "tank", "entry", "weight_kg", "audience"})
 
 
 def _merge_tags(existing: str, added: str) -> str:
