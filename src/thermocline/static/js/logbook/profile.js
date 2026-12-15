@@ -83,15 +83,18 @@ function tempPoints(samples, maxPoints) {
 
 const TIME_STEPS_MIN = [1, 2, 5, 10, 15, 20, 30, 60, 120];
 
+// others: depth lines to draw along (buddies on the same dive, ADR 0066), as samples on this
+// dive's clock. They share the axes: the depth axis reaches the deepest of all, the time axis
+// stays this dive's, and what falls outside it is left out.
 // maxTimeTicks: the most steps the time axis may have (a narrow plot asks for fewer).
-export function buildProfile(samples, { width, height, margin, units = "metric", maxPoints, maxTimeTicks = 8 } = {}) {
+export function buildProfile(samples, { width, height, margin, units = "metric", maxPoints, maxTimeTicks = 8, others = [] } = {}) {
   const plot = { x0: margin.left, x1: width - margin.right, y0: margin.top, y1: height - margin.bottom };
   const unit = unitLabel.depth(units);
   const withDepth = samples.filter((s) => s.depth_m != null);
   const base = {
     width, height, plot, unit, tempUnit: unitLabel.temp(units),
     depthLine: "", depthArea: "", tempLine: null, bands: [],
-    xTicks: [], yTicks: [], tempTicks: [], deepest: null,
+    xTicks: [], yTicks: [], tempTicks: [], deepest: null, otherLines: [],
   };
   if (withDepth.length === 0) {
     return { ...base, empty: true, depthMax: 0, x: () => plot.x0, y: () => plot.y0, tempY: () => null };
@@ -103,13 +106,17 @@ export function buildProfile(samples, { width, height, margin, units = "metric",
 
   // depth axis in display units, with one step of headroom below the deepest point
   const deepest = withDepth.reduce((a, s) => (s.depth_m > a.depth_m ? s : a));
-  const deepDisp = convert.depth(deepest.depth_m, units);
+  const along = others.map((o) => o.filter((s) => s.depth_m != null && s.t_s >= t0 && s.t_s <= tMax));
+  const deepestOfAll = along.flat().reduce((d, s) => Math.max(d, s.depth_m), deepest.depth_m);
+  const deepDisp = convert.depth(deepestOfAll, units);
   const dStep = niceStep(deepDisp || 1, 5);
   const depthMax = clean((Math.floor(deepDisp / dStep + 1e-9) + 1) * dStep);
   const y = (m) => plot.y0 + (convert.depth(m, units) / depthMax) * (plot.y1 - plot.y0);
 
-  const pts = decimate(withDepth, maxPoints ?? Math.max(200, Math.round((plot.x1 - plot.x0) * 2)));
-  const line = pts.map((s, i) => `${i ? "L" : "M"}${px(x(s.t_s))},${px(y(s.depth_m))}`).join(" ");
+  const most = maxPoints ?? Math.max(200, Math.round((plot.x1 - plot.x0) * 2));
+  const path = (list) => list.map((s, i) => `${i ? "L" : "M"}${px(x(s.t_s))},${px(y(s.depth_m))}`).join(" ");
+  const pts = decimate(withDepth, most);
+  const line = path(pts);
   const area = `${line} L${px(x(pts.at(-1).t_s))},${px(plot.y0)} L${px(x(pts[0].t_s))},${px(plot.y0)} Z`;
 
   // time axis in whole minutes
@@ -135,6 +142,7 @@ export function buildProfile(samples, { width, height, margin, units = "metric",
   return {
     ...base, empty: false, depthMax, x, y, tempY,
     depthLine: line, depthArea: area, tempLine, tempTicks, xTicks, yTicks,
+    otherLines: along.map((o) => path(decimate(o, most))),
     bands: bands(samples).map((b) => ({ ...b, x0: x(b.t0), x1: x(b.t1) })),
     deepest: { ...deepest, x: x(deepest.t_s), y: y(deepest.depth_m) },
   };

@@ -1,7 +1,7 @@
 """Buddies (ADR 0057): mutual connections between accounts, and the dives they share.
 
-Routes and shapes: docs/api.md, section "Buddies". This package writes the ``buddy`` table and
-the ``dive_audience`` setting, and ``dive.audience`` for all of an account's dives at once (one
+Routes and shapes: docs/api.md, section "Buddies". This package writes the ``buddy`` and
+``dived_with`` tables and the ``dive_audience`` setting, and ``dive.audience`` for all of an account's dives at once (one
 dive's is a field of the dives API). What one account may see of another's is decided in
 ``access.py`` alone, and only this package's routes answer with someone else's dive.
 """

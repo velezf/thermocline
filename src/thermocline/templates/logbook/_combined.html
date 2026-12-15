@@ -3,15 +3,25 @@
     start, time (the union of its logs), deepest depth, coldest temperature, tags and rating. -#}
 {% import "logbook/_macros.html" as m with context %}
 
+{#- Who was on the dive (buddies/together.py): their names, or a link to the question. -#}
+{% macro company_names(people) -%}
+{{ people|selectattr('state', 'equalto', 'together')|map(attribute='name')|join(', ') }}
+{%- endmacro %}
+{% macro company(people, href) -%}
+{%- set names = company_names(people) -%}
+{%- if names %} <small class="dived-with">with {{ names }}</small>{% endif -%}
+{%- for p in people if p.state in ('asking', 'suggested') %} <a class="dived-with-ask no-print" href="{{ href }}#together">with {{ p.name }}?</a>{% endfor -%}
+{%- endmacro %}
+
 {#- One logbook row for a combination; selecting it selects every part (data-parts). -#}
-{% macro logbook_row(d, t, c, run_no, trip_no) -%}
+{% macro logbook_row(d, t, c, run_no, trip_no, people=[]) -%}
 {% set tags = sheet.tag_list(d.tags) %}
 <tr class="{{ 'in-course ' if c }}combined" data-id="{{ d.id }}" data-parts="{{ d.parts|map(attribute='id')|join(',') }}" data-href="{{ d.href }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
-    data-search="{{ (d.search_words + [t.name if t else none, c.name if c else none])|select|join(' | ') }}">
+    data-search="{{ (d.search_words + [t.name if t else none, c.name if c else none, company_names(people)])|select|join(' | ') }}">
   <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select the combined dive {{ d.numbers }}" data-id="{{ d.id }}"></td>
   <td class="num"><a href="{{ d.href }}" title="One dive in {{ d.parts|length }} logs">{{ d.numbers }}</a></td>
   <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
-  <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dives={{ d.parts|map(attribute='id')|join(',') }}" title="This dive has no site yet">needs a site</a>{% endif %}</td>
+  <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dives={{ d.parts|map(attribute='id')|join(',') }}" title="This dive has no site yet">needs a site</a>{% endif %}{{ company(people, d.href) }}</td>
   <td class="tags-cell">{% for tag in tags %}<button type="button" class="tag" data-tag="{{ tag }}" title="Show only dives tagged {{ tag }}">{{ tag }}</button>{% endfor %}</td>
   <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
   <td class="num">{{ sheet.minutes(d.duration_s) }}</td>

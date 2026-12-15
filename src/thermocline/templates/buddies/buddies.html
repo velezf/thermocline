@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
+{% import "buddies/_together.html" as tg %}
 {% block title %}Buddies · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
@@ -18,6 +19,17 @@
       <li data-person="{{ p.id }}"><span class="person">{{ p.name }}</span> wants to be buddies
         <span class="person-actions"><button type="button" class="btn" data-action="accept">Accept</button>
         <button type="button" class="btn btn-quiet" data-action="decline">Decline</button></span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if questions %}
+    <h2>Dived together?</h2>
+    <ul class="people">
+      {% for c in questions %}
+      <li><span><a href="/dives/{{ c.mine.id }}">No. {{ c.mine.first.dive_number if c.mine.first.dive_number is not none else '—' }}</a>
+        <small>{{ sheet.long_date(c.mine.first.start_local) }} · {{ sheet.clock(c.mine.first.start_local) }}{% if c.mine.first.site_name %} · {{ c.mine.first.site_name }}{% endif %}</small></span>
+        {{ tg.question(c) }}</li>
       {% endfor %}
     </ul>
     {% endif %}
@@ -70,4 +82,5 @@
 
 {% block scripts %}
 <script type="module" src="{{ url_for('static', filename='js/buddies/buddies.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/buddies/together.js') }}"></script>
 {% endblock %}

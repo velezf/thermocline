@@ -20,6 +20,7 @@ from ..api.dives import DIVE_MODES, is_manual
 from ..api.siteaccess import my_site_rows, site_rows, visible_site
 from ..api.sites import my_dive_counts
 from ..auth import current_owner
+from ..buddies import together
 from ..db import get_db
 from . import combinations, sheet
 from .courses import all_courses, course_of_dives
@@ -135,8 +136,11 @@ def dive_sheet(dive_id: int):
         "site": dict(site) if site else None,
         "gases": _gases(dive["gases_json"]),
     }
+    people = together.companions(dive_id).get(dive_id, [])
     return render_template(
         "logbook/dive.html",
+        people=people,
+        buddy_profiles=together.profiles(dive, people),
         dive=dive,
         site=site,
         trip=trip,
@@ -228,6 +232,7 @@ def logbook():
     ]
     return render_template(
         "logbook/logbook.html",
+        people=together.companions(),
         dives=rows,
         runs=runs,
         hints=combine_hints(rows, course_of),
@@ -437,6 +442,7 @@ def combination_page(combination_id: int):
     ).fetchone()
     return render_template(
         "logbook/combination.html",
+        people=together.companions(first["id"]).get(first["id"], []),
         whole=whole,
         sessions=list(zip(parts, gaps)),
         site=site,

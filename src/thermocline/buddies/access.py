@@ -112,3 +112,51 @@ def samples_and_conditions(user_id: int, dive: sqlite3.Row) -> tuple[list[dict],
         key,
     ).fetchone()
     return [dict(s) for s in samples], dict(conditions) if conditions else None
+
+
+# What matching two dives needs (together.py): when and where, and which logs are one dive. A
+# private site counts as none, so a match never tells where one is.
+_TO_MATCH = """
+SELECT dive.id, dive.user_id, user.name, dive.dive_number, dive.start_local, dive.duration_s,
+       dive.audience, site.id AS site_id, site.name AS site_name, site.lat AS site_lat,
+       site.lon AS site_lon, combination_dive.combination_id
+FROM dive JOIN user ON user.id = dive.user_id
+     LEFT JOIN site ON site.id = dive.site_id AND site.visibility = 'shared'
+     LEFT JOIN combination_dive ON combination_dive.dive_id = dive.id
+"""
+
+
+def own_dives_to_match() -> list[sqlite3.Row]:
+    return get_db().execute(_TO_MATCH + " WHERE dive.user_id = ?", (current_owner(),)).fetchall()
+
+
+def shared_dives_to_match() -> list[sqlite3.Row]:
+    """Every dive any buddy shares with the signed-in account."""
+    return (
+        get_db()
+        .execute(
+            _TO_MATCH
+            + """
+            JOIN buddy ON buddy.status = 'accepted'
+                 AND buddy.user_a = min(dive.user_id, ?1) AND buddy.user_b = max(dive.user_id, ?1)
+            WHERE dive.user_id <> ?1 AND dive.audience = 'buddies' AND user.disabled_at IS NULL
+            """,
+            (current_owner(),),
+        )
+        .fetchall()
+    )
+
+
+def depths(user_id: int, dive_id: int) -> list[sqlite3.Row]:
+    """A shared dive's depth line alone, to draw beside mine; empty if I may not see it."""
+    if shared_dive(user_id, dive_id) is None:
+        return []
+    return (
+        get_db()
+        .execute(
+            "SELECT t_s, depth_m FROM sample WHERE dive_id = ? AND user_id = ? "
+            "AND depth_m IS NOT NULL ORDER BY t_s",
+            (dive_id, user_id),
+        )
+        .fetchall()
+    )
