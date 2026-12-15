@@ -330,6 +330,7 @@ def trip_page(trip_id: int):
         date_range=sheet.date_range(d["start_local"] for d in dives),
         total_s=sum(d["duration_s"] or 0 for d in shown),
         trip_data={**dict(trip), "dive_ids": [d["id"] for d in dives]},
+        shared_dives=sum(d["audience"] == "buddies" for d in dives),
         sheet=sheet,
     )
 

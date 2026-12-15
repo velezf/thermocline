@@ -1,4 +1,4 @@
-// A buddy's dives (/buddies/<id> and /buddies/<id>/dives/<id>): read-only, in your own units.
+// A buddy's dives and trips (/buddies/<id>, .../dives/<id>, .../trips/<id>): read-only, in your own units.
 import { getUnits } from "../units.js";
 import { applyUnits, readJson } from "../logbook/common.js";
 import { renderMarkdown } from "../logbook/markdown.js";

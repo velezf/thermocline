@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% import "buddies/_cards.html" as cards with context %}
+{% block title %}{{ trip.name }} · {{ buddy.name }} · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  <nav class="sheet-nav no-print" aria-label="Trips"><a href="/buddies/{{ buddy.id }}">&larr; {{ buddy.name }}'s dives</a></nav>
+  <article class="sheet trip-sheet">
+    <header class="trip-head">
+      <h1>{{ trip.name }}</h1>
+      <p class="trip-range">{{ buddy.name }} · {{ sheet.date_range([trip.first_dive, trip.last_dive]) }} · {{ trip.dives }} dive{{ '' if trip.dives == 1 else 's' }}</p>
+    </header>
+
+    <section class="journal" aria-label="Trip journal">
+      <div class="journal-head"><h2>Journal</h2></div>
+      {% if not trip.notes_shared %}<p class="empty-note">{{ buddy.name }} keeps the journal of this trip private.</p>
+      {% elif trip.journal %}<div class="md" id="buddy-journal"><div class="journal-plain">{{ trip.journal }}</div></div>
+      {% else %}<p class="empty-note">Nothing written yet.</p>{% endif %}
+    </section>
+
+    <section class="trip-dives" aria-label="Dives">
+      <h2>Dives</h2>
+      <div class="cards">{% for d in dives %}{{ cards.dive_card(buddy, d) }}{% endfor %}</div>
+    </section>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/buddies/dive.js') }}"></script>
+{% endblock %}

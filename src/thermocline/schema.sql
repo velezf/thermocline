@@ -129,6 +129,9 @@ CREATE TABLE IF NOT EXISTS trip (
     user_id    INTEGER NOT NULL REFERENCES user(id),
     name       TEXT NOT NULL,
     journal    TEXT NOT NULL DEFAULT '',   -- Markdown
+    -- Who may see it, as a dive's (ADR 0067): a buddy sees it with its shared dives only.
+    audience     TEXT NOT NULL DEFAULT 'private' CHECK (audience IN ('private', 'buddies')),
+    notes_shared INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     UNIQUE (user_id, id)
 );

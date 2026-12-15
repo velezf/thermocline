@@ -11,11 +11,13 @@ import sqlite3
 from flask import Blueprint, jsonify, request
 
 from ..auth import current_owner
+from ..buddies.sharing import AUDIENCES, new_dive_audience
 from ..db import get_db
 
 bp = Blueprint("logbook_trips", __name__, url_prefix="/api/trips")
 
-EDITABLE = ("name", "journal", "dive_ids")
+COLUMNS = ("name", "journal", "audience", "notes_shared")  # the trip's own, in a body
+EDITABLE = (*COLUMNS, "dive_ids")
 
 
 class ApiError(Exception):
@@ -43,8 +45,12 @@ def dive_ids_for(db: sqlite3.Connection, trip_id: int) -> list[int]:
 
 def trip_dict(db: sqlite3.Connection, row) -> dict:
     """The contract's ``Trip``: the trip columns (only) plus ``dive_ids``."""
-    cols = ("id", "name", "journal", "created_at")
-    return {**{c: row[c] for c in cols}, "dive_ids": dive_ids_for(db, row["id"])}
+    cols = ("id", "name", "journal", "audience", "created_at")
+    return {
+        **{c: row[c] for c in cols},
+        "notes_shared": bool(row["notes_shared"]),
+        "dive_ids": dive_ids_for(db, row["id"]),
+    }
 
 
 def load_trip(db: sqlite3.Connection, trip_id: int) -> sqlite3.Row:
@@ -120,6 +126,14 @@ def _clean(body: dict, db: sqlite3.Connection) -> dict:
         if not isinstance(body["journal"], str):
             raise ApiError(400, "journal must be a string")
         out["journal"] = body["journal"]
+    if "audience" in body:
+        if body["audience"] not in AUDIENCES:
+            raise ApiError(400, f"audience must be one of: {', '.join(AUDIENCES)}")
+        out["audience"] = body["audience"]
+    if "notes_shared" in body:
+        if not isinstance(body["notes_shared"], bool):
+            raise ApiError(400, "notes_shared must be true or false")
+        out["notes_shared"] = body["notes_shared"]
     if "dive_ids" in body:
         out["dive_ids"] = clean_dive_ids(body["dive_ids"], db)
     return out
@@ -148,9 +162,16 @@ def create_trip():
     data = _clean(_body(), db)
     if "name" not in data:
         raise ApiError(400, "name must be a non-empty string")
+    owner = current_owner()
     cur = db.execute(
-        "INSERT INTO trip (user_id, name, journal) VALUES (?, ?, ?)",
-        (current_owner(), data["name"], data.get("journal", "")),
+        "INSERT INTO trip (user_id, name, journal, audience, notes_shared) VALUES (?, ?, ?, ?, ?)",
+        (
+            owner,
+            data["name"],
+            data.get("journal", ""),
+            data.get("audience") or new_dive_audience(db, owner),
+            data.get("notes_shared", False),
+        ),
     )
     _set_membership(db, cur.lastrowid, data.get("dive_ids", []))
     db.commit()
@@ -168,7 +189,7 @@ def patch_trip(trip_id: int):
     db = get_db()
     load_trip(db, trip_id)
     data = _clean(_body(), db)
-    for col in ("name", "journal"):
+    for col in COLUMNS:
         if col in data:
             db.execute(
                 f"UPDATE trip SET {col} = ? WHERE id = ? AND user_id = ?",

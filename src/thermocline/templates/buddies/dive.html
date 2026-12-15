@@ -14,6 +14,7 @@
       <div class="sheet-when">
         <span class="date">{{ sheet.long_date(dive.start_local) }}</span>
         <span class="time">{{ sheet.clock(dive.start_local) }}</span>
+        {% if dive.trip_id %}<span class="trip">Trip: <a href="/buddies/{{ buddy.id }}/trips/{{ dive.trip_id }}">{{ dive.trip_name }}</a></span>{% endif %}
         {% if my_dive %}<span class="dived-with">You did this dive together: <a href="/dives/{{ my_dive.id }}">your No. {{ my_dive.first.dive_number if my_dive.first.dive_number is not none else '—' }}</a></span>{% endif %}
       </div>
       <div class="sheet-where">

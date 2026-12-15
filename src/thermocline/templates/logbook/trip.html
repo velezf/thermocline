@@ -61,6 +61,16 @@
       </details>
     </section>
 
+    <section class="sharing no-print" aria-label="Sharing">
+      <h2>Sharing</h2>
+      <label>Who can see this trip <select id="trip-audience">
+        <option value="private"{% if trip.audience == 'private' %} selected{% endif %}>Only you</option>
+        <option value="buddies"{% if trip.audience == 'buddies' %} selected{% endif %}>Your buddies</option>
+      </select></label>
+      <label class="notes-shared"><input type="checkbox" id="notes-shared"{% if trip.notes_shared %} checked{% endif %}> with the journal</label>
+      <p class="hint">{% if trip_data.dive_ids %}{{ shared_dives }} of its {{ trip_data.dive_ids|length }} dive{{ '' if trip_data.dive_ids|length == 1 else 's' }} {{ 'is' if shared_dives == 1 else 'are' }} open to your buddies. {% endif %}A trip shows them only its shared dives, and nothing while it has none. <a href="/buddies">Buddies</a></p>
+    </section>
+
     <footer class="trip-foot no-print">
       <button type="button" class="btn btn-danger" data-action="delete-trip">Delete trip</button>
       <small>Deleting a trip keeps its dives.</small>
