@@ -65,11 +65,12 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 
 | Route / command | Shape |
 |---|---|
-| `flask import-shearwater PATH [--user ID]` | Imports a Shearwater Cloud database export into one account's log. Prints `added N, already had M`. Re-running on the same or a newer export never duplicates and never overwrites user-edited logbook fields; the same export imported by another account becomes that account's own dives. |
+| `flask import-dives PATH... [--user ID]` | Imports files into one account's log: Shearwater Cloud database exports, Garmin `.fit` dives, `.zip` files of those (ADR 0064). Prints `added N, already had M`; a file that can't be imported is named, the others still go in, and the exit status is 1. Re-running on the same or a newer file never duplicates and never overwrites user-edited logbook fields; the same file imported by another account becomes that account's own dives. |
+| `flask import-shearwater PATH [--user ID]` | The same, for one file. |
 | `GET /import` | Upload page (template `importers/import.html`). |
-| `POST /import` (multipart field `file`) | Same import as the CLI, into the signed-in account's log. Redirects to `/inbox` when any new dive lacks a site, else to `/`. The import page with a message, and nothing imported: `400` not an export; `413` over `MAX_CONTENT_LENGTH`; `422` the file could not be read (the worker crashed, timed out, or answered too much or nonsense); `503` libdivecomputer missing, or a Linux server that can't lock the worker down. |
+| `POST /import` (multipart field `file`, repeated for several files) | Same import as the CLI, into the signed-in account's log. Redirects to `/inbox` when any new dive lacks a site, else to `/`. When some files, or some `.fit` files in a `.zip`, were not imported but others were (or were already in the log): `200`, the import page saying what was added and what was not. The import page with a message, and nothing imported: `400` no dive that can be imported; `413` over `MAX_CONTENT_LENGTH`; `422` the file could not be read (the worker crashed, timed out, or answered too much or nonsense); `503` libdivecomputer missing, or a Linux server that can't lock the worker down. |
 
-The file is read by a separate, locked-down worker process, `thermocline.importers.worker`
+Each file is read by a separate, locked-down worker process, `thermocline.importers.worker`
 (ADR 0059; what it is given and may do: `importers/sandbox.py`). The CLI reports the same
 failures as the page. Config keys, defaults in `sandbox.DEFAULTS` and `importers/cli.py`:
 `IMPORT_TIMEOUT_S` (wall clock), `IMPORT_CPU_S`, `IMPORT_MEMORY_MB` (Linux),
@@ -115,7 +116,7 @@ does it, after `check_restorable` (`backup/core.py`) says the app could start on
 | `POST /api/sites/area` | body `{"site_ids": [..], "area": "Key Largo", "country"?: "United States"}` → `{"updated": n}`. Sets the area (and the country, when given) on every listed site; trimmed. Ids of sites you cannot see → `400 {"error", "missing": [..]}`; sites you cannot change → `403 {"error", "locked": [..]}`; either way nothing changes. Unknown keys → 400. |
 | `POST /api/sites/fill-areas` | → `{"filled": [{id, name, area, country}], "remaining": n}`. Fills blank areas and countries of the sites you may change (yours; for an admin, shared ones too) as for a new site, oldest site first, so a filled site lends its area to the next; never overwrites. Nominatim is asked at most once per site (1 req/s). |
 | `GET /api/sites/nearby?lat=&lon=&radius_m=500` | → `[Site + distance_m]` nearest first, among the sites you can see. Only those lend a new site their area. |
-| `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
+| `GET /api/suggest-view?dive_id=N` | → `{lat, lon, zoom, reason}`: where the site picker should open. Reason is one of `gps` (the dive has no site and its computer had a GPS fix), `trip` (a dive within 3 days either side already has a site), `last_site`, `world`. |
 | `GET /api/geocode?q=` | → `[{name, lat, lon, bbox}]` (`bbox` = `[w, s, e, n]`, `name` = full display name) place search (Nominatim, server-side, 1 req/s, identifying User-Agent). |
 | `GET /api/reverse?lat=&lon=` | → `{name}` short place label for a dropped pin. |
 | `GET /api/settings` / `PUT /api/settings` | → `{units: "imperial"|"metric"}`, the signed-in account's own (default imperial). |

@@ -2,7 +2,7 @@
 
 Live status for thermocline. Update as work lands.
 
-## Status (2026-12-07)
+## Status (2026-12-15)
 
 Public at https://github.com/velezf/thermocline (MIT, `LICENSE`); `main` tracks `origin`.
 All streams below are merged into `main`; the suite is green (pytest, `node
@@ -37,7 +37,10 @@ the pages with stream 4's second branch). The database is versioned
 Imports read the uploaded file in a separate, locked-down worker process (stream 5,
 `feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
 Linux the worker can't open files, use the network or run programs once it holds its input.
-ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060 and 0061 proposed
+**Garmin import (stream 7, ADR 0064), merged 2026-12-15:** Garmin `.fit` files and Garmin Connect's `.zip`, several at once, and the Inbox
+opening at the dive's GPS fix. It carries migration 5,
+which runs on the server's database at its deploy.
+ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060, 0061 and 0064 proposed
 (index: `docs/adr/README.md`).
 A dive's page draws temperature by depth beside the profile and marks the thermocline when
 the dive passed through one (ADR 0063, built 2026-12-07); in Frank's log one dive has one.
@@ -120,6 +123,7 @@ ADR 0043).
 | CI on GitHub Actions; the container image (gunicorn, libdivecomputer, an allowlist of what goes in) and its smoke test | `feat/ci` | `.github/workflows/`, `Dockerfile`, `gunicorn.conf.py`, `scripts/smoke-image.sh` |
 | A public front page at `/welcome`; signed out, the bare home address leads there (ADR 0062) | `feat/front-page` | `thermocline.web`, `.auth`, `templates/base.html` |
 | Temperature by depth beside the profile, with the thermocline marked (ADR 0063); no tooltips over the front page's drawings | `feat/thermocline-chart` | `thermocline.logbook`, `.web` |
+| Garmin `.fit` and `.zip` import, several files at once; the Inbox opens at a dive's GPS fix (ADR 0064, migration 5) | `feat/garmin-import` | `thermocline.importers`, `.api`, `.web`, `.migrations` |
 | Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 | Passkeys, server side: migration 4; sign-in, invitation and recovery links, sessions, passkey management, the cross-site check, rate limits, the audit log; tested through a software authenticator (`tests/softauthn.py`) | `feat/passkeys` | `thermocline.auth` |
 | Passkeys, pages: `/signin`, `/invite`, `/recover`, `/account`; signed-out pages go to sign-in; your name in the top bar; `static/js/auth/` and its `node --test` suite | `feat/passkey-pages` | `thermocline.auth`, `templates/auth/`, `static/js/auth/` |
@@ -204,7 +208,7 @@ worker comes before the deploy (ADR 0054 required it before go-live).
 | 4 | `feat/passkeys` | Invites, passkey sign-in, server-side sessions, same-origin check, audit log (ADR 0056) (merged 2026-12-04 in two branches, `feat/passkeys` and `feat/passkey-pages`) |
 | 5 | `feat/import-sandbox` | Uploads read in a separate, locked-down worker process: no secrets, no database, seccomp on Linux, limits, a checked answer; upload size limit (ADR 0059) (merged 2026-12-05) |
 | 6 | `feat/infra` | `infra/` CDK app: governance stack (budget, anomaly monitor, GitHub OIDC) and app stack; the deploy workflow, which pushes the image to GHCR and deploys it by digest (ADR 0054); the first deploy (merged 2026-12-05, ADR 0060; stacks deployed the same day, the app's first deploy waiting for approval) |
-| 7 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), read through the import worker (ADR 0059); the first change deployed to production |
+| 7 | `feat/garmin-import` | Garmin `.fit` import (its own ADR), read through the import worker (ADR 0059) (merged 2026-12-15, ADR 0064) |
 | 8 | before friends | ADR 0025's third-party terms: Esri basemap, Nominatim, aisstream |
 | 9 | `feat/buddies` | Buddy requests, dive visibility, dives done together (ADR 0057) |
 | 10 | `feat/pwa` | Web app manifest, so it installs on a phone |
@@ -234,7 +238,6 @@ Frank's AWS setup (`docs/aws-setup.md`), as of 2026-12-05:
 - **Open.**
   - **Frank: detach `thermocline-bootstrap` from the role `thermocline-operator`** (IAM →
     Roles → `thermocline-operator` → Permissions → Remove). It is only needed to bootstrap.
-  - A real Garmin dive file for stream 7.
 
 How Claude reaches AWS: the profile `thermocline` assumes the operator role with MFA, which
 Claude can't type. Frank runs `aws sts get-caller-identity --profile thermocline` in his own
@@ -284,14 +287,9 @@ ADR 0060. Still open:
   - The map shows your sites; other people's shared sites are found through search and the
     pickers, with no layer of their own yet.
 
-- Garmin `.fit` import: needed before Garmin-diving friends can test (ADR 0025). Frank has
-  no dive `.fit` files yet, and is getting one (2026-12-03).
-  - Test files can be written with the encoder in Garmin's FIT SDK for Python
-    (`garmin-fit-sdk`, encoder since 21.200; licensed under the FIT Protocol License).
-  - A friend's real export (Garmin Connect → the activity → Export Original) is still
-    needed to prove it.
-  - The pinned libdivecomputer also has a Garmin parser (ADR 0027 evidence, ADR 0025). The
-    stream's ADR chooses between the two.
+- Garmin `.fit` import (ADR 0064) is proven on 13 dives of one
+  Descent Mk2i. Still untried: another model, several gases, deco, a tank transmitter, CCR,
+  freediving.
 - Manual dive entry (dives without a computer) was promised at planning; not built.
 - Candidate overlays: NCEI seafloor relief (US coasts, ~0.45 s/tile) and the Allen Coral
   Atlas benthic classes (ADR 0027, 0028). Reef-zone fills show faint seams at tile joins.
@@ -415,8 +413,8 @@ ADR 0060. Still open:
        `d0768ac` succeeded too.
      - The public front page (`feat/front-page`, ADR 0062).
    - **Next:**
-     1. The front page is live (`05fc536`, deployed 2026-12-06). Once
-        `feat/thermocline-chart` is deployed: open a few dives on `thermocline.blue`, among
+     1. The front page is live (`05fc536`, deployed 2026-12-06), and so is
+        `feat/thermocline-chart` (`706a974`, deployed 2026-12-07): open a few dives on `thermocline.blue`, among
         them the cold one that has a thermocline.
      2. **The uptime workflow** (ADR 0061 "Still open", the one thing that keeps it
         `proposed`). GitHub started three scheduled runs in the first 23 hours, six to nine
