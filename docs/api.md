@@ -69,6 +69,8 @@ same 404.
 | `POST /api/buddies` | body `{user_id}` → `{id, state}`; 201 for a new request. If they had asked you, you are buddies. Yourself → 400; no such account → 404. |
 | `POST /api/buddies/<user_id>/accept` / `.../decline` | Answers their request → `{id, state}`; 404 when none waits. |
 | `DELETE /api/buddies/<user_id>` | Ends the connection, or takes back your request → 204. Each other's dives are hidden at once. |
+| `GET /api/dives/<id>/together` | One of your dives → `[{user_id, name, dive_id, state, href}]` (ADR 0066). `state`: `together` (you both said so; `dive_id` and `href` null once their dive isn't shown to you); `asking` (they said so); `suggested` (the dives match); `asked` (you said so and wait). |
+| `POST /api/dives/<id>/together` | body `{dive_id, together}`: whether your dive was done with that one of a buddy's → the same list. Only a `dive_id` the list offers; any other → 404. |
 | `GET /api/sharing` / `PUT /api/sharing` | `{new_dives: "buddies"|"private"}`: who sees a dive you enter or import (default `buddies`). |
 | `POST /api/sharing/all-dives` | body `{audience: "buddies"|"private"}` → `{updated}`: all your dives at once. |
 

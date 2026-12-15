@@ -72,3 +72,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0063](0063-temperature-by-depth-and-the-thermocline.md) | The dive page draws temperature by depth beside the profile, and marks the thermocline when there was one | accepted |
 | [0064](0064-garmin-dives-from-fit-files.md) | Garmin dives come in as the watch's own .fit files, and open the picker at their GPS fix | proposed |
 | [0065](0065-buddies-first-part.md) | Buddies, first part: asking, sharing a dive, and what a buddy gets | proposed |
+| [0066](0066-dives-done-together.md) | Dives done together: matches are worked out on demand, and two people agree on each | proposed |
