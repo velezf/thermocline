@@ -38,9 +38,13 @@ Imports read the uploaded file in a separate, locked-down worker process (stream
 `feat/import-sandbox`, merged 2026-12-05, ADR 0059): the web process never loads libdivecomputer, and on
 Linux the worker can't open files, use the network or run programs once it holds its input.
 **Garmin import (stream 7, ADR 0064), merged 2026-12-15:** Garmin `.fit` files and Garmin Connect's `.zip`, several at once, and the Inbox
-opening at the dive's GPS fix. It carries migration 5,
-which runs on the server's database at its deploy.
-ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060, 0061 and 0064 proposed
+opening at the dive's GPS fix. It carries migration 5.
+**Buddies, first part (stream 9, ADRs 0057, 0065), merged 2026-12-15:** buddy requests, who may see
+each dive (buddies, by default), a buddy's dives read-only (migration 6, which runs on the server's
+database at its deploy). Next: dives done together, with the suggestions, then trips' visibility.
+On 2026-12-15 `feat/garmin-import` was deployed (the server's database is at version 5, 78 dives)
+and two people were invited, to test the social features; their links end on 2026-12-22.
+ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060, 0061, 0064 and 0065 proposed
 (index: `docs/adr/README.md`).
 A dive's page draws temperature by depth beside the profile and marks the thermocline when
 the dive passed through one (ADR 0063, built 2026-12-07); in Frank's log one dive has one.
@@ -124,6 +128,7 @@ ADR 0043).
 | A public front page at `/welcome`; signed out, the bare home address leads there (ADR 0062) | `feat/front-page` | `thermocline.web`, `.auth`, `templates/base.html` |
 | Temperature by depth beside the profile, with the thermocline marked (ADR 0063); no tooltips over the front page's drawings | `feat/thermocline-chart` | `thermocline.logbook`, `.web` |
 | Garmin `.fit` and `.zip` import, several files at once; the Inbox opens at a dive's GPS fix (ADR 0064, migration 5) | `feat/garmin-import` | `thermocline.importers`, `.api`, `.web`, `.migrations` |
+| Buddies, first part: requests, who may see each dive, a buddy's dives read-only (ADR 0065, migration 6) | `feat/buddies` | `thermocline.buddies`, `.api`, `.logbook`, `.migrations` |
 | Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 | Passkeys, server side: migration 4; sign-in, invitation and recovery links, sessions, passkey management, the cross-site check, rate limits, the audit log; tested through a software authenticator (`tests/softauthn.py`) | `feat/passkeys` | `thermocline.auth` |
 | Passkeys, pages: `/signin`, `/invite`, `/recover`, `/account`; signed-out pages go to sign-in; your name in the top bar; `static/js/auth/` and its `node --test` suite | `feat/passkey-pages` | `thermocline.auth`, `templates/auth/`, `static/js/auth/` |

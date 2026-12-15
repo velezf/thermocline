@@ -54,6 +54,24 @@ answers exactly as a missing one does (404, never 403); in a request body, its i
 | `flask users rename ID NAME` | Renames an account; exit 1 if there is none. |
 | `--user ID` on `import-shearwater` and `export-subsurface` | Whose log the command uses. Without it: the local account, else the only account; with several and no local account it stops and asks for `--user`. |
 
+## Buddies — owner `thermocline.buddies`
+
+What one account may see of another's is decided in `buddies/access.py` alone (ADRs 0057, 0065).
+Someone who isn't a buddy, a dive that isn't shared and an id that doesn't exist all answer the
+same 404.
+
+| Route | Shape |
+|---|---|
+| `GET /buddies` | Page (a logbook tab, marked while someone waits for your answer): requests, your buddies, everyone else with an account, and what you share. |
+| `GET /buddies/<user_id>` | Page: the dives a buddy shares with you, newest first. |
+| `GET /buddies/<user_id>/dives/<dive_id>` | Page: one of them, read-only: site, date and time, depths, duration, temperatures, profile, conditions, title, number, rating, and the journal if its owner shares it. A private site is named only as one. |
+| `GET /api/buddies` | → `[{id, name, state}]`, every other enabled account by name. `state`: `buddies`; `asked` (you asked and wait; also after a refusal, which you aren't told of); `asking` (they asked you); or null. |
+| `POST /api/buddies` | body `{user_id}` → `{id, state}`; 201 for a new request. If they had asked you, you are buddies. Yourself → 400; no such account → 404. |
+| `POST /api/buddies/<user_id>/accept` / `.../decline` | Answers their request → `{id, state}`; 404 when none waits. |
+| `DELETE /api/buddies/<user_id>` | Ends the connection, or takes back your request → 204. Each other's dives are hidden at once. |
+| `GET /api/sharing` / `PUT /api/sharing` | `{new_dives: "buddies"|"private"}`: who sees a dive you enter or import (default `buddies`). |
+| `POST /api/sharing/all-dives` | body `{audience: "buddies"|"private"}` → `{updated}`: all your dives at once. |
+
 ## App — owner the app factory (`create_app` in `src/thermocline/__init__.py`)
 
 | Route | Shape |
@@ -103,11 +121,11 @@ does it, after `check_restorable` (`backup/core.py`) says the app could start on
 | `GET /api/dives/<id>` | → `Dive` (all `dive` columns + `site` object or null + `gases` list + `manual`, true for a dive entered by hand, ADR 0052). |
 | `GET /api/dives/<id>/samples` | → `[{t_s, depth_m, temp_c, pressure_bar, ppo2, cns, ndl_s, deco_stop_m, tts_s}]` |
 | `POST /api/dives` | A dive entered by hand (ADR 0052). body: `start_local` (local date and time, `YYYY-MM-DDTHH:MM[:SS]`, no offset; stored with seconds), `duration_s` (whole seconds > 0) and `max_depth_m` (> 0), all required; optional `avg_depth_m` (≤ `max_depth_m`), `min_temp_c` ≤ `max_temp_c`, `dive_mode` (a value of `DIVEMODES` in `libdc.py`, or null), `gases` (`[{"o2", "he"?}]`, fractions, o2 + he ≤ 1), `dive_number` (> 0 or null), `site_id` (null: the Inbox) and any `PATCH` field → `Dive` (201, `Location` header). `fingerprint` is `manual:<uuid4>`; `computer_*` and `import_source_id` are null. Bad or unknown fields → 400 and nothing is written. |
-| `PATCH /api/dives/<id>` | body: any of the user-editable columns (`title, buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id`) → `Dive`. On a dive entered by hand also the core fields `start_local, duration_s, max_depth_m, avg_depth_m, min_temp_c, max_temp_c, dive_mode, gases, dive_number`, under the `POST` rules (checked against the stored values); on a computer dive they are a 400 saying the computer recorded them. Changing a manual dive's `start_local` deletes its conditions snapshot (ADR 0052). Unknown keys → 400. Sets `updated_at`. |
+| `PATCH /api/dives/<id>` | body: any of the user-editable columns (`title, buddy, divemaster, rating, visibility_m, weight_kg, suit, tank, start_pressure_bar, end_pressure_bar, entry, tags, journal, trip_id, audience, notes_shared`; `audience` is `private` or `buddies`, `notes_shared` a boolean, ADR 0057) → `Dive`. On a dive entered by hand also the core fields `start_local, duration_s, max_depth_m, avg_depth_m, min_temp_c, max_temp_c, dive_mode, gases, dive_number`, under the `POST` rules (checked against the stored values); on a computer dive they are a 400 saying the computer recorded them. Changing a manual dive's `start_local` deletes its conditions snapshot (ADR 0052). Unknown keys → 400. Sets `updated_at`. |
 | `DELETE /api/dives/<id>` | → 204 for a dive entered by hand; its samples, raw log, conditions snapshot, course membership and photo rows go with it (`ON DELETE CASCADE`), its site, trip and course stay. A computer dive → `409` (the next import would bring it back); a row that refers to the dive without a cascade → `409`, nothing deleted (ADR 0052). |
 | `POST /api/dives/<id>/site` | body `{"site_id": N}` (a site you can see, else 404) **or** `{"new_site": {name, lat, lon, kind?, poi_id?, area?, country?, visibility?}, "force": false}` → `Dive`. A new site within 150 m of an existing one returns `409 {"error": "nearby", "nearby": [Site + distance_m]}` unless `force` is true. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
 | `POST /api/dives/site-bulk` | body `{"dive_ids": [..], "site_id": N}` → `{"updated": n}`. Moving a dive to a different site deletes its conditions snapshot (ADR 0021). |
-| `POST /api/dives/edit-bulk` | body `{"dive_ids": [..], "changes": {buddy?, divemaster?, suit?, tank?, entry?, weight_kg?, add_tags?}}` → `{"updated": n}`. Sets each given field on every listed dive (validated like `PATCH`); `add_tags` is added to each dive's tags. Unknown keys → 400; unknown dive ids → `400 {"error", "missing": [..]}` and nothing changes (ADR 0029). |
+| `POST /api/dives/edit-bulk` | body `{"dive_ids": [..], "changes": {buddy?, divemaster?, suit?, tank?, entry?, weight_kg?, audience?, add_tags?}}` → `{"updated": n}`. Sets each given field on every listed dive (validated like `PATCH`); `add_tags` is added to each dive's tags. Unknown keys → 400; unknown dive ids → `400 {"error", "missing": [..]}` and nothing changes (ADR 0029). |
 | `GET /api/sites` | → `[Site]`: the catalog you can see (every shared site and your private ones), for search, pickers and forms. |
 | `GET /api/sites.geojson` | → FeatureCollection of **your** sites (added, dived or noted by you); properties `{id, name, kind, wishlist, dive_count, last_dived}` over your dives (`dive_count` counts a combined dive's logs once, ADR 0051; `last_dived` = latest `start_local` or null; `wishlist` yours). |
 | `POST /api/sites` | body `{name, lat, lon, kind?, wishlist?, poi_id?, notes?, area?, country?, visibility?}` → `Site` (201): added by you, `shared` unless `visibility` is `private`; `wishlist` and `notes` become your note. An `area` or `country` left out is filled: from the nearest site within 15 km that has an area (`AREA_NEAR_M` in `api/areas.py`), else from Nominatim (municipality, city, town, island, village; never county or state; country in English), else `""`. The same applies to a `new_site` (ADR 0033). |
