@@ -66,6 +66,20 @@ def test_suggest_world_when_no_sites(client, make_dive):
     assert body == {"lat": 20, "lon": -40, "zoom": 2, "reason": "world"}
 
 
+def test_suggest_opens_at_the_dives_own_gps_fix(client, make_site, make_dive):
+    """A position the watch recorded on this dive beats a neighbour's site."""
+    make_dive(start_local="2025-06-10T09:00:00", site_id=make_site(lat=24.5, lon=-81.8))
+    target = make_dive(start_local="2025-06-10T11:00:00", gps_lat=12.1, gps_lon=-68.2)
+    body = client.get(f"/api/suggest-view?dive_id={target}").get_json()
+    assert body == {"lat": 12.1, "lon": -68.2, "zoom": 15, "reason": "gps"}
+
+
+def test_suggest_a_placed_dive_opens_at_its_site_not_its_gps_fix(client, make_site, make_dive):
+    target = make_dive(site_id=make_site(lat=12.0, lon=-68.0), gps_lat=12.1, gps_lon=-68.2)
+    body = client.get(f"/api/suggest-view?dive_id={target}").get_json()
+    assert body == {"lat": 12.0, "lon": -68.0, "zoom": 11, "reason": "trip"}
+
+
 def test_suggest_errors(client):
     r = client.get("/api/suggest-view")
     assert r.status_code == 400 and "error" in r.get_json()

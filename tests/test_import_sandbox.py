@@ -77,7 +77,7 @@ def test_the_worker_reads_what_an_in_process_read_would(tmp_path):
 
 @needs_libdc
 def test_an_export_saved_in_wal_mode_reads(conn, tmp_path):
-    from thermocline.importers.service import import_shearwater_cloud
+    from thermocline.importers.service import import_dives
 
     copy = tmp_path / "wal.db"
     shutil.copy(FIXTURE, copy)
@@ -85,7 +85,7 @@ def test_an_export_saved_in_wal_mode_reads(conn, tmp_path):
         assert db.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
     db.close()
     assert copy.read_bytes()[18:20] == b"\x02\x02"
-    result = import_shearwater_cloud(conn, copy, owner=1, read=reader())
+    result = import_dives(conn, copy, owner=1, read=reader())
     assert result.added == 2
 
 
@@ -207,6 +207,9 @@ def broken(path: str, value):
         json.dumps(broken("parsed.gases", [{"o2": "lots"}])),
         json.dumps(broken("parsed.samples", [[1, 2]])),
         json.dumps(broken("parsed.samples.0.0", 1.5)),
+        json.dumps(broken("gps", [91, 0])),
+        json.dumps(broken("gps", [12.5])),
+        json.dumps({"ok": True, "reading": {"importer": "other", "dives": [NEW_DIVE]}}),
         json.dumps({"ok": False, "error": "something else", "message": "?"}),
     ],
     ids=[
@@ -221,6 +224,9 @@ def broken(path: str, value):
         "bad-gas",
         "short-sample",
         "float-time",
+        "gps-off-the-globe",
+        "half-a-position",
+        "unknown-importer",
         "unknown-error",
     ],
 )

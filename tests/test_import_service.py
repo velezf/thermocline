@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 
 from thermocline import libdc
+from thermocline.importers.errors import NotAnExport
 from thermocline.importers.sandbox import WorkerReader
-from thermocline.importers.service import import_shearwater_cloud
-from thermocline.importers.shearwater import NotShearwaterCloudDB, decompress_log
+from thermocline.importers.service import import_dives
+from thermocline.importers.shearwater import decompress_log
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures" / "shearwater-import" / "two_dives.db"
@@ -50,7 +51,7 @@ def dive_row(conn, fingerprint):
 
 @needs_libdc
 def test_first_import_counts(conn):
-    result = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    result = import_dives(conn, FIXTURE, owner=1, read=reader())
     assert result.added == 2
     assert result.already == 0
     assert result.seen == 3  # A, B and the corrupt one; the deleted dive is not seen
@@ -64,7 +65,7 @@ def test_first_import_counts(conn):
 
 @needs_libdc
 def test_dive_columns(conn):
-    result = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    result = import_dives(conn, FIXTURE, owner=1, read=reader())
     a = dive_row(conn, FP_A)
     assert a["computer_vendor"] == "Shearwater"
     assert a["computer_model"] == "Peregrine"
@@ -93,7 +94,7 @@ def test_dive_columns(conn):
 
 @needs_libdc
 def test_samples(conn):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
     dive_id = dive_row(conn, FP_A)["id"]
     rows = conn.execute("SELECT * FROM sample WHERE dive_id=? ORDER BY t_s", (dive_id,)).fetchall()
     assert len(rows) == 227
@@ -113,7 +114,7 @@ def test_samples(conn):
 
 @needs_libdc
 def test_raw_log_is_uncompressed(conn):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
     dive_id = dive_row(conn, FP_A)["id"]
     fmt, data = conn.execute(
         "SELECT format, data FROM raw_log WHERE dive_id=?", (dive_id,)
@@ -129,7 +130,7 @@ def test_raw_log_is_uncompressed(conn):
 
 @needs_libdc
 def test_import_source_row(conn):
-    result = import_shearwater_cloud(conn, FIXTURE, owner=1, filename="export.db", read=reader())
+    result = import_dives(conn, FIXTURE, owner=1, filename="export.db", read=reader())
     row = conn.execute(
         "SELECT * FROM import_source WHERE id=?", (result.import_source_id,)
     ).fetchone()
@@ -141,7 +142,7 @@ def test_import_source_row(conn):
 
 @needs_libdc
 def test_filename_defaults_to_basename(conn):
-    result = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    result = import_dives(conn, FIXTURE, owner=1, read=reader())
     (name,) = conn.execute(
         "SELECT filename FROM import_source WHERE id=?", (result.import_source_id,)
     ).fetchone()
@@ -150,8 +151,8 @@ def test_filename_defaults_to_basename(conn):
 
 @needs_libdc
 def test_reimport_adds_nothing(conn):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
-    again = import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
+    again = import_dives(conn, FIXTURE, owner=1, read=reader())
     assert (again.added, again.already, again.seen) == (0, 2, 3)
     assert again.needs_site is False
     assert conn.execute("SELECT count(*) FROM dive").fetchone()[0] == 2
@@ -164,28 +165,28 @@ def test_the_same_export_imported_by_two_people_is_two_logs(conn):
     """Re-imports stay idempotent within one person's log (ADRs 0005, 0055)."""
     conn.execute("INSERT INTO user (id, name) VALUES (2, 'B')")
     conn.commit()
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
-    theirs = import_shearwater_cloud(conn, FIXTURE, owner=2, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
+    theirs = import_dives(conn, FIXTURE, owner=2, read=reader())
     assert (theirs.added, theirs.already) == (2, 0)
     for table in ("dive", "sample", "raw_log", "import_source"):
         owners = conn.execute(f"SELECT user_id, count(*) FROM {table} GROUP BY user_id").fetchall()
         assert [r[0] for r in owners] == [1, 2], table
         assert owners[0][1] == owners[1][1], table
-    again = import_shearwater_cloud(conn, FIXTURE, owner=2, read=reader())
+    again = import_dives(conn, FIXTURE, owner=2, read=reader())
     assert (again.added, again.already) == (0, 2)
 
 
 @needs_libdc
 def test_reimport_needs_no_libdc_for_known_dives(conn, tmp_path):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
 
     no_libdc = reader(str(tmp_path / "absent" / "libdivecomputer.so"))
-    assert import_shearwater_cloud(conn, FIXTURE, owner=1, read=no_libdc).already == 2
+    assert import_dives(conn, FIXTURE, owner=1, read=no_libdc).already == 2
 
 
 @needs_libdc
 def test_newer_export_never_overwrites_logbook_fields(conn, tmp_path):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
     conn.execute(
         "UPDATE dive SET buddy='Edited Buddy', journal='My own words', rating=5 WHERE fingerprint=?",
         (FP_A,),
@@ -197,7 +198,7 @@ def test_newer_export_never_overwrites_logbook_fields(conn, tmp_path):
         "Location='Cloud Location' WHERE DiveId=?",
         (DIVE_A,),
     )
-    result = import_shearwater_cloud(conn, newer, owner=1, read=reader())
+    result = import_dives(conn, newer, owner=1, read=reader())
     assert result.added == 0
     a = dive_row(conn, FP_A)
     assert (a["buddy"], a["journal"], a["rating"]) == ("Edited Buddy", "My own words", 5)
@@ -206,14 +207,14 @@ def test_newer_export_never_overwrites_logbook_fields(conn, tmp_path):
 
 @needs_libdc
 def test_newer_export_fills_missing_source_text(conn, tmp_path):
-    import_shearwater_cloud(conn, FIXTURE, owner=1, read=reader())
+    import_dives(conn, FIXTURE, owner=1, read=reader())
     newer = edited_copy(
         tmp_path,
         "UPDATE dive_details SET Location='Later Location', Site='Later Site', "
         "Buddy='Later Buddy' WHERE DiveId=?",
         (DIVE_B,),
     )
-    import_shearwater_cloud(conn, newer, owner=1, read=reader())
+    import_dives(conn, newer, owner=1, read=reader())
     b = dive_row(conn, FP_B)
     assert (b["source_location"], b["source_site"]) == ("Later Location", "Later Site")
     assert b["buddy"] == ""  # logbook field: only set on first insert
@@ -229,7 +230,7 @@ def test_libdc_parse_failure_is_skipped(conn, tmp_path):
     newer = edited_copy(
         tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (blob, CORRUPT)
     )
-    result = import_shearwater_cloud(conn, newer, owner=1, read=reader())
+    result = import_dives(conn, newer, owner=1, read=reader())
     assert result.added == 2
     assert [s.dive_number for s in result.skipped] == [999]
     assert "pars" in result.skipped[0].reason.lower()
@@ -238,7 +239,7 @@ def test_libdc_parse_failure_is_skipped(conn, tmp_path):
 @needs_libdc
 def test_unsupported_format_is_skipped(conn, tmp_path):
     newer = edited_copy(tmp_path, "UPDATE log_data SET format='sw-xml' WHERE log_id=?", (DIVE_B,))
-    result = import_shearwater_cloud(conn, newer, owner=1, read=reader())
+    result = import_dives(conn, newer, owner=1, read=reader())
     assert result.added == 1
     reasons = {s.dive_number: s.reason for s in result.skipped}
     assert "sw-xml" in reasons[51]
@@ -247,15 +248,15 @@ def test_unsupported_format_is_skipped(conn, tmp_path):
 def test_not_shearwater_file_changes_nothing(conn, tmp_path):
     bogus = tmp_path / "bogus.db"
     bogus.write_bytes(b"garbage" * 200)
-    with pytest.raises(NotShearwaterCloudDB):
-        import_shearwater_cloud(conn, bogus, owner=1, read=reader())
+    with pytest.raises(NotAnExport, match="not a Shearwater Cloud database"):
+        import_dives(conn, bogus, owner=1, read=reader())
     assert conn.execute("SELECT count(*) FROM import_source").fetchone()[0] == 0
 
 
 def test_missing_libdc_raises_and_rolls_back(conn, tmp_path):
     missing = reader(str(tmp_path / "nope.so"))
     with pytest.raises(libdc.LibDCUnavailable, match="libdivecomputer"):
-        import_shearwater_cloud(conn, FIXTURE, owner=1, read=missing)
+        import_dives(conn, FIXTURE, owner=1, read=missing)
     assert conn.execute("SELECT count(*) FROM import_source").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM dive").fetchone()[0] == 0
 
@@ -273,7 +274,7 @@ def test_unknown_model_falls_back_to_petrel_parser(conn, tmp_path):
     newer = edited_copy(
         tmp_path, "UPDATE log_data SET data_bytes_1=? WHERE log_id=?", (patched, DIVE_A)
     )
-    result = import_shearwater_cloud(conn, newer, owner=1, read=reader())
+    result = import_dives(conn, newer, owner=1, read=reader())
     assert result.added == 2
     a = dive_row(conn, FP_A)
     assert a["computer_model"] == "unknown model 200"
