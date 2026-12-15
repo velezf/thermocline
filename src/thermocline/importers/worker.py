@@ -8,7 +8,7 @@ It reads the request (the file's name, the fingerprints already in the log, wher
 libdivecomputer is, its limits) and the upload from those descriptors, loads the library,
 locks itself down (``sandbox.lock_down``), and only then reads the export. It writes one
 JSON answer to stdout: ``{"ok": true, "reading": ...}``, or
-``{"ok": false, "error": "not_shearwater" | "libdc_unavailable" | "sandbox_unavailable" |
+``{"ok": false, "error": "not_an_export" | "libdc_unavailable" | "sandbox_unavailable" |
 "failed", "message": ...}``.
 
 Everything the reading needs is imported or done before the lock-down, which leaves the
@@ -26,7 +26,7 @@ import time
 
 from .. import libdc
 from . import reading, sandbox
-from .shearwater import NotShearwaterCloudDB
+from .errors import NotAnExport
 
 REQUEST_LIMIT = 64 * 2**20
 
@@ -47,6 +47,7 @@ def _warm_up() -> None:
     json.loads(json.dumps({"x": [1.5, None, "é"]}))
     base64.b64decode(base64.b64encode(b"x"), validate=True)
     sqlite3.connect(":memory:").close()
+    b"x".decode("cp437")  # names in a .zip; Python loads the codec from a file
 
 
 def _answer(answer: dict) -> int:
@@ -89,8 +90,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         found = reading.read_export_bytes(data, request["name"], request["known"], load_libdc)
-    except NotShearwaterCloudDB as exc:
-        return _error("not_shearwater", str(exc))
+    except NotAnExport as exc:
+        return _error("not_an_export", str(exc))
     except libdc.LibDCUnavailable as exc:
         return _error("libdc_unavailable", str(exc))
     except Exception as exc:  # noqa: BLE001 - answered, never raised; the app logs it

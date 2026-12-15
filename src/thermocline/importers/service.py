@@ -1,6 +1,6 @@
-"""The Shearwater Cloud import, shared by the CLI command and the upload route.
+"""Importing a file of dives, shared by the CLI commands and the upload route.
 
-One call imports one export file in one transaction. A dive whose identity
+One call imports one file (a Shearwater Cloud export, a Garmin dive or a .zip of them) in one transaction. A dive whose identity
 (``<serial>:<fingerprint>``) is already in the database is never re-parsed and its
 logbook fields are never touched; the only thing a newer export can add to it is
 ``source_location``/``source_site`` text that was missing before.
@@ -17,10 +17,10 @@ import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .reading import DiveReading, Reader
+from .reading import GARMIN, SHEARWATER, DiveReading, Reader
 
-IMPORTER = "shearwater-cloud-db"
-RAW_FORMAT = "shearwater-sw-pnf"
+# raw_log.format, by importer.
+RAW_FORMATS = {SHEARWATER: "shearwater-sw-pnf", GARMIN: "garmin-fit"}
 
 
 @dataclass(frozen=True)
@@ -28,8 +28,11 @@ class Skipped:
     dive_number: int | None
     source_id: str
     reason: str
+    importer: str = SHEARWATER
 
     def __str__(self) -> str:
+        if self.importer == GARMIN:
+            return f"{self.source_id} {self.reason}"  # a file's name, and what is wrong with it
         number = f"dive {self.dive_number}" if self.dive_number is not None else "a dive"
         return f"{number} (Shearwater id {self.source_id}): {self.reason}"
 
@@ -37,6 +40,7 @@ class Skipped:
 @dataclass
 class ImportResult:
     import_source_id: int | None = None
+    importer: str = SHEARWATER
     seen: int = 0  # dives in the file that were not deleted in Shearwater Cloud
     added: int = 0
     already: int = 0
@@ -62,7 +66,7 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def import_shearwater_cloud(
+def import_dives(
     conn: sqlite3.Connection,
     path: str | Path,
     *,
@@ -70,25 +74,25 @@ def import_shearwater_cloud(
     filename: str | None = None,
     read: Reader,
 ) -> ImportResult:
-    """Import every dive of a Shearwater Cloud export into ``owner``'s log in ``conn``.
+    """Import every dive of a file into ``owner``'s log in ``conn``.
 
     A dive already in that log (same fingerprint) is not added again (ADR 0005); the same
     export imported by someone else becomes their own dives (ADR 0055).
 
-    Whatever ``read`` raises (``NotShearwaterCloudDB``, ``libdc.LibDCUnavailable``) comes
+    Whatever ``read`` raises (``NotAnExport``, ``libdc.LibDCUnavailable``) comes
     out before the database is touched. Per-dive problems end up in ``result.skipped``.
     """
     path = Path(path)
     known = frozenset(
         r[0] for r in conn.execute("SELECT fingerprint FROM dive WHERE user_id = ?", (owner,))
     )
-    reading = read(path, known)
-    result = ImportResult()
+    reading = read(path, known, filename)
+    result = ImportResult(importer=reading.importer)
 
     try:
         cur = conn.execute(
             "INSERT INTO import_source (user_id, sha256, filename, importer) VALUES (?, ?, ?, ?)",
-            (owner, _sha256(path), filename or path.name, IMPORTER),
+            (owner, _sha256(path), filename or path.name, reading.importer),
         )
         result.import_source_id = cur.lastrowid
 
@@ -99,7 +103,9 @@ def import_shearwater_cloud(
             result.seen += 1
 
             def skip(reason: str, dive=dive) -> None:
-                result.skipped.append(Skipped(dive.dive_number, dive.source_id, reason))
+                result.skipped.append(
+                    Skipped(dive.dive_number, dive.source_id, reason, reading.importer)
+                )
 
             if dive.outcome == "skipped":
                 skip(dive.reason)
@@ -116,7 +122,7 @@ def import_shearwater_cloud(
                 skip("its log was not read (the log changed during the import); import again")
                 continue
 
-            dive_id = _insert_dive(conn, owner, dive, result.import_source_id)
+            dive_id = _insert_dive(conn, owner, dive, result)
             result.added += 1
             result.new_dive_ids.append(dive_id)
             result.new_without_site += 1  # imported dives never carry a site_id
@@ -148,19 +154,19 @@ def _fill_missing_source_text(conn, owner: int, dive_id: int, location: str, sit
         )
 
 
-def _insert_dive(conn, owner: int, dive: DiveReading, source_id) -> int:
+def _insert_dive(conn, owner: int, dive: DiveReading, result: ImportResult) -> int:
     parsed = dive.parsed
     cur = conn.execute(
         """INSERT INTO dive (
             user_id, fingerprint, computer_vendor, computer_model, computer_serial, dive_number,
             start_local, duration_s, max_depth_m, avg_depth_m, min_temp_c, max_temp_c,
             surface_pressure_bar, dive_mode, gases_json, source_location, source_site,
-            buddy, journal, import_source_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            buddy, journal, import_source_id, gps_lat, gps_lon
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             owner,
             dive.fingerprint,
-            parsed.vendor or "Shearwater",
+            parsed.vendor or None,
             parsed.product or None,
             dive.serial,
             dive.dive_number,
@@ -177,7 +183,9 @@ def _insert_dive(conn, owner: int, dive: DiveReading, source_id) -> int:
             dive.site or None,
             dive.buddy,
             dive.notes,
-            source_id,
+            result.import_source_id,
+            dive.gps_lat,
+            dive.gps_lon,
         ),
     )
     dive_id = cur.lastrowid
@@ -204,6 +212,6 @@ def _insert_dive(conn, owner: int, dive: DiveReading, source_id) -> int:
     )
     conn.execute(
         "INSERT INTO raw_log (dive_id, user_id, format, data) VALUES (?, ?, ?, ?)",
-        (dive_id, owner, RAW_FORMAT, dive.log),
+        (dive_id, owner, RAW_FORMATS[result.importer], dive.log),
     )
     return dive_id

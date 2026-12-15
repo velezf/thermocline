@@ -40,6 +40,7 @@ _STATUS_NAMES = {
 
 DC_FAMILY_SHEARWATER_PREDATOR = 10 << 16
 DC_FAMILY_SHEARWATER_PETREL = DC_FAMILY_SHEARWATER_PREDATOR + 1
+DC_FAMILY_GARMIN = 100 << 16
 
 (
     DC_SAMPLE_TIME,
@@ -461,6 +462,8 @@ class LibDC:
             else:
                 ppo2_value = None
             t_s = round(r["t_ms"] / 1000)
+            if t_s in by_time and len(r) == 3 and not r["pressure"] and not ppo2:
+                continue  # only a time (a Garmin event or summary): keep that second's sample
             # Two raw samples landing on the same whole second: keep the later one.
             by_time[t_s] = Sample(
                 t_s=t_s,

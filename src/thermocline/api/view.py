@@ -11,6 +11,7 @@ from .dives import get_dive_or_404
 
 TRIP_WINDOW_DAYS = 3
 TRIP_ZOOM = 11
+GPS_ZOOM = 15
 LAST_SITE_ZOOM = 9
 WORLD_VIEW = {"lat": 20, "lon": -40, "zoom": 2, "reason": "world"}
 
@@ -23,6 +24,10 @@ def suggest_view():
     if "dive_id" not in request.args:
         raise ApiError("query parameter dive_id is required")
     dive = get_dive_or_404(query_int("dive_id"))
+    if dive["site_id"] is None and dive["gps_lat"] is not None and dive["gps_lon"] is not None:
+        return jsonify(  # where the dive computer was (ADR 0064)
+            {"lat": dive["gps_lat"], "lon": dive["gps_lon"], "zoom": GPS_ZOOM, "reason": "gps"}
+        )
     db = get_db()
     # The target dive itself counts (distance 0) when it already has a site.
     trip = db.execute(

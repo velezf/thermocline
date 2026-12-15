@@ -13,23 +13,43 @@
   .import-page button[disabled] { opacity: .6; cursor: progress; }
   .import-page .error { color: var(--danger); background: #ff6b6b14; border: 1px solid #ff6b6b55;
     border-radius: var(--radius); padding: 10px 14px; }
+  .import-page .error ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .import-page .done { color: var(--foam); }
+  .import-page dt { color: var(--foam); font-weight: 600; }
+  .import-page dd { margin: 4px 0 14px; color: var(--muted); line-height: 1.5; }
   .import-page code { font-family: var(--mono); }
 </style>
 {% endblock %}
 {% block content %}
 <section class="import-page">
   <h1>Import dives</h1>
+  <dl>
+    <dt>Shearwater</dt>
+    <dd>In Shearwater Cloud, use <strong>Export whole database</strong> and upload the
+      <code>.db</code> file.</dd>
+    <dt>Garmin Descent</dt>
+    <dd>On the Garmin Connect website, open a dive and choose <strong>Export File</strong> from
+      its gear menu. Upload the <code>.zip</code> it gives you, or the <code>.fit</code> file
+      inside. You can choose many at once.</dd>
+  </dl>
   <p>
-    In Shearwater Cloud, use <strong>Export whole database</strong> and upload the
-    <code>.db</code> file here. Importing the same or a newer export again only adds dives
-    you don't have yet; it never changes what you've written in your logbook.
+    Importing a dive again never doubles it or changes what you've written in your logbook.
   </p>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if done %}
+  <p class="done" role="status">Added {{ done.added }} dive{{ '' if done.added == 1 else 's' }}{% if done.already %}; {{ done.already }} already in your log{% endif %}.
+    <a href="{{ '/inbox' if done.needs_site else '/logbook' }}">{{ 'Place them on the map' if done.needs_site else 'Open the logbook' }}</a></p>
+  {% endif %}
+  {% if errors %}
+  <div class="error" role="alert">
+    {% if done %}Not imported:{% endif %}
+    <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
   <form method="post" action="/import" enctype="multipart/form-data"
         onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Importing…';">
     <label>
-      Shearwater Cloud export<br>
-      <input type="file" name="file" accept=".db,.sqlite,.sqlite3" required>
+      Dive files<br>
+      <input type="file" name="file" accept=".db,.sqlite,.sqlite3,.fit,.zip" multiple required>
     </label>
     <button type="submit">Import</button>
   </form>
