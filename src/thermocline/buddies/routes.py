@@ -179,8 +179,21 @@ def buddy_page(user_id: int):
     if buddy is None:
         abort(404)
     return render_template(
-        "buddies/buddy.html", buddy=buddy, dives=access.shared_dives(user_id), sheet=sheet
+        "buddies/buddy.html",
+        buddy=buddy,
+        trips=access.shared_trips(user_id),
+        dives=access.shared_dives(user_id),
+        sheet=sheet,
     )
+
+
+@bp.get("/buddies/<int:user_id>/trips/<int:trip_id>")
+def buddy_trip(user_id: int, trip_id: int):
+    buddy, found = access.buddy(user_id), access.shared_trip(user_id, trip_id)
+    if buddy is None or found is None:
+        abort(404)
+    trip, dives = found
+    return render_template("buddies/trip.html", buddy=buddy, trip=trip, dives=dives, sheet=sheet)
 
 
 @bp.get("/buddies/<int:user_id>/dives/<int:dive_id>")

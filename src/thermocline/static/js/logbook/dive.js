@@ -4,6 +4,7 @@ import { getUnits, unitLabel } from "../units.js";
 import { drawProfileChart } from "./profilechart.js";
 import { parseInput, inputValue, display, normalizeTags } from "./edit.js";
 import { applyUnits, readJson, api, toast, journalEditor, editInPlace } from "./common.js";
+import { wireSharing } from "../buddies/sharing.js";
 import { splitTags, tagSuggestions, toggleTag } from "./tags.js";
 
 const dive = readJson("dive-data");
@@ -191,28 +192,7 @@ if (journal) {
 
 // ---------------------------------------------------------------- sharing (ADR 0057)
 
-const audience = document.getElementById("dive-audience");
-const notesShared = document.getElementById("notes-shared");
-const syncSharing = () => { notesShared.disabled = audience.value === "private"; };
-async function share(control, body, undo) {
-  control.disabled = true;
-  try {
-    await patchDive(body);
-    toast("Saved");
-  } catch (err) {
-    undo();
-    toast(`Not saved: ${err.message}`, true);
-  } finally {
-    control.disabled = false;
-    syncSharing();
-  }
-}
-let shownTo = audience.value;
-audience.addEventListener("change", () => share(audience, { audience: audience.value }, () => { audience.value = shownTo; })
-  .then(() => { shownTo = audience.value; }));
-notesShared.addEventListener("change", () => share(notesShared, { notes_shared: notesShared.checked },
-  () => { notesShared.checked = !notesShared.checked; }));
-syncSharing();
+wireSharing(document.getElementById("dive-audience"), document.getElementById("notes-shared"), patchDive);
 
 // ---------------------------------------------------------------- ocean conditions
 

@@ -63,9 +63,9 @@
 
     <h2>What you share</h2>
     <p>{{ shared }} of your {{ total }} dive{{ '' if total == 1 else 's' }} {{ 'is' if shared == 1 else 'are' }} open to your buddies.
-      They see the place, times, depths, profile, conditions, title and rating. Gear, tags and people stay yours, and the journal too unless you share it on the dive's page.</p>
+      They see the place, times, depths, profile, conditions, title and rating. Gear, tags and people stay yours, and the journal too unless you share it on the dive's page. A trip shows with its shared dives; its own page says who sees it.</p>
     <p class="sharing-row">
-      <label>New dives are open to <select id="new-dives">
+      <label>New dives and trips are open to <select id="new-dives">
         <option value="buddies"{% if new_dives == 'buddies' %} selected{% endif %}>your buddies</option>
         <option value="private"{% if new_dives == 'private' %} selected{% endif %}>only you</option>
       </select></label>

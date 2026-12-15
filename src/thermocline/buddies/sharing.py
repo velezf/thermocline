@@ -1,4 +1,5 @@
-"""Who may see a dive: the values, and the account's default for new dives (ADR 0057)."""
+"""Who may see a dive or a trip: the values, and the account's default for new ones (ADRs 0057,
+0067)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ SETTING = "dive_audience"
 
 
 def new_dive_audience(conn: sqlite3.Connection, owner: int) -> str:
-    """The audience a dive gets when ``owner`` enters or imports it."""
+    """The audience a dive gets when ``owner`` enters or imports it, and a trip when they make it."""
     row = conn.execute(
         "SELECT value FROM setting WHERE user_id = ? AND key = ?", (owner, SETTING)
     ).fetchone()

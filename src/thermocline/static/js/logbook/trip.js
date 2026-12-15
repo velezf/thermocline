@@ -2,6 +2,7 @@
 import { getUnits } from "../units.js";
 import { applyUnits, readJson, api } from "./common.js";
 import { wireGroupPage, wireNewForm } from "./group.js";
+import { wireSharing } from "../buddies/sharing.js";
 
 const units = await getUnits();
 applyUnits(document, units);
@@ -16,4 +17,6 @@ if (trip) {
   wireGroupPage(trip, {
     url: `/api/trips/${trip.id}`, noun: "trip", section: "Trips", listHref: "/trips", deleteAction: "delete-trip",
   });
+  wireSharing(document.getElementById("trip-audience"), document.getElementById("notes-shared"),
+    (body) => api("PATCH", `/api/trips/${trip.id}`, body));
 }

@@ -25,7 +25,7 @@ def people(app, conn):
             VALUES (1, 'Salt Pier', 12.0836, -68.2828, 1, 'Bonaire');
         INSERT INTO site (id, name, lat, lon, created_by, visibility, area)
             VALUES (2, '{HIDDEN} hideout', 12.3456, -68.4321, 1, 'private', '{HIDDEN} bay');
-        INSERT INTO trip (id, user_id, name) VALUES (1, 1, '{HIDDEN} trip');
+        INSERT INTO trip (id, user_id, name, audience) VALUES (1, 1, '{HIDDEN} trip', 'private');
         INSERT INTO dive (id, user_id, fingerprint, start_local, duration_s, max_depth_m, avg_depth_m,
                           min_temp_c, max_temp_c, site_id, trip_id, title, journal, buddy, divemaster,
                           suit, tank, tags, rating, dive_number, computer_serial, source_site,
@@ -192,8 +192,9 @@ def test_the_fields_a_buddy_gets_are_exactly_these(app, as_):
         *("id", "dive_number", "title", "start_local", "duration_s", "max_depth_m"),
         *("avg_depth_m", "min_temp_c", "max_temp_c", "rating", "notes_shared", "journal"),
         *("site_id", "site_name", "site_area", "site_country", "site_lat", "site_lon"),
-        "at_private_site",
+        *("at_private_site", "trip_id", "trip_name"),
     }
+    assert dive["trip_id"] is None and dive["trip_name"] is None  # its trip is private
     assert dive["journal"] == ""  # not shared, so not handed over either
     assert set(samples[0]) == {"t_s", "depth_m", "temp_c", "ndl_s", "deco_stop_m"}
     assert "sources_json" not in conditions and "captured_at" not in conditions

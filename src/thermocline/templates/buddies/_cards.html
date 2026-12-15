@@ -1,0 +1,25 @@
+{#- Cards on a buddy's pages: what buddies/access.py hands over, linking the read-only pages. -#}
+{% import "logbook/_macros.html" as m with context %}
+
+{% macro dive_card(buddy, d) -%}
+<a class="dive-card" href="/buddies/{{ buddy.id }}/dives/{{ d.id }}">
+  <span class="card-no">No. {{ d.dive_number if d.dive_number is not none else '—' }}</span>
+  {% if d.title %}<span class="card-title">{{ d.title }}</span>{% endif %}
+  <span class="card-date">{{ sheet.long_date(d.start_local) }} · {{ sheet.clock(d.start_local) }}</span>
+  <span class="card-site">{% if d.site_name %}{{ d.site_name }}{% elif d.at_private_site %}<em>a private site</em>{% else %}<em>no site yet</em>{% endif %}</span>
+  <span class="card-stats">
+    <span title="Max depth">{{ m.q('depth', d.max_depth_m) }}</span>
+    <span title="Bottom time">{{ sheet.minutes(d.duration_s) }}</span>
+    <span title="Water temperature">{{ m.q('temp', d.min_temp_c) }}</span>
+    {% if d.rating %}<span class="card-stars">{{ m.stars(d.rating) }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+
+{% macro trip_card(buddy, t) -%}
+<a class="trip-card" href="/buddies/{{ buddy.id }}/trips/{{ t.id }}">
+  <span class="trip-name">{{ t.name }}</span>
+  <span class="trip-range">{{ sheet.date_range([t.first_dive, t.last_dive]) }}</span>
+  <span class="trip-meta">{{ t.dives }} dive{{ '' if t.dives == 1 else 's' }}</span>
+</a>
+{%- endmacro %}
