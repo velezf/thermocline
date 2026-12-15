@@ -117,3 +117,15 @@ test("readout formats one sample in display units", () => {
   assert.equal(readout(samples[4], "metric").ndl, "deco 3.0 m");
   assert.equal(readout(samples[0], "metric").ndl, null);
 });
+
+test("a buddy's depths share the axes: a deeper one fits, and only my own time is drawn", () => {
+  const other = [{ t_s: -120, depth_m: 5 }, { t_s: 60, depth_m: 12 }, { t_s: 600, depth_m: 31 }, { t_s: 5000, depth_m: 2 }];
+  const alone = buildProfile(samples, box);
+  const p = buildProfile(samples, { ...box, others: [other] });
+  assert.ok(alone.depthMax < 31 && p.depthMax > 31);
+  assert.equal(p.otherLines.length, 1);
+  assert.equal(p.otherLines[0].split(" ").length, 2); // before my dive and after it: left out
+  assert.equal(p.x(600), alone.x(600)); // my own time axis doesn't move
+  assert.equal(p.deepest.depth_m, alone.deepest.depth_m);
+  assert.deepEqual(alone.otherLines, []);
+});
