@@ -37,7 +37,8 @@ test("batchChanges: only filled fields, trimmed; weight from display units; tags
   assert.equal(got.add_tags, "Boat, wreck");
   assert.ok(Math.abs(got.weight_kg - 4.5359) < 0.001);
   assert.equal(batchChanges({ weight: "4.5" }, "metric").weight_kg, 4.5);
-  assert.deepEqual(batchChanges({ buddy: "  ", tags: " , " }, "metric"), {});
+  assert.deepEqual(batchChanges({ buddy: "  ", tags: " , ", audience: "" }, "metric"), {});
+  assert.deepEqual(batchChanges({ audience: "buddies" }, "metric"), { audience: "buddies" });
   assert.throws(() => batchChanges({ weight: "heavy" }, "metric"), /weight/i);
 });
 
