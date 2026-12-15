@@ -168,6 +168,7 @@ CASES: dict[tuple[str, str], dict] = {
     ("DELETE", "/api/buddies/<int:user_id>"): {"a_ids": True},
     ("GET", "/buddies/<int:user_id>"): {"a_ids": True},
     ("GET", "/buddies/<int:user_id>/dives/<int:dive_id>"): {"a_ids": True},
+    ("GET", "/buddies/<int:user_id>/trips/<int:trip_id>"): {"a_ids": True},
     ("GET", "/api/dives/<int:dive_id>/together"): {"a_ids": True},
     ("POST", "/api/dives/<int:dive_id>/together"): {
         "a_ids": True,

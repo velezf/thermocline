@@ -303,6 +303,15 @@ def test_dives_from_before_buddies_are_open_to_buddies_without_their_journals(tm
     assert [tuple(r) for r in rows] == [("buddies", 0)]
 
 
+def test_trips_from_before_are_open_to_buddies_without_their_journals(tmp_path):
+    """Migration 8 (ADR 0067), as migration 6 did for dives."""
+    path = tmp_path / "old.sqlite3"
+    conn = full_legacy_log(path)
+    init_db(conn, backup=Backups(path))
+    rows = conn.execute("SELECT audience, notes_shared FROM trip").fetchall()
+    assert [tuple(r) for r in rows] == [("buddies", 0)]
+
+
 def test_existing_sites_become_shared_sites_of_account_1_with_its_notes(tmp_path):
     """Migration 3 (ADR 0055): the wishlist flag and notes move to account 1's site_note."""
     path = tmp_path / "old.sqlite3"
