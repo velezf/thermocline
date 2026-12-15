@@ -8,7 +8,7 @@ from ..api.blueprint import ApiError, is_int, json_body, reject_unknown
 from ..auth import current_owner
 from ..db import get_db
 from ..logbook import sheet
-from . import access, connections, sharing
+from . import access, connections, sharing, together
 
 bp = Blueprint("buddies", __name__)
 
@@ -75,6 +75,41 @@ def end(user_id: int):
     return "", 204
 
 
+# --- dives done together --------------------------------------------------------------------
+
+
+def _own_dive(dive_id: int) -> None:
+    found = get_db().execute(
+        "SELECT 1 FROM dive WHERE id = ? AND user_id = ?", (dive_id, current_owner())
+    )
+    if found.fetchone() is None:
+        raise ApiError("dive not found", 404)
+
+
+def _people(dive_id: int):
+    return jsonify(together.as_json(together.companions(dive_id).get(dive_id, [])))
+
+
+@bp.get("/api/dives/<int:dive_id>/together")
+def who_was_there(dive_id: int):
+    _own_dive(dive_id)
+    return _people(dive_id)
+
+
+@bp.post("/api/dives/<int:dive_id>/together")
+def say_together(dive_id: int):
+    _own_dive(dive_id)
+    body = json_body()
+    reject_unknown(body, {"dive_id", "together"})
+    other, yes = body.get("dive_id"), body.get("together")
+    if not is_int(other) or not isinstance(yes, bool):
+        raise ApiError("dive_id must be a dive's id, and together true or false")
+    if not together.answer(dive_id, other, yes):
+        raise ApiError("no such dive to answer about", 404)
+    get_db().commit()
+    return _people(dive_id)
+
+
 # --- what I share ---------------------------------------------------------------------------
 
 
@@ -133,6 +168,7 @@ def buddies_page():
         new_dives=sharing.new_dive_audience(db, me),
         shared=shared,
         total=total,
+        questions=together.questions(together.companions()),
         sheet=sheet,
     )
 
@@ -154,5 +190,19 @@ def buddy_dive(user_id: int, dive_id: int):
         abort(404)
     samples, cond = access.samples_and_conditions(user_id, dive)
     return render_template(
-        "buddies/dive.html", buddy=buddy, dive=dive, samples=samples, cond=cond, sheet=sheet
+        "buddies/dive.html",
+        buddy=buddy,
+        dive=dive,
+        samples=samples,
+        cond=cond,
+        my_dive=next(
+            (
+                c.mine
+                for people in together.companions().values()
+                for c in people
+                if c.state == "together" and c.theirs and dive_id in c.theirs.ids
+            ),
+            None,
+        ),
+        sheet=sheet,
     )

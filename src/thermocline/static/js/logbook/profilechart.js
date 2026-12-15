@@ -13,7 +13,7 @@ const PANEL_GAP = 12; // between those labels and the by-depth panel
 const PANEL_PAD = 8; // right of the panel
 let drawn = 0; // numbers each chart's gradient: a page may hold several charts
 
-function draw(chart, samples, units) {
+function draw(chart, samples, units, others) {
   const width = Math.max(320, Math.round(chart.clientWidth || 800));
   const height = Math.round(Math.min(300, Math.max(190, width * 0.33)));
   const curve = tempByDepth(samples);
@@ -21,7 +21,7 @@ function draw(chart, samples, units) {
   const margin = { top: 24, right: TEMP_AXIS_W + (panelW ? PANEL_GAP + panelW + PANEL_PAD : 0), bottom: 26, left: 46 };
   const plotW = width - margin.left - margin.right;
   const maxTimeTicks = Math.max(3, Math.min(8, Math.floor(plotW / 44)));
-  const p = buildProfile(samples, { width, height, margin, units, maxTimeTicks });
+  const p = buildProfile(samples, { width, height, margin, units, maxTimeTicks, others });
   if (p.empty) { chart.innerHTML = '<p class="profile-empty">No depth samples for this dive.</p>'; return; }
   const { x0, x1, y0, y1 } = p.plot;
   const thermo = findThermocline(curve);
@@ -49,6 +49,7 @@ function draw(chart, samples, units) {
   for (const t of p.yTicks) parts.push(`<line class="pf-grid" x1="${x0}" x2="${x1}" y1="${t.y}" y2="${t.y}"/>`);
   for (const t of p.xTicks) parts.push(`<line class="pf-grid" x1="${t.x}" x2="${t.x}" y1="${y0}" y2="${y1}" opacity=".5"/>`);
   parts.push(`<path class="pf-area" d="${p.depthArea}"/>`, `<path class="pf-depth" d="${p.depthLine}"/>`);
+  p.otherLines.forEach((d, i) => { if (d) parts.push(`<path class="pf-buddy pf-buddy-${i % 3}" d="${d}"/>`); });
   if (p.tempLine) parts.push(`<path class="pf-temp" d="${p.tempLine}"/>`);
 
   const axis = [`<g class="pf-axis">`];
@@ -151,13 +152,13 @@ function wireHover(host, p, samples, units, panel) {
 }
 
 // Draw `samples` (SI, sorted by t_s) into `chart`; nothing when there are none (the
-// server-rendered "no samples" note stays).
-export function drawProfileChart(chart, samples, units) {
+// server-rendered "no samples" note stays). `others`: buddies' depth lines (profile.js).
+export function drawProfileChart(chart, samples, units, others = []) {
   if (!chart || !samples.length) return;
-  draw(chart, samples, units);
+  draw(chart, samples, units, others);
   if (!("ResizeObserver" in window)) return;
   let lastWidth = chart.clientWidth;
   new ResizeObserver(() => {
-    if (Math.abs(chart.clientWidth - lastWidth) > 8) { lastWidth = chart.clientWidth; draw(chart, samples, units); }
+    if (Math.abs(chart.clientWidth - lastWidth) > 8) { lastWidth = chart.clientWidth; draw(chart, samples, units, others); }
   }).observe(chart);
 }

@@ -297,6 +297,24 @@ CREATE TABLE IF NOT EXISTS course_dive (
 );
 CREATE INDEX IF NOT EXISTS course_dive_course ON course_dive(user_id, course_id);
 
+-- What two divers said about their two dives being one dive done together (ADR 0066): a row per
+-- pair, the lower account first; each person's answer is their own, null until they give it.
+CREATE TABLE IF NOT EXISTS dived_with (
+    dive_a     INTEGER NOT NULL,
+    user_a     INTEGER NOT NULL,
+    said_a     TEXT CHECK (said_a IN ('yes', 'no')),
+    dive_b     INTEGER NOT NULL,
+    user_b     INTEGER NOT NULL,
+    said_b     TEXT CHECK (said_b IN ('yes', 'no')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    PRIMARY KEY (dive_a, dive_b),
+    CHECK (user_a < user_b),
+    FOREIGN KEY (user_a, dive_a) REFERENCES dive(user_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (user_b, dive_b) REFERENCES dive(user_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS dived_with_b ON dived_with(user_b, dive_b);
+CREATE INDEX IF NOT EXISTS dived_with_a ON dived_with(user_a, dive_a);
+
 -- A combined dive: two or more logs of one dive (split by a brief surfacing, or the same dive
 -- on two computers) shown as one row on the logbook list. A grouping only: each part keeps its
 -- own dive row, samples, raw log and conditions snapshot, and removing it loses nothing

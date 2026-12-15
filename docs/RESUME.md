@@ -41,7 +41,9 @@ Linux the worker can't open files, use the network or run programs once it holds
 opening at the dive's GPS fix. It carries migration 5.
 **Buddies, first part (stream 9, ADRs 0057, 0065), merged 2026-12-15:** buddy requests, who may see
 each dive (buddies, by default), a buddy's dives read-only (migration 6, which runs on the server's
-database at its deploy). Next: dives done together, with the suggestions, then trips' visibility.
+database at its deploy). **Dives done together (ADR 0066), merged 2026-12-15:** "Dived with Ben?", agreed by both (migration 7,
+which runs on the server's database at its deploy). Next: trips' visibility, and the match's
+thresholds once there are real pairs.
 On 2026-12-15 `feat/garmin-import` was deployed (the server's database is at version 5, 78 dives)
 and two people were invited, to test the social features; their links end on 2026-12-22.
 ADRs 0001–0057, 0059, 0062 and 0063 are accepted; 0025 in part; 0058, 0060, 0061, 0064 and 0065 proposed
@@ -129,6 +131,7 @@ ADR 0043).
 | Temperature by depth beside the profile, with the thermocline marked (ADR 0063); no tooltips over the front page's drawings | `feat/thermocline-chart` | `thermocline.logbook`, `.web` |
 | Garmin `.fit` and `.zip` import, several files at once; the Inbox opens at a dive's GPS fix (ADR 0064, migration 5) | `feat/garmin-import` | `thermocline.importers`, `.api`, `.web`, `.migrations` |
 | Buddies, first part: requests, who may see each dive, a buddy's dives read-only (ADR 0065, migration 6) | `feat/buddies` | `thermocline.buddies`, `.api`, `.logbook`, `.migrations` |
+| Dives done together: matches on demand, agreed in pairs, depth lines on one chart (ADR 0066, migration 7) | `feat/dives-together` | `thermocline.buddies`, `.logbook`, `.migrations` |
 | Accounts: versioned migrations; an owner on every personal row; private by default and the local account (ADR 0058); isolation tests over every route; "my data"; shared sites with private ones and `site_note` | `feat/accounts` | `thermocline.migrations`, `thermocline.auth`, every feature's queries, `api/siteaccess.py` |
 | Passkeys, server side: migration 4; sign-in, invitation and recovery links, sessions, passkey management, the cross-site check, rate limits, the audit log; tested through a software authenticator (`tests/softauthn.py`) | `feat/passkeys` | `thermocline.auth` |
 | Passkeys, pages: `/signin`, `/invite`, `/recover`, `/account`; signed-out pages go to sign-in; your name in the top bar; `static/js/auth/` and its `node --test` suite | `feat/passkey-pages` | `thermocline.auth`, `templates/auth/`, `static/js/auth/` |

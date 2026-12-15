@@ -1,0 +1,34 @@
+{#- Who was on this dive, and the questions waiting (`people`: buddies/together.py Companion).
+    The answers are sent by static/js/buddies/together.js. -#}
+{% macro names(people) -%}
+{%- set with = people|selectattr('state', 'equalto', 'together')|list -%}
+{%- if with %}<span class="dived-with">with {% for c in with %}{% if c.href %}<a href="{{ c.href }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro question(c) -%}
+<span class="together-ask" data-dive="{{ c.mine.id }}" data-other="{{ c.theirs.id }}">
+  <span>{% if c.state == 'asking' %}<a href="{{ c.href }}">{{ c.name }}</a> says you dived together.{% else %}Dived with <a href="{{ c.href }}">{{ c.name }}</a>?{% endif %}</span>
+  <button type="button" class="btn" data-together="yes">Yes</button>
+  <button type="button" class="btn btn-quiet" data-together="no">No</button>
+  <span class="status" role="status"></span>
+</span>
+{%- endmacro %}
+
+{% macro panel(people) -%}
+{% if people %}
+<section class="together no-print" id="together" aria-label="Dived together">
+  <h2>Dived together</h2>
+  <ul class="people">
+    {% for c in people %}
+    <li>{% if c.state in ('asking', 'suggested') %}{{ question(c) }}
+      {%- else %}<span class="together-ask" data-dive="{{ c.mine.id }}"{% if c.theirs %} data-other="{{ c.theirs.id }}"{% endif %}>
+        {% if c.href %}<a class="person" href="{{ c.href }}">{{ c.name }}</a>{% else %}<span class="person">{{ c.name }}</span>{% endif %}
+        {% if c.state == 'asked' %}<small>waiting for their yes</small>{% elif not c.theirs %}<small>their dive isn't shared now</small>{% endif %}
+        {% if c.theirs %}<button type="button" class="btn btn-quiet" data-together="no" data-name="{{ c.name }}">{{ 'Take back' if c.state == 'asked' else 'Not together' }}</button>{% endif %}
+        <span class="status" role="status"></span></span>
+      {%- endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{%- endmacro %}

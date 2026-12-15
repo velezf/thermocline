@@ -168,6 +168,11 @@ CASES: dict[tuple[str, str], dict] = {
     ("DELETE", "/api/buddies/<int:user_id>"): {"a_ids": True},
     ("GET", "/buddies/<int:user_id>"): {"a_ids": True},
     ("GET", "/buddies/<int:user_id>/dives/<int:dive_id>"): {"a_ids": True},
+    ("GET", "/api/dives/<int:dive_id>/together"): {"a_ids": True},
+    ("POST", "/api/dives/<int:dive_id>/together"): {
+        "a_ids": True,
+        "json": {"dive_id": 10, "together": True},
+    },
     ("GET", "/api/sharing"): {},
     ("PUT", "/api/sharing"): {"json": {"new_dives": "private"}},
     ("POST", "/api/sharing/all-dives"): {"json": {"audience": "buddies"}},

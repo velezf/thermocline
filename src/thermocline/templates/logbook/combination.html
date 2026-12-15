@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
+{% import "buddies/_together.html" as tg %}
 {#- The combined view (ADR 0051): one dive's logs, each session from its own computer. -#}
 {% block title %}Dive {{ whole.numbers }}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
@@ -20,6 +21,7 @@
         <span class="date">{{ sheet.long_date(whole.start_local) }}</span>
         <span class="time">{{ sheet.clock(whole.start_local) }}</span>
         <span class="combined">One dive · {{ whole.parts|length }} logs{% if whole.computers > 1 %} from {{ whole.computers }} computers{% endif %}</span>
+        {{ tg.names(people) }}
         {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
         {% if course %}<span class="course">Course: <a href="/courses/{{ course.id }}">{{ course.name }}</a>{% if course.agency %} · {{ course.agency }}{% endif %}</span>{% endif %}
       </div>
@@ -83,6 +85,8 @@
       </p>
     </section>
 
+    {{ tg.panel(people) }}
+
     <footer class="trip-foot no-print">
       <button type="button" class="btn btn-danger" data-action="split" data-url="/api/combinations/{{ whole.combination_id }}" data-numbers="{{ whole.numbers }}">Split into separate dives</button>
       <small>Each log stays in your logbook as its own dive; nothing is lost.</small>
@@ -96,4 +100,5 @@
 
 {% block scripts %}
 <script type="module" src="{{ url_for('static', filename='js/logbook/combination.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/buddies/together.js') }}"></script>
 {% endblock %}

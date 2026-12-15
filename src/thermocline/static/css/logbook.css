@@ -571,3 +571,18 @@ button.tag:hover, button.tag:focus-visible { border-color: var(--ink); outline: 
 .sharing label, .sharing-row { display: inline-flex; align-items: center; gap: 8px; margin: 0 18px 6px 0; }
 .sharing .hint { font-size: .8rem; color: var(--lb-faint); margin: 4px 0 18px; }
 .tab-badge { background: var(--accent); color: var(--abyss); border-radius: 999px; padding: 1px 8px; font-size: .75rem; font-weight: 600; }
+
+/* dives done together (ADR 0066) */
+.together h2 { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin: 26px 0 4px; }
+.together-ask { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#buddies .together-ask { margin-left: auto; }
+.dived-with, .dived-with-ask { overflow-wrap: anywhere; }
+.ledger-table .dived-with, .ledger-table .dived-with-ask { display: block; font-size: .8rem; }
+.pf-buddy { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-dasharray: 6 3; }
+.pf-buddy-0 { stroke: #8a4fa3; }
+.pf-buddy-1 { stroke: #a35c14; }
+.pf-buddy-2 { stroke: #3d7a3a; }
+.key[class*="key-buddy-"]::before { height: 2px; }
+.key-buddy-0::before { background: #8a4fa3; }
+.key-buddy-1::before { background: #a35c14; }
+.key-buddy-2::before { background: #3d7a3a; }

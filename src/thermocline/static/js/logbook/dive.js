@@ -179,7 +179,8 @@ for (const el of document.querySelectorAll(".field[data-field]")) {
 
 // ---------------------------------------------------------------- profile
 
-drawProfileChart(document.getElementById("profile-chart"), samples, units);
+const buddyLines = (readJson("together-data") ?? []).map((b) => b.samples);
+drawProfileChart(document.getElementById("profile-chart"), samples, units, buddyLines);
 
 // ---------------------------------------------------------------- journal
 

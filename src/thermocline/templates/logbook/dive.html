@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "logbook/_macros.html" as m with context %}
+{% import "buddies/_together.html" as tg %}
 {% set number = dive.dive_number if dive.dive_number is not none else '—' %}
 {% block title %}Dive {{ number }}{% if dive.title %} · {{ dive.title }}{% endif %}{% if site %} · {{ site.name }}{% endif %} · Thermocline{% endblock %}
 {% block body_class %}logbook-page{% endblock %}
@@ -30,6 +31,7 @@
         {% if trip %}<span class="trip">Trip: <a href="/trips/{{ trip.id }}">{{ trip.name }}</a></span>{% endif %}
         {% if course %}<span class="course">Course: <a href="/courses/{{ course.id }}">{{ course.name }}</a>{% if course.agency %} · {{ course.agency }}{% endif %}</span>{% endif %}
         {% if combined %}<span class="combined">Part of a combined dive: <a href="{{ combined.href }}">No. {{ combined.numbers }}</a></span>{% endif %}
+        {{ tg.names(people) }}
       </div>
       <div class="sheet-where">
         {% if site %}
@@ -68,6 +70,7 @@
           <span class="key key-tz">temperature by depth</span>
           <span class="key key-ndl">low NDL</span>
           <span class="key key-deco">deco</span>
+          {% for b in buddy_profiles %}<span class="key key-buddy-{{ loop.index0 % 3 }}">{{ b.name }}</span>{% endfor %}
         </span>{% endif %}
       </figcaption>
       <div class="profile-chart" id="profile-chart">
@@ -138,6 +141,8 @@
       </div>
     </section>
 
+    {{ tg.panel(people) }}
+
     <section class="sharing no-print" aria-label="Sharing">
       <h2>Sharing</h2>
       <label>Who can see this dive <select id="dive-audience">
@@ -164,10 +169,12 @@
 </div>
 
 <script type="application/json" id="dive-samples">{{ samples|tojson }}</script>
+<script type="application/json" id="together-data">{{ buddy_profiles|tojson }}</script>
 <script type="application/json" id="dive-data">{{ dive_data|tojson }}</script>
 <script type="application/json" id="tag-data">{{ your_tags|tojson }}</script>
 {% endblock %}
 
 {% block scripts %}
 <script type="module" src="{{ url_for('static', filename='js/logbook/dive.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/buddies/together.js') }}"></script>
 {% endblock %}

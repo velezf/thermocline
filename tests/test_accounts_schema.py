@@ -69,6 +69,20 @@ def test_a_buddy_row_is_one_pair_asked_by_one_of_them(db, pair):
         add(db, "buddy", **pair)
 
 
+def test_dived_with_names_each_persons_own_dive_once(db):
+    """The database refuses a pair that puts a dive under someone who doesn't own it (ADR 0066)."""
+    mine, theirs = dive(db, A, 1), dive(db, B, 2)
+    add(db, "dived_with", dive_a=mine, user_a=A, dive_b=theirs, user_b=B, said_a="yes")
+    for bad in (
+        {"dive_a": theirs, "user_a": A, "dive_b": mine, "user_b": B},  # each other's dives
+        {"dive_a": mine, "user_a": A, "dive_b": dive(db, A, 3), "user_b": B},
+    ):
+        with pytest.raises(sqlite3.IntegrityError, match=FK):
+            add(db, "dived_with", said_a="yes", **bad)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add(db, "dived_with", dive_a=mine, user_a=A, dive_b=dive(db, A, 4), user_b=A, said_a="yes")
+
+
 def test_a_dive_cannot_join_another_owners_trip(db):
     theirs = add(db, "trip", user_id=B, name="B's trip")
     with pytest.raises(sqlite3.IntegrityError, match=FK):

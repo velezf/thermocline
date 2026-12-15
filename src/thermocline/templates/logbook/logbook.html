@@ -109,14 +109,14 @@
         </td></tr>
         {% endif %}
         {% for d in run.dives %}
-        {% if d.parts %}{{ cm.logbook_row(d, t, c, run_no, trip_no) }}{% else %}
+        {% if d.parts %}{{ cm.logbook_row(d, t, c, run_no, trip_no, people.get(d.id, [])) }}{% else %}
         {% set tags = sheet.tag_list(d.tags) %}
         <tr{% if c %} class="in-course"{% endif %} data-id="{{ d.id }}"{% if c %} data-run="{{ run_no }}"{% endif %}{% if t %} data-trip-run="{{ trip_no }}"{% endif %} data-duration="{{ d.duration_s|si }}" data-depth="{{ d.max_depth_m|si }}" data-tags="{{ tags|join(', ') }}"
-            data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, t.name if t else none, c.name if c else none]|select|join(' | ') }}">
+            data-search="{{ [d.dive_number, d.title, d.site_name, d.site_area, d.site_country, d.source_site, d.source_location, d.buddy, d.divemaster, d.tags, t.name if t else none, c.name if c else none, cm.company_names(people.get(d.id, []))]|select|join(' | ') }}">
           <td class="pick-col no-print"><input type="checkbox" class="pick" aria-label="Select dive {{ d.dive_number if d.dive_number is not none else d.id }}" data-id="{{ d.id }}"></td>
           <td class="num"><a href="/dives/{{ d.id }}">{{ d.dive_number if d.dive_number is not none else '—' }}</a></td>
           <td><span class="date">{{ sheet.long_date(d.start_local) }}</span> <small class="time">{{ sheet.clock(d.start_local) }}</small></td>
-          <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dive={{ d.id }}" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}</td>
+          <td>{% if d.site_name %}{{ d.site_name }}{% else %}<a class="needs-site" href="/inbox?dive={{ d.id }}" title="This dive has no site yet">needs a site</a>{% if d.source_site or d.source_location %} <small class="source-hint">{{ d.source_site or d.source_location }}</small>{% endif %}{% endif %}{{ cm.company(people.get(d.id, []), '/dives/' ~ d.id) }}</td>
           <td class="tags-cell">{% for t in tags %}<button type="button" class="tag" data-tag="{{ t }}" title="Show only dives tagged {{ t }}">{{ t }}</button>{% endfor %}</td>
           <td class="num">{{ m.q('depth', d.max_depth_m, 1) }}</td>
           <td class="num">{{ sheet.minutes(d.duration_s) }}</td>
