@@ -15,6 +15,8 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import NotAnExport
+
 MAX_LOG_SIZE = 16 * 1024 * 1024
 RECORD_SIZE = 32
 FINAL_RECORD = 0xFF
@@ -26,7 +28,7 @@ FINGERPRINT_SIZE = 4
 REQUIRED_TABLES = ("dive_details", "log_data")
 
 
-class NotShearwaterCloudDB(Exception):
+class NotShearwaterCloudDB(NotAnExport):
     """The file is not a Shearwater Cloud database export."""
 
 

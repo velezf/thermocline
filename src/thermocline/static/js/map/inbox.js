@@ -186,20 +186,29 @@ function selectDay(dives) {
 
 // ---------------- map: opening view ----------------
 const REASONS = {
+  gps: "Opened where your dive computer had a GPS fix. Click the map to drop a pin.",
   trip: "Opened near the other dives from this trip.",
   last_site: "Opened at your last site.",
   world: "Pick a site on the left, search, or click the map to drop a pin.",
 };
 
-async function suggestView({ animate }) {
+async function suggestedView() {
   const [first] = selectedIds();
-  if (first == null) return;
+  if (first == null) return null;
   const r = await api.get("/api/suggest-view", { dive_id: first });
-  if (!r.ok || !Number.isFinite(r.data?.lat)) return;
-  const camera = { center: [r.data.lon, r.data.lat], zoom: r.data.zoom ?? 10 };
+  return r.ok && Number.isFinite(r.data?.lat) ? r.data : null;
+}
+
+function openAt(view, { animate }) {
+  const camera = { center: [view.lon, view.lat], zoom: view.zoom ?? 10 };
   if (animate) map.flyTo({ ...camera, duration: 1800, essential: true });
   else map.jumpTo(camera);
-  $("#picker-hint").textContent = REASONS[r.data.reason] ?? REASONS.world;
+  $("#picker-hint").textContent = REASONS[view.reason] ?? REASONS.world;
+}
+
+async function suggestView({ animate }) {
+  const view = await suggestedView();
+  if (view) openAt(view, { animate });
 }
 
 $("#suggest-view").addEventListener("click", () => suggestView({ animate: true }));
@@ -246,15 +255,18 @@ function renderSuggestions() {
     el("span", { class: "suggest-why" }, [s.site.area, REASON_TEXT[s.reason](s)].filter(Boolean).join(" · "))))));
 }
 
-// Open on a site the selection's day or trip already uses, else ask the server (suggest-view).
+// Open where the dive computer had a GPS fix (suggest-view), else on a site the selection's day
+// or trip already uses, else where the server suggests.
 async function openingView() {
+  const view = await suggestedView();
+  if (view?.reason === "gps") return openAt(view, { animate: false });
   const [top] = currentSuggestions();
   if (top && (top.reason === "day" || top.reason === "trip")) {
     map.jumpTo({ center: [top.site.lon, top.site.lat], zoom: 13 });
     $("#picker-hint").textContent = `Opened at ${top.site.name}, ${REASON_TEXT[top.reason](top)}.`;
     return;
   }
-  await suggestView({ animate: false });
+  if (view) openAt(view, { animate: false });
 }
 
 // ---------------- placing ----------------

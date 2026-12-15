@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS import_source (
     user_id     INTEGER NOT NULL REFERENCES user(id),
     sha256      TEXT NOT NULL,
     filename    TEXT NOT NULL,
-    importer    TEXT NOT NULL,             -- 'shearwater-cloud-db', 'subsurface-xml', ...
+    importer    TEXT NOT NULL,             -- 'shearwater-cloud-db', 'garmin-fit', ...
     imported_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     dives_added INTEGER NOT NULL DEFAULT 0,
     dives_seen  INTEGER NOT NULL DEFAULT 0,
@@ -183,8 +183,9 @@ END;
 CREATE TABLE IF NOT EXISTS dive (
     id               INTEGER PRIMARY KEY,
     user_id          INTEGER NOT NULL REFERENCES user(id),
-    -- Stable identity across re-imports: '<serial>:<libdivecomputer fingerprint hex>', unique
-    -- within one person's log (UNIQUE below), so a re-import adds nothing (ADR 0005).
+    -- Stable identity across re-imports: '<serial>:<libdivecomputer fingerprint hex>', or for a
+    -- Garmin dive '<serial>:<start time hex>' (ADR 0064); unique within one person's log (UNIQUE
+    -- below), so a re-import adds nothing (ADR 0005).
     fingerprint      TEXT NOT NULL,
     computer_vendor  TEXT,
     computer_model   TEXT,
@@ -204,6 +205,10 @@ CREATE TABLE IF NOT EXISTS dive (
     -- Free text the source carried, used to suggest a site (never authoritative).
     source_location  TEXT,
     source_site      TEXT,
+    -- Where the computer had a GPS fix: where the dive started, else where it ended. It opens
+    -- the site picker there (ADR 0064); it is never the dive's site.
+    gps_lat          REAL,
+    gps_lon          REAL,
     -- Logbook fields (user-editable).
     title            TEXT NOT NULL DEFAULT '',   -- your name for the dive, shown on its sheet
     buddy            TEXT NOT NULL DEFAULT '',
@@ -322,7 +327,7 @@ CREATE TABLE IF NOT EXISTS sample (
 CREATE TABLE IF NOT EXISTS raw_log (
     dive_id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES user(id),
-    format  TEXT NOT NULL,       -- 'shearwater-sw-pnf' (uncompressed computer log)
+    format  TEXT NOT NULL,       -- 'shearwater-sw-pnf' (uncompressed computer log), 'garmin-fit'
     data    BLOB NOT NULL,
     FOREIGN KEY (user_id, dive_id) REFERENCES dive(user_id, id) ON DELETE CASCADE
 );

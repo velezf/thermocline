@@ -7,6 +7,8 @@ __pycache__/
 instance/
 *.db
 !tests/fixtures/**/*.db
+# real Garmin dives (ADR 0064): tests write their own with tests/fitfile.py
+*.fit
 # libdivecomputer build (scripts/build-libdc.sh)
 vendor/
 .env

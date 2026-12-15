@@ -1,7 +1,7 @@
 """The import worker's sandbox (ADR 0059).
 
 An uploaded export is read by a separate Python process, ``thermocline.importers.worker``:
-SQLite, zlib and libdivecomputer (C) only ever see the file there. ``WorkerReader`` (the
+SQLite, zipfile, zlib and libdivecomputer (C) only ever see the file there. ``WorkerReader`` (the
 app's side) starts the worker and checks what comes back; ``lock_down`` (the worker's
 side) takes away what the worker no longer needs once it holds its input.
 
@@ -44,8 +44,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import libdc
+from .errors import NotAnExport
 from .reading import BadReading, ExportReading, reading_from_json
-from .shearwater import NotShearwaterCloudDB
 
 # Config keys and their defaults (docs/api.md "Import").
 DEFAULTS = {
@@ -89,10 +89,10 @@ class WorkerReader:
     output_mb: int = DEFAULTS["IMPORT_OUTPUT_MB"]
     command: Sequence[str] | None = None  # tests only: a stand-in for the worker program
 
-    def __call__(self, path: Path, known: frozenset[str]) -> ExportReading:
+    def __call__(self, path: Path, known: frozenset[str], name: str | None = None) -> ExportReading:
         path = Path(path)
         request = {
-            "name": path.name,
+            "name": name or path.name,
             "known": sorted(known),
             "libdc_path": self.libdc_path,
             "repo_root": self.repo_root,
@@ -195,8 +195,8 @@ class WorkerReader:
                 detail=f"{exc}; {_tail(err)}",
             ) from None
         shown = message[:MESSAGE_LIMIT]
-        if error == "not_shearwater":
-            raise NotShearwaterCloudDB(shown)
+        if error == "not_an_export":
+            raise NotAnExport(shown)
         if error == "libdc_unavailable":
             raise libdc.LibDCUnavailable(shown)
         if error == "sandbox_unavailable":
