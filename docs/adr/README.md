@@ -73,3 +73,4 @@ has not merged yet; they are finalised (accepted, revised or dropped) at its mer
 | [0064](0064-garmin-dives-from-fit-files.md) | Garmin dives come in as the watch's own .fit files, and open the picker at their GPS fix | proposed |
 | [0065](0065-buddies-first-part.md) | Buddies, first part: asking, sharing a dive, and what a buddy gets | proposed |
 | [0066](0066-dives-done-together.md) | Dives done together: matches are worked out on demand, and two people agree on each | proposed |
+| [0067](0067-trips-shared-with-buddies.md) | Trips shared with buddies show their shared dives, and nothing of the others | proposed |

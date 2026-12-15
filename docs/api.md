@@ -63,7 +63,8 @@ same 404.
 | Route | Shape |
 |---|---|
 | `GET /buddies` | Page (a logbook tab, marked while someone waits for your answer): requests, your buddies, everyone else with an account, and what you share. |
-| `GET /buddies/<user_id>` | Page: the dives a buddy shares with you, newest first. |
+| `GET /buddies/<user_id>` | Page: the trips and dives a buddy shares with you, newest first. |
+| `GET /buddies/<user_id>/trips/<trip_id>` | Page: one of those trips, with its shared dives only (the dates and count come from them), and the journal if its owner shares it. A trip with no shared dive → 404 (ADR 0067). |
 | `GET /buddies/<user_id>/dives/<dive_id>` | Page: one of them, read-only: site, date and time, depths, duration, temperatures, profile, conditions, title, number, rating, and the journal if its owner shares it. A private site is named only as one. |
 | `GET /api/buddies` | → `[{id, name, state}]`, every other enabled account by name. `state`: `buddies`; `asked` (you asked and wait; also after a refusal, which you aren't told of); `asking` (they asked you); or null. |
 | `POST /api/buddies` | body `{user_id}` → `{id, state}`; 201 for a new request. If they had asked you, you are buddies. Yourself → 400; no such account → 404. |
@@ -71,7 +72,7 @@ same 404.
 | `DELETE /api/buddies/<user_id>` | Ends the connection, or takes back your request → 204. Each other's dives are hidden at once. |
 | `GET /api/dives/<id>/together` | One of your dives → `[{user_id, name, dive_id, state, href}]` (ADR 0066). `state`: `together` (you both said so; `dive_id` and `href` null once their dive isn't shown to you); `asking` (they said so); `suggested` (the dives match); `asked` (you said so and wait). |
 | `POST /api/dives/<id>/together` | body `{dive_id, together}`: whether your dive was done with that one of a buddy's → the same list. Only a `dive_id` the list offers; any other → 404. |
-| `GET /api/sharing` / `PUT /api/sharing` | `{new_dives: "buddies"|"private"}`: who sees a dive you enter or import (default `buddies`). |
+| `GET /api/sharing` / `PUT /api/sharing` | `{new_dives: "buddies"|"private"}`: who sees a dive you enter or import, and a trip you make (default `buddies`). |
 | `POST /api/sharing/all-dives` | body `{audience: "buddies"|"private"}` → `{updated}`: all your dives at once. |
 
 ## App — owner the app factory (`create_app` in `src/thermocline/__init__.py`)
@@ -217,7 +218,7 @@ dev server must run threaded (Flask's default) for SSE.
 | `GET /dives/<id>` | The logbook sheet: an editable title, profile chart (beside it, temperature by depth on the same depth scale, with a band and a sentence for the thermocline when the dive passed through one: `static/js/logbook/thermocline.js`, ADR 0063), fields, conditions snapshot, journal, mini map; links its trip and course. Tags edit in a picker: the dive's tags, a box for a new one, your tags by use and PADI specialty dives (`SPECIALTIES` in `static/js/logbook/padi.js`, ADR 0031). Print stylesheet included. |
 | `GET /dives/new` | Add a dive by hand (template `logbook/dive_new.html`, linked as **Add dive** from the logbook header): its time, bottom time, depths, water temperatures, mode, one gas and number, a site from your sites or none (the Inbox), and the logbook fields, in display units (`static/js/logbook/divefields.js`); saves with `POST /api/dives`, then opens the dive's sheet. A manual dive's sheet says "Entered by hand" under Computer and has **Edit dive** (the same core fields, `PATCH`) and **Delete dive** (asks first, then back to `/logbook`). ADR 0052. |
 | `GET /trips`, `GET /trips/<id>` | Trip journal pages. |
-| `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. |
+| `GET/POST /api/trips`, `GET/PATCH/DELETE /api/trips/<id>` | `Trip` = `trip` columns + `dive_ids`. `audience` (`private` or `buddies`; a new trip's is the account's default, `GET /api/sharing`) and `notes_shared` (boolean) as on a dive (ADR 0067). |
 | `GET /sites` | Your sites (added, dived or noted by you; the catalog is search and the map, ADR 0055) grouped Country → Area → Site with site and dive counts (ADR 0033). Select sites (shift-click for a range) and **Set area** (an existing area's name brings its country; `POST /api/sites/area`), or **Edit** one selected site's name, kind, area, country, notes and wishlist mark (`PATCH /api/sites/<id>`; moving a site is done on the map, ADR 0039; on a shared site someone else added only your notes and wishlist mark); click an area's name to rename it for all its sites; **Fill in missing areas** (`POST /api/sites/fill-areas`) while any site lacks one. Each site links to the map, its dive count to the logbook filter. |
 | `GET /courses`, `GET /courses/<id>` | Course pages: name, agency, instructor, notes, the course's dives as cards (with titles and tags) and a picker for its dives. |
 | `GET/POST /api/courses`, `GET/PATCH/DELETE /api/courses/<id>` | `Course` = `course` columns (`id, name, agency, instructor, journal, created_at`) + `dive_ids` in dive order. Create needs `name`; `agency`, `instructor`, `journal` are strings (default `""`). Writing `dive_ids` replaces the membership and moves those dives out of any other course; a dive's trip is untouched. Unknown dive ids → `400 {"error", "missing": [..]}` and nothing is written; unknown keys → 400. Delete keeps the dives (ADR 0030). |
