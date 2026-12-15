@@ -102,6 +102,7 @@ A_IDS = {
     "combination_id": 1,
     "site_id": 2,
     "passkey_id": 1,
+    "user_id": 1,
 }
 NEW_DIVE = {"start_local": "2025-08-01T10:00", "duration_s": 600, "max_depth_m": 5}
 
@@ -157,6 +158,19 @@ CASES: dict[tuple[str, str], dict] = {
     ("GET", "/api/trips/<int:trip_id>"): {"a_ids": True},
     ("PATCH", "/api/trips/<int:trip_id>"): {"a_ids": True, "json": {"name": "x"}},
     ("DELETE", "/api/trips/<int:trip_id>"): {"a_ids": True},
+    # Buddies (ADR 0057). A and B are not buddies here; tests/test_buddies.py covers what a
+    # buddy sees. Accounts see each other's names ("names"), and nothing else.
+    ("GET", "/buddies"): {"names": True},
+    ("GET", "/api/buddies"): {"names": True},
+    ("POST", "/api/buddies"): {"json": {"user_id": 1}},
+    ("POST", "/api/buddies/<int:user_id>/accept"): {"a_ids": True},
+    ("POST", "/api/buddies/<int:user_id>/decline"): {"a_ids": True},
+    ("DELETE", "/api/buddies/<int:user_id>"): {"a_ids": True},
+    ("GET", "/buddies/<int:user_id>"): {"a_ids": True},
+    ("GET", "/buddies/<int:user_id>/dives/<int:dive_id>"): {"a_ids": True},
+    ("GET", "/api/sharing"): {},
+    ("PUT", "/api/sharing"): {"json": {"new_dives": "private"}},
+    ("POST", "/api/sharing/all-dives"): {"json": {"audience": "buddies"}},
     ("GET", "/combinations/<int:combination_id>"): {"a_ids": True},
     ("GET", "/courses"): {},
     ("GET", "/courses/<int:course_id>"): {"a_ids": True},
@@ -241,7 +255,10 @@ def test_b_cannot_see_or_change_as_data(client, world, method, rule):
     response = _call(client, method, path, case)
     assert owned_by_a(world) == before, f"{method} {path} changed A's rows"
     if not case.get("skip_body"):
-        assert SECRET.encode() not in response.get_data(), f"{method} {path} showed A's data"
+        shown = response.get_data()
+        if case.get("names"):
+            shown = shown.replace(f"{SECRET} name".encode(), b"")
+        assert SECRET.encode() not in shown, f"{method} {path} showed A's data"
     if case.get("a_ids"):
         missing = _call(client, method, _path(rule, dict.fromkeys(A_IDS, MISSING)), case)
         assert response.status_code == missing.status_code == 404, (method, path)

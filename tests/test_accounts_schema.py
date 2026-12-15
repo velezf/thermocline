@@ -55,6 +55,20 @@ def test_every_personal_row_needs_an_owner(db, table, cols):
         add(db, table, **cols)
 
 
+@pytest.mark.parametrize(
+    "pair",
+    [
+        {"user_a": B, "user_b": A, "requested_by": A},  # one order only, so a pair has one row
+        {"user_a": A, "user_b": A, "requested_by": A},
+        {"user_a": A, "user_b": B, "requested_by": 3},  # only one of the two can have asked
+        {"user_a": A, "user_b": B, "requested_by": A, "status": "friends"},
+    ],
+)
+def test_a_buddy_row_is_one_pair_asked_by_one_of_them(db, pair):
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add(db, "buddy", **pair)
+
+
 def test_a_dive_cannot_join_another_owners_trip(db):
     theirs = add(db, "trip", user_id=B, name="B's trip")
     with pytest.raises(sqlite3.IntegrityError, match=FK):

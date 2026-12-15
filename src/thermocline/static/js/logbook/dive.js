@@ -188,6 +188,31 @@ if (journal) {
   journalEditor(journal, { initial: dive.journal, save: (text) => patchDive({ journal: text }) });
 }
 
+// ---------------------------------------------------------------- sharing (ADR 0057)
+
+const audience = document.getElementById("dive-audience");
+const notesShared = document.getElementById("notes-shared");
+const syncSharing = () => { notesShared.disabled = audience.value === "private"; };
+async function share(control, body, undo) {
+  control.disabled = true;
+  try {
+    await patchDive(body);
+    toast("Saved");
+  } catch (err) {
+    undo();
+    toast(`Not saved: ${err.message}`, true);
+  } finally {
+    control.disabled = false;
+    syncSharing();
+  }
+}
+let shownTo = audience.value;
+audience.addEventListener("change", () => share(audience, { audience: audience.value }, () => { audience.value = shownTo; })
+  .then(() => { shownTo = audience.value; }));
+notesShared.addEventListener("change", () => share(notesShared, { notes_shared: notesShared.checked },
+  () => { notesShared.checked = !notesShared.checked; }));
+syncSharing();
+
 // ---------------------------------------------------------------- ocean conditions
 
 const capture = document.querySelector('[data-action="capture-conditions"]');

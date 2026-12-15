@@ -19,6 +19,7 @@ checks; repo hygiene). Live status and next steps: `docs/RESUME.md`. Decisions: 
 | libdivecomputer version | `LIBDC_COMMIT` in `scripts/build-libdc.sh` |
 | Feature packages loaded by the app | `FEATURES` in `src/thermocline/__init__.py` |
 | Who is signed in; the owner every owned query filters by | `current_owner()` in `src/thermocline/auth/__init__.py` |
+| What one account may see of another's dives (ADRs 0057, 0065) | `src/thermocline/buddies/access.py` |
 | Where the app is served (WebAuthn origin and RP ID, links, cookie) | `ORIGIN` read in `src/thermocline/auth/config.py` |
 | What an import's worker process is given and may do (limits, seccomp filter) | `src/thermocline/importers/sandbox.py` |
 | Checks every merge must pass; the deploy job's gates | `.github/workflows/ci.yml` |

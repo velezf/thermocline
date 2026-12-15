@@ -1,0 +1,114 @@
+"""What one account may see of another's dives (ADR 0057), decided here only.
+
+- **Buddies** are two enabled accounts with an ``accepted`` row in ``buddy``.
+- **A buddy's dive** is readable while they are buddies and its ``audience`` is ``buddies``.
+  Every query checks both itself, so ending the connection or making a dive private works at
+  once.
+- **The fields** are the lists below, never ``SELECT *``: a column added to ``dive`` later stays
+  private until someone adds it here. The journal comes only with ``notes_shared``.
+- **The site** comes with it when it is a shared one. Of a private site a buddy learns only that
+  the dive was at one (ADR 0055).
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from ..auth import current_owner
+from ..db import get_db
+
+# The sheet: what happened on the dive. Not who was there, the gear, tags, or the computer.
+DIVE_FIELDS = (
+    "id",
+    "dive_number",
+    "title",
+    "start_local",
+    "duration_s",
+    "max_depth_m",
+    "avg_depth_m",
+    "min_temp_c",
+    "max_temp_c",
+    "rating",
+    "notes_shared",
+)
+SAMPLE_FIELDS = ("t_s", "depth_m", "temp_c", "ndl_s", "deco_stop_m")
+CONDITION_FIELDS = (
+    "sst_c",
+    "current_speed_ms",
+    "current_dir_deg",
+    "chlorophyll_mg_m3",
+    "kd490_per_m",
+    "wave_height_m",
+    "moon_phase",
+    "moon_illumination",
+    "dhw_c_weeks",
+    "bleaching_alert",
+)
+# Parameters: the owner of the dives, then the viewer (twice). True while they are buddies.
+_ARE_BUDDIES = """
+EXISTS (
+    SELECT 1 FROM buddy JOIN user owner ON owner.id = ? AND owner.disabled_at IS NULL
+    WHERE buddy.status = 'accepted'
+      AND buddy.user_a = min(owner.id, ?) AND buddy.user_b = max(owner.id, ?)
+)
+"""
+_SHARED_DIVES = f"""
+SELECT {", ".join(f"dive.{f}" for f in DIVE_FIELDS)},
+       CASE WHEN dive.notes_shared THEN dive.journal ELSE '' END AS journal,
+       site.id AS site_id, site.name AS site_name, site.area AS site_area,
+       site.country AS site_country, site.lat AS site_lat, site.lon AS site_lon,
+       (dive.site_id IS NOT NULL AND site.id IS NULL) AS at_private_site
+FROM dive LEFT JOIN site ON site.id = dive.site_id AND site.visibility = 'shared'
+WHERE dive.user_id = ? AND dive.audience = 'buddies' AND {_ARE_BUDDIES}
+"""
+
+
+def buddy(user_id: int) -> sqlite3.Row | None:
+    """The account ``user_id`` (id, name) if it is the signed-in account's buddy."""
+    me = current_owner()
+    return (
+        get_db()
+        .execute(
+            f"SELECT id, name FROM user WHERE id = ? AND {_ARE_BUDDIES}", (user_id, user_id, me, me)
+        )
+        .fetchone()
+    )
+
+
+def shared_dives(user_id: int) -> list[sqlite3.Row]:
+    """The dives ``user_id`` shares with the signed-in account, newest first."""
+    me = current_owner()
+    return (
+        get_db()
+        .execute(
+            _SHARED_DIVES + " ORDER BY dive.start_local DESC, dive.id DESC",
+            (user_id, user_id, me, me),
+        )
+        .fetchall()
+    )
+
+
+def shared_dive(user_id: int, dive_id: int) -> sqlite3.Row | None:
+    """One dive of ``user_id``'s, if the signed-in account may see it."""
+    me = current_owner()
+    return (
+        get_db()
+        .execute(_SHARED_DIVES + " AND dive.id = ?", (user_id, user_id, me, me, dive_id))
+        .fetchone()
+    )
+
+
+def samples_and_conditions(user_id: int, dive: sqlite3.Row) -> tuple[list[dict], dict | None]:
+    """The profile and ocean conditions of a dive ``shared_dive`` returned."""
+    db, key = get_db(), (dive["id"], user_id)
+    samples = db.execute(
+        f"SELECT {', '.join(SAMPLE_FIELDS)} FROM sample WHERE dive_id = ? AND user_id = ? "
+        "ORDER BY t_s",
+        key,
+    )
+    conditions = db.execute(
+        f"SELECT {', '.join(CONDITION_FIELDS)} FROM conditions_snapshot "
+        "WHERE dive_id = ? AND user_id = ?",
+        key,
+    ).fetchone()
+    return [dict(s) for s in samples], dict(conditions) if conditions else None

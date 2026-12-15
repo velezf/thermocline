@@ -88,6 +88,22 @@ CREATE TABLE IF NOT EXISTS auth_event (
 );
 CREATE INDEX IF NOT EXISTS auth_event_at ON auth_event(at);
 
+-- Two accounts that asked and agreed to see each other's shared dives (ADR 0057): one row per
+-- pair, the lower id first. A declined request stays, so it isn't asked again.
+CREATE TABLE IF NOT EXISTS buddy (
+    user_a       INTEGER NOT NULL REFERENCES user(id),
+    user_b       INTEGER NOT NULL REFERENCES user(id),
+    requested_by INTEGER NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending', 'accepted', 'declined')),
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    answered_at  TEXT,
+    PRIMARY KEY (user_a, user_b),
+    CHECK (user_a < user_b),
+    CHECK (requested_by IN (user_a, user_b))
+);
+CREATE INDEX IF NOT EXISTS buddy_user_b ON buddy(user_b);
+
 CREATE TABLE IF NOT EXISTS setting (
     user_id INTEGER NOT NULL REFERENCES user(id),
     key     TEXT NOT NULL,
@@ -224,6 +240,10 @@ CREATE TABLE IF NOT EXISTS dive (
     tags             TEXT NOT NULL DEFAULT '',   -- comma-separated
     journal          TEXT NOT NULL DEFAULT '',   -- Markdown
     import_source_id INTEGER,               -- the owner's import (key below)
+    -- Who may see it (ADR 0057); 'private' unless something sets it. Which fields a buddy gets
+    -- is buddies/access.py; the journal only with notes_shared.
+    audience         TEXT NOT NULL DEFAULT 'private' CHECK (audience IN ('private', 'buddies')),
+    notes_shared     INTEGER NOT NULL DEFAULT 0,
     created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     UNIQUE (user_id, id),

@@ -175,6 +175,8 @@ def make_personal_copy(
     try:
         with closing(sqlite3.connect(path)) as copy:
             copy.execute("PRAGMA foreign_keys = ON")
+            # Buddies are other accounts (ADR 0057): the copy names none of them.
+            copy.execute("DELETE FROM buddy")
             for table in SERVER_TABLES:
                 copy.execute(f"DELETE FROM {table}")
             for table in OWNED_TABLES:

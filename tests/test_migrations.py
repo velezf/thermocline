@@ -294,6 +294,15 @@ def test_a_fully_used_log_migrates_to_exactly_the_schema_of_a_new_database(tmp_p
     assert signature(old) == signature(new)
 
 
+def test_dives_from_before_buddies_are_open_to_buddies_without_their_journals(tmp_path):
+    """Migration 6 (ADR 0065): the same default as a new dive's; the journal stays its owner's."""
+    path = tmp_path / "old.sqlite3"
+    conn = full_legacy_log(path)
+    init_db(conn, backup=Backups(path))
+    rows = conn.execute("SELECT DISTINCT audience, notes_shared FROM dive").fetchall()
+    assert [tuple(r) for r in rows] == [("buddies", 0)]
+
+
 def test_existing_sites_become_shared_sites_of_account_1_with_its_notes(tmp_path):
     """Migration 3 (ADR 0055): the wishlist flag and notes move to account 1's site_note."""
     path = tmp_path / "old.sqlite3"

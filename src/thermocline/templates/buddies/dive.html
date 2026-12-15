@@ -1,0 +1,74 @@
+{% set number = dive.dive_number if dive.dive_number is not none else '—' %}
+{% extends "base.html" %}
+{% import "logbook/_macros.html" as m with context %}
+{% block title %}{{ buddy.name }}, dive {{ number }}{% if dive.title %} · {{ dive.title }}{% endif %} · Thermocline{% endblock %}
+{% block body_class %}logbook-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/logbook.css') }}">{% endblock %}
+
+{% block content %}
+<div class="desk">
+  <nav class="sheet-nav no-print" aria-label="Dives"><a href="/buddies/{{ buddy.id }}">&larr; {{ buddy.name }}'s dives</a></nav>
+  <article class="sheet" id="sheet">
+    <header class="sheet-head">
+      <div class="dive-no"><small>{{ buddy.name }}</small>No. {{ number }}</div>
+      <div class="sheet-when">
+        <span class="date">{{ sheet.long_date(dive.start_local) }}</span>
+        <span class="time">{{ sheet.clock(dive.start_local) }}</span>
+      </div>
+      <div class="sheet-where">
+        {% if dive.site_name %}
+          <span class="site-name">{{ dive.site_name }}</span>
+          {% if dive.site_area or dive.site_country %}<span class="site-area">{{ [dive.site_area, dive.site_country]|select|join(' · ') }}</span>{% endif %}
+          <a class="coords" href="/?lat={{ dive.site_lat }}&amp;lon={{ dive.site_lon }}" title="Show on the map">{{ '%.4f'|format(dive.site_lat) }}, {{ '%.4f'|format(dive.site_lon) }}</a>
+        {% else %}
+          <span class="site-name unplaced">{{ 'A private site' if dive.at_private_site else 'No site yet' }}</span>
+        {% endif %}
+      </div>
+    </header>
+    {% if dive.title %}<h1 class="dive-title">{{ dive.title }}</h1>{% endif %}
+
+    <section class="boxes" aria-label="Dive summary">
+      <div class="box"><span class="label">Max depth</span><span class="value big">{{ m.q('depth', dive.max_depth_m, 1) }}</span></div>
+      <div class="box"><span class="label">Avg depth</span><span class="value big">{{ m.q('depth', dive.avg_depth_m, 1) }}</span></div>
+      <div class="box"><span class="label">Bottom time</span><span class="value big">{{ sheet.minutes(dive.duration_s) }}</span></div>
+      <div class="box"><span class="label">Water temp</span><span class="value big">{{ m.q_range('temp', dive.min_temp_c, dive.max_temp_c) }}</span></div>
+      <div class="box"><span class="label">Rating</span><span class="value big">{% if dive.rating %}{{ m.stars(dive.rating) }}{% else %}—{% endif %}</span></div>
+    </section>
+
+    <figure class="profile" id="profile" aria-label="Depth profile">
+      <figcaption>
+        <span class="label">Profile</span>
+        {% if samples %}<span class="legend">
+          <span class="key key-depth">depth</span>
+          <span class="key key-temp">temperature</span>
+          <span class="key key-tz">temperature by depth</span>
+          <span class="key key-ndl">low NDL</span>
+          <span class="key key-deco">deco</span>
+        </span>{% endif %}
+      </figcaption>
+      <div class="profile-chart" id="profile-chart">
+        <p class="profile-empty">{% if samples %}The profile is drawn by JavaScript.{% else %}No profile samples for this dive.{% endif %}</p>
+      </div>
+    </figure>
+
+    {% if cond %}
+    <section class="conditions" aria-label="Ocean conditions">
+      <h2>Ocean conditions</h2>
+      {% include "logbook/_conditions.html" %}
+    </section>
+    {% endif %}
+
+    <section class="journal" aria-label="Journal">
+      <div class="journal-head"><h2>Journal</h2></div>
+      {% if not dive.notes_shared %}<p class="empty-note">{{ buddy.name }} keeps the journal of this dive private.</p>
+      {% elif dive.journal %}<div class="md" id="buddy-journal"><div class="journal-plain">{{ dive.journal }}</div></div>
+      {% else %}<p class="empty-note">Nothing written yet.</p>{% endif %}
+    </section>
+  </article>
+</div>
+<script type="application/json" id="dive-samples">{{ samples|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/buddies/dive.js') }}"></script>
+{% endblock %}

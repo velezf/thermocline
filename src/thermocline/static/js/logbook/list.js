@@ -42,6 +42,7 @@ export function batchChanges(form, units) {
   }
   const tags = normalizeTags(form.tags ?? "");
   if (tags) changes.add_tags = tags;
+  if (form.audience) changes.audience = form.audience;
   return changes;
 }
 
